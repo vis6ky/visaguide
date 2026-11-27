@@ -1,0 +1,6 @@
+{
+  "name": "Global Visa Eligibility Map",
+  "description": "Interactive map-first geospatial tool for exploring country entry and visa eligibility based on citizenship, legal residence, and held travel documents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

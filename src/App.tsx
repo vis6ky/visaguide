@@ -1,0 +1,558 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
+import {
+  EligibilityEngine,
+  PassportRuleRepository,
+  StaticDocumentRuleRepository,
+  StaticResidenceRuleRepository,
+  inferDefaultPermitType,
+  type AdditionalTravelDocument,
+  type EligibilityEvaluationSummary,
+  type ResidencePermitProfile,
+} from './engine';
+import { loadGeospatialData, type LoadedGeospatialData } from './lib/geo/loadBoundaries';
+import type { NormalizedCountryProperties } from './lib/geo/normalizeCountry';
+import {
+  buildNeutralVisualStates,
+  buildSyntheticTestVisualStates,
+  computeCategoryCounts,
+} from './lib/map/colorScale';
+import type {
+  CountryVisualState,
+  EligibilityCategory,
+  HoverInfo,
+  MapPerformanceSample,
+  ProjectionMode,
+  TravelProfileSelection,
+  VisualOverlayMode,
+} from './types/map';
+import { WorldMap, type WorldMapHandle } from './components/WorldMap';
+import { TravelProfilePanel } from './components/TravelProfilePanel';
+import { MapToolbar } from './components/MapToolbar';
+import { CategoryLegend } from './components/CategoryLegend';
+import { CountryDetailPanel } from './components/CountryDetailPanel';
+import { CountryTooltip } from './components/CountryTooltip';
+
+export interface AppProps {
+  initialGeoData?: LoadedGeospatialData;
+  eligibilityEngine?: EligibilityEngine;
+  enableVisualTestMode?: boolean;
+}
+
+export default function App({
+  initialGeoData,
+  eligibilityEngine: injectedEngine,
+  enableVisualTestMode = false,
+}: AppProps = {}) {
+  const mapHandleRef = useRef<WorldMapHandle>(null);
+
+  const [geoData, setGeoData] = useState<LoadedGeospatialData | null>(
+    initialGeoData ?? null
+  );
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(!initialGeoData);
+
+  const [projection, setProjection] = useState<ProjectionMode>('mercator');
+  const [profile, setProfile] = useState<TravelProfileSelection>({
+    citizenshipIso2: null,
+    residenceIso2: null,
+    residencePermit: null,
+    additionalDocuments: [],
+  });
+  const [overlayMode, setOverlayMode] = useState<VisualOverlayMode>('neutral');
+  const [activeFilterCategory, setActiveFilterCategory] =
+    useState<EligibilityCategory | null>(null);
+  const [selectedCountry, setSelectedCountry] =
+    useState<NormalizedCountryProperties | null>(null);
+  const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
+  const [mobileProfileOpen, setMobileProfileOpen] = useState(false);
+  const [, setLastBenchmark] = useState<MapPerformanceSample | null>(null);
+
+  const [evaluationSummary, setEvaluationSummary] =
+    useState<EligibilityEvaluationSummary | null>(null);
+  const [isEvaluatingRules, setIsEvaluatingRules] = useState(false);
+  const [ruleError, setRuleError] = useState<string | null>(null);
+
+  const fetchBoundaries = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const data = await loadGeospatialData();
+      setGeoData(data);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to load world boundary data.'
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!initialGeoData) {
+      void fetchBoundaries();
+    }
+  }, [initialGeoData, fetchBoundaries]);
+
+  const engine = useMemo(() => {
+    if (injectedEngine) return injectedEngine;
+    const validCodes = geoData
+      ? new Set(geoData.catalog.map((c) => c.countryCode))
+      : undefined;
+    return new EligibilityEngine(
+      new PassportRuleRepository({
+        basePath: '/data/rules/passports',
+        validCountryCodes: validCodes,
+      }),
+      new StaticResidenceRuleRepository({
+        bundleUrl: '/data/rules/residence/index.json',
+        validCountryCodes: validCodes,
+      }),
+      new StaticDocumentRuleRepository({
+        bundleUrl: '/data/rules/documents/index.json',
+        validCountryCodes: validCodes,
+      })
+    );
+  }, [injectedEngine, geoData]);
+
+  const destinationCodes = useMemo(
+    () => (geoData ? geoData.catalog.map((c) => c.countryCode) : []),
+    [geoData]
+  );
+
+  // Recalculate eligibility whenever citizenship, residence, permit attributes, or additional documents change
+  const runEvaluation = useCallback(
+    async (
+      citizenshipIso2: string | null,
+      residenceIso2: string | null,
+      residencePermit: ResidencePermitProfile | null,
+      additionalDocuments: AdditionalTravelDocument[]
+    ) => {
+      if (!geoData || !citizenshipIso2) {
+        setEvaluationSummary(null);
+        setRuleError(null);
+        setIsEvaluatingRules(false);
+        return;
+      }
+
+      setIsEvaluatingRules(true);
+      setRuleError(null);
+      try {
+        const summary = await engine.evaluateProfile(
+          {
+            citizenshipCode: citizenshipIso2,
+            residenceCode: residenceIso2,
+            residencePermit,
+            additionalDocuments,
+          },
+          destinationCodes
+        );
+        setEvaluationSummary(summary);
+      } catch (err) {
+        setEvaluationSummary(null);
+        setRuleError(
+          err instanceof Error
+            ? err.message
+            : 'Failed to load or validate visa rules.'
+        );
+      } finally {
+        setIsEvaluatingRules(false);
+      }
+    },
+    [geoData, engine, destinationCodes]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const execute = async () => {
+      if (!geoData || !profile.citizenshipIso2) {
+        setEvaluationSummary(null);
+        setRuleError(null);
+        return;
+      }
+      setIsEvaluatingRules(true);
+      setRuleError(null);
+      try {
+        const summary = await engine.evaluateProfile(
+          {
+            citizenshipCode: profile.citizenshipIso2,
+            residenceCode: profile.residenceIso2,
+            residencePermit: profile.residencePermit ?? null,
+            additionalDocuments: profile.additionalDocuments ?? [],
+          },
+          destinationCodes
+        );
+        if (!cancelled) {
+          setEvaluationSummary(summary);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setEvaluationSummary(null);
+          setRuleError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to load or validate visa rules.'
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setIsEvaluatingRules(false);
+        }
+      }
+    };
+    void execute();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    geoData,
+    engine,
+    destinationCodes,
+    profile.citizenshipIso2,
+    profile.residenceIso2,
+    profile.residencePermit,
+    profile.additionalDocuments,
+  ]);
+
+  // Compute map visual states independently of projection mode
+  const visualStates = useMemo(() => {
+    if (!geoData) return new Map<string, CountryVisualState>();
+    if (enableVisualTestMode && overlayMode === 'visual_test_sample') {
+      return buildSyntheticTestVisualStates(
+        geoData.catalog,
+        profile.citizenshipIso2 ?? 'TEST'
+      );
+    }
+    if (evaluationSummary && profile.citizenshipIso2) {
+      const states = new Map<string, CountryVisualState>();
+      for (const country of geoData.catalog) {
+        const res = evaluationSummary.results.get(country.countryCode);
+        states.set(country.countryCode, {
+          countryCode: country.countryCode,
+          category: res ? res.category : 'unknown',
+          confidenceStatus: res?.confidenceStatus ?? 'unverified',
+          maxStayDays: res?.maxStayDays ?? null,
+          isTestSample: false,
+        });
+      }
+      return states;
+    }
+    return buildNeutralVisualStates(geoData.catalog);
+  }, [
+    geoData,
+    enableVisualTestMode,
+    overlayMode,
+    evaluationSummary,
+    profile.citizenshipIso2,
+  ]);
+
+  const categoryCounts = useMemo(() => {
+    if (
+      evaluationSummary &&
+      profile.citizenshipIso2 &&
+      !(enableVisualTestMode && overlayMode === 'visual_test_sample')
+    ) {
+      return evaluationSummary.counts;
+    }
+    if (!geoData) {
+      return {
+        visa_free: 0,
+        visa_on_arrival: 0,
+        evisa: 0,
+        eta: 0,
+        visa_required: 0,
+        unknown: 0,
+      };
+    }
+    return computeCategoryCounts(geoData.catalog, visualStates);
+  }, [
+    evaluationSummary,
+    profile.citizenshipIso2,
+    enableVisualTestMode,
+    overlayMode,
+    geoData,
+    visualStates,
+  ]);
+
+  const selectedCitizenshipName = useMemo(() => {
+    if (!geoData || !profile.citizenshipIso2) return null;
+    return geoData.catalogByCode.get(profile.citizenshipIso2)?.name ?? null;
+  }, [geoData, profile.citizenshipIso2]);
+
+  const selectedResidenceName = useMemo(() => {
+    if (!geoData || !profile.residenceIso2) return null;
+    return geoData.catalogByCode.get(profile.residenceIso2)?.name ?? null;
+  }, [geoData, profile.residenceIso2]);
+
+  const handleToggleFilterCategory = useCallback((category: EligibilityCategory) => {
+    setActiveFilterCategory((prev) => (prev === category ? null : category));
+  }, []);
+
+  const handleSelectSearchCountry = useCallback(
+    (country: NormalizedCountryProperties) => {
+      setSelectedCountry(country);
+      mapHandleRef.current?.flyToCountry(country);
+    },
+    []
+  );
+
+  const handleChangeCitizenship = useCallback((iso2: string | null) => {
+    setProfile((prev) => ({ ...prev, citizenshipIso2: iso2 }));
+    setOverlayMode(iso2 ? 'engine' : 'neutral');
+    setActiveFilterCategory(null);
+  }, []);
+
+  const handleChangeResidence = useCallback((iso2: string | null) => {
+    setProfile((prev) => ({
+      ...prev,
+      residenceIso2: iso2,
+      residencePermit: iso2
+        ? {
+            issuingJurisdiction: iso2,
+            permitType: inferDefaultPermitType(iso2),
+            statusCategory: 'standard',
+            expiryDate: null,
+          }
+        : null,
+    }));
+  }, []);
+
+  const handleChangeResidencePermit = useCallback(
+    (permit: ResidencePermitProfile | null) => {
+      setProfile((prev) => ({
+        ...prev,
+        residenceIso2: permit?.issuingJurisdiction ?? prev.residenceIso2,
+        residencePermit: permit,
+      }));
+    },
+    []
+  );
+
+  const handleAddAdditionalDocument = useCallback(
+    (doc: AdditionalTravelDocument) => {
+      setProfile((prev) => ({
+        ...prev,
+        additionalDocuments: [...(prev.additionalDocuments ?? []), doc],
+      }));
+    },
+    []
+  );
+
+  const handleUpdateAdditionalDocument = useCallback(
+    (updated: AdditionalTravelDocument) => {
+      setProfile((prev) => ({
+        ...prev,
+        additionalDocuments: (prev.additionalDocuments ?? []).map((doc) =>
+          doc.documentId === updated.documentId ? updated : doc
+        ),
+      }));
+    },
+    []
+  );
+
+  const handleRemoveAdditionalDocument = useCallback((documentId: string) => {
+    setProfile((prev) => ({
+      ...prev,
+      additionalDocuments: (prev.additionalDocuments ?? []).filter(
+        (doc) => doc.documentId !== documentId
+      ),
+    }));
+  }, []);
+
+  const handleResetProfile = useCallback(() => {
+    setProfile({
+      citizenshipIso2: null,
+      residenceIso2: null,
+      residencePermit: null,
+      additionalDocuments: [],
+    });
+    setEvaluationSummary(null);
+    setRuleError(null);
+    setOverlayMode('neutral');
+    setActiveFilterCategory(null);
+  }, []);
+
+  if (isLoading) {
+    return (
+      <main className="flex h-dvh w-screen items-center justify-center bg-[#0B1220] text-slate-100">
+        <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/90 px-5 py-4 shadow-xl">
+          <Loader2 className="h-5 w-5 animate-spin text-blue-400" aria-hidden="true" />
+          <span className="text-sm font-medium">Loading world boundaries...</span>
+        </div>
+      </main>
+    );
+  }
+
+  if (loadError || !geoData) {
+    return (
+      <main className="flex h-dvh w-screen items-center justify-center bg-[#0B1220] p-6 text-slate-100">
+        <div
+          role="alert"
+          className="max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 text-center shadow-2xl"
+        >
+          <AlertTriangle className="mx-auto h-8 w-8 text-amber-400" aria-hidden="true" />
+          <h1 className="mt-3 text-base font-bold text-white">
+            Could not load boundary dataset
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-400">
+            {loadError ?? 'Geospatial data unavailable.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => void fetchBoundaries()}
+            className="mt-4 inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Retry
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  const selectedVisualState = selectedCountry
+    ? (visualStates.get(selectedCountry.countryCode) ?? null)
+    : null;
+  const selectedEligibilityResult =
+    selectedCountry && evaluationSummary
+      ? (evaluationSummary.results.get(selectedCountry.countryCode) ?? null)
+      : null;
+
+  return (
+    <main className="relative h-dvh w-screen overflow-hidden bg-[#0B1220]">
+      {/* Full-Screen Interactive World Map */}
+      <WorldMap
+        ref={mapHandleRef}
+        geoData={geoData}
+        projection={projection}
+        visualStates={visualStates}
+        eligibilityResults={evaluationSummary?.results ?? null}
+        selectedCode={selectedCountry?.countryCode ?? null}
+        activeFilterCategory={activeFilterCategory}
+        onSelectCountry={setSelectedCountry}
+        onHoverChange={setHoverInfo}
+        onBenchmarkSample={setLastBenchmark}
+      />
+
+      {/* Rule Loading / Validation Error Banner */}
+      {ruleError && (
+        <div
+          role="alert"
+          className="pointer-events-none fixed top-16 left-1/2 z-30 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 md:top-4"
+        >
+          <div className="pointer-events-auto flex items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50/95 px-3 py-2 text-xs text-red-950 shadow-md backdrop-blur-md">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+              <span>{ruleError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                void runEvaluation(
+                  profile.citizenshipIso2,
+                  profile.residenceIso2,
+                  profile.residencePermit ?? null,
+                  profile.additionalDocuments ?? []
+                )
+              }
+              className="shrink-0 font-semibold text-red-800 hover:underline"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Isolated Visual Test Mode Banner (only if explicitly enabled in test/dev) */}
+      {enableVisualTestMode && overlayMode === 'visual_test_sample' && (
+        <div
+          role="note"
+          className="pointer-events-none fixed top-16 left-1/2 z-30 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 md:top-4"
+        >
+          <div className="pointer-events-auto flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50/95 px-3 py-2 text-xs text-amber-950 shadow-md backdrop-blur-md">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+            <span>
+              <strong>Visual Test Mode:</strong> Synthetic colors for rendering verification only — not real visa eligibility.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Top Overlay HUD */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-3 p-3 md:p-4">
+        <div className="flex items-start gap-2">
+          <TravelProfilePanel
+            catalog={geoData.catalog}
+            profile={profile}
+            overlayMode={overlayMode}
+            isEvaluating={isEvaluatingRules}
+            allowVisualTestMode={enableVisualTestMode}
+            isMobileOpen={mobileProfileOpen}
+            onSetMobileOpen={setMobileProfileOpen}
+            onChangeCitizenship={handleChangeCitizenship}
+            onChangeResidence={handleChangeResidence}
+            onChangeResidencePermit={handleChangeResidencePermit}
+            onAddAdditionalDocument={handleAddAdditionalDocument}
+            onUpdateAdditionalDocument={handleUpdateAdditionalDocument}
+            onRemoveAdditionalDocument={handleRemoveAdditionalDocument}
+            onChangeOverlayMode={setOverlayMode}
+            onResetProfile={handleResetProfile}
+          />
+        </div>
+
+        <div
+          className={`flex flex-1 justify-end transition-transform duration-200 ${
+            selectedCountry ? 'md:mr-[416px]' : ''
+          }`}
+        >
+          <MapToolbar
+            catalog={geoData.catalog}
+            projection={projection}
+            onChangeProjection={setProjection}
+            onSelectSearchCountry={handleSelectSearchCountry}
+            onZoomIn={() => mapHandleRef.current?.zoomIn()}
+            onZoomOut={() => mapHandleRef.current?.zoomOut()}
+            onResetView={() => mapHandleRef.current?.resetView()}
+          />
+        </div>
+      </div>
+
+      {/* Bottom-Left Floating Category Legend */}
+      <div
+        className={`pointer-events-none fixed bottom-3 left-3 right-3 z-20 flex justify-start md:right-auto md:bottom-4 md:left-4 ${
+          selectedCountry ? 'hidden md:flex' : 'flex'
+        }`}
+      >
+        <CategoryLegend
+          counts={categoryCounts}
+          overlayMode={overlayMode}
+          citizenshipIso2={profile.citizenshipIso2}
+          residenceIso2={profile.residenceIso2}
+          residenceModifiedCount={evaluationSummary?.residenceModifiedCount ?? 0}
+          documentModifiedCount={evaluationSummary?.documentModifiedCount ?? 0}
+          verifiedCount={evaluationSummary?.confidenceDistribution.verified_official ?? 0}
+          activeFilterCategory={activeFilterCategory}
+          onToggleFilterCategory={handleToggleFilterCategory}
+        />
+      </div>
+
+      {/* Hover Tooltip */}
+      <CountryTooltip
+        hoverInfo={hoverInfo}
+        isTestSample={enableVisualTestMode && overlayMode === 'visual_test_sample'}
+      />
+
+      {/* Country Detail Panel */}
+      <CountryDetailPanel
+        country={selectedCountry}
+        visualState={selectedVisualState}
+        eligibilityResult={selectedEligibilityResult}
+        citizenshipName={selectedCitizenshipName}
+        residenceName={selectedResidenceName}
+        onClose={() => setSelectedCountry(null)}
+      />
+    </main>
+  );
+}

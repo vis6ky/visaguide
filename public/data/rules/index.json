@@ -1,0 +1,1213 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-11-27T00:00:00Z",
+  "upstreamDataset": {
+    "name": "ilyankou/passport-index-dataset",
+    "repositoryUrl": "https://github.com/ilyankou/passport-index-dataset",
+    "commitSha": "e111423a6e7d39823dccfabf0c1801a725b82f6b",
+    "commitDate": "2026-02-18T12:25:25Z",
+    "license": "MIT"
+  },
+  "passportCount": 199,
+  "totalRules": 39604,
+  "confidenceSummary": {
+    "verified_official": 398,
+    "partially_verified": 39206
+  },
+  "passports": [
+    {
+      "passportCode": "AD",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "AE",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "AF",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "AG",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "AL",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "AM",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "AO",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "AR",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "AT",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "AU",
+      "totalRules": 199,
+      "verifiedOfficial": 38,
+      "partiallyVerified": 161
+    },
+    {
+      "passportCode": "AZ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BA",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BB",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BD",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BE",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BF",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BG",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BH",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BI",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BJ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BN",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BO",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BR",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BS",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BT",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BW",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BY",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "BZ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CA",
+      "totalRules": 199,
+      "verifiedOfficial": 38,
+      "partiallyVerified": 161
+    },
+    {
+      "passportCode": "CD",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CF",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CG",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CH",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CI",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CL",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CM",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CN",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CO",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CR",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CU",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CV",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CY",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "CZ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "DE",
+      "totalRules": 199,
+      "verifiedOfficial": 38,
+      "partiallyVerified": 161
+    },
+    {
+      "passportCode": "DJ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "DK",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "DM",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "DO",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "DZ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "EC",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "EE",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "EG",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "ER",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "ES",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "ET",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "FI",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "FJ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "FM",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "FR",
+      "totalRules": 199,
+      "verifiedOfficial": 38,
+      "partiallyVerified": 161
+    },
+    {
+      "passportCode": "GA",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "GB",
+      "totalRules": 199,
+      "verifiedOfficial": 38,
+      "partiallyVerified": 161
+    },
+    {
+      "passportCode": "GD",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "GE",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "GH",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "GM",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "GN",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "GQ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "GR",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "GT",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "GW",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "GY",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "HK",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "HN",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "HR",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "HT",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "HU",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "ID",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "IE",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "IL",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "IN",
+      "totalRules": 202,
+      "verifiedOfficial": 94,
+      "partiallyVerified": 108
+    },
+    {
+      "passportCode": "IQ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "IR",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "IS",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "IT",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "JM",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "JO",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "JP",
+      "totalRules": 199,
+      "verifiedOfficial": 38,
+      "partiallyVerified": 161
+    },
+    {
+      "passportCode": "KE",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "KG",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "KH",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "KI",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "KM",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "KN",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "KP",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "KR",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "KW",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "KZ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "LA",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "LB",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "LC",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "LI",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "LK",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "LR",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "LS",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "LT",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "LU",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "LV",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "LY",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MA",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MC",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MD",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "ME",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MG",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MH",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MK",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "ML",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MM",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MN",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MO",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MR",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MT",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MU",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MV",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MW",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MX",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MY",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "MZ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "NA",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "NE",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "NG",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "NI",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "NL",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "NO",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "NP",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "NR",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "NZ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "OM",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "PA",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "PE",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "PG",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "PH",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "PK",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "PL",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "PS",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "PT",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "PW",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "PY",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "QA",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "RO",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "RS",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "RU",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "RW",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SA",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SB",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SC",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SD",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SE",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SG",
+      "totalRules": 199,
+      "verifiedOfficial": 38,
+      "partiallyVerified": 161
+    },
+    {
+      "passportCode": "SI",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SK",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SL",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SM",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SN",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SO",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SR",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SS",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "ST",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SV",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SY",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "SZ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TD",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TG",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TH",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TJ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TL",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TM",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TN",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TO",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TR",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TT",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TV",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TW",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "TZ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "UA",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "UG",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "US",
+      "totalRules": 199,
+      "verifiedOfficial": 38,
+      "partiallyVerified": 161
+    },
+    {
+      "passportCode": "UY",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "UZ",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "VA",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "VC",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "VE",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "VN",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "VU",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "WS",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "XK",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "YE",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "ZA",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "ZM",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    },
+    {
+      "passportCode": "ZW",
+      "totalRules": 199,
+      "verifiedOfficial": 0,
+      "partiallyVerified": 199
+    }
+  ]
+}
