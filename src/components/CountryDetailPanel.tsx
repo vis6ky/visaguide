@@ -1,20 +1,36 @@
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   ExternalLink,
   Globe2,
+  HelpCircle,
   Info,
   MapPin,
   ShieldAlert,
   X,
 } from 'lucide-react';
-import type {
-  ConfidenceStatus,
-  DocumentEligibilityResult,
-  EligibilityBasis,
-  EligibilityResult,
-  ResidenceEligibilityResult,
-} from '../engine/types';
+import {
+  computeEligibilityStatusState,
+  formatEligibilityStateLabel,
+  formatPermitTypeLabel,
+  formatStatusCategoryLabel,
+  getSupportedPermitTypesForJurisdiction,
+  type AdditionalTravelDocument,
+  type ConfidenceStatus,
+  type DocumentEligibilityResult,
+  type DocumentEntryAllowance,
+  type DocumentRestrictionScope,
+  type DocumentValidityStatus,
+  type EligibilityBasis,
+  type EligibilityResult,
+  type EligibilityStatusState,
+  type PendingConditionQuestion,
+  type ResidenceEligibilityResult,
+  type ResidencePermitProfile,
+  type ResidencePermitType,
+  type ResidenceStatusCategory,
+} from '../engine';
 import type { NormalizedCountryProperties } from '../lib/geo/normalizeCountry';
 import type { CountryVisualState } from '../types/map';
 import { CATEGORY_META_MAP } from '../lib/map/colorScale';
@@ -25,10 +41,23 @@ interface CountryDetailPanelProps {
   eligibilityResult: EligibilityResult | null;
   citizenshipName: string | null;
   residenceName?: string | null;
+  residencePermit?: ResidencePermitProfile | null;
+  additionalDocuments?: readonly AdditionalTravelDocument[];
+  onChangeResidencePermit?: (permit: ResidencePermitProfile | null) => void;
+  onUpdateAdditionalDocument?: (doc: AdditionalTravelDocument) => void;
   onClose: () => void;
 }
 
-function formatEntityLabel(entityType: NormalizedCountryProperties['entityType']): string {
+const STATUS_CATEGORIES: ResidenceStatusCategory[] = [
+  'standard',
+  'skilled_professional',
+  'golden_long_term',
+  'investor_executive',
+];
+
+function formatEntityLabel(
+  entityType: NormalizedCountryProperties['entityType']
+): string {
   switch (entityType) {
     case 'sovereign':
       return 'Sovereign jurisdiction';
@@ -62,20 +91,39 @@ function formatBasisLabel(basis: EligibilityBasis): string {
   switch (basis) {
     case 'passport_only':
       return 'Passport-only';
+    case 'visa_held':
+      return 'Valid visa already held';
     case 'residence_only':
       return 'Residence exemption';
     case 'both':
       return 'Citizenship + Residence';
     case 'document_only':
-      return 'Additional travel document';
+      return 'Other valid visa';
     case 'passport_and_document':
-      return 'Citizenship + Additional document';
+      return 'Citizenship + Other valid visa';
     case 'residence_and_document':
-      return 'Residence + Additional document';
+      return 'Residence + Other valid visa';
     case 'combined':
-      return 'Combined (Passport + Residence + Document)';
+      return 'Combined (Passport + Residence + Visa)';
     case 'unknown':
       return 'Unconfirmed / Unknown';
+  }
+}
+
+function getEligibilityStateBadgeClasses(state: EligibilityStatusState): string {
+  switch (state) {
+    case 'confirmed_eligibility':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-900';
+    case 'conditional_eligibility':
+      return 'border-blue-200 bg-blue-50 text-blue-900';
+    case 'more_information_required':
+      return 'border-amber-300 bg-amber-50 text-amber-900';
+    case 'visa_required':
+      return 'border-rose-200 bg-rose-50 text-rose-900';
+    case 'destination_visa_held':
+      return 'border-teal-200 bg-teal-50 text-teal-900';
+    case 'unknown_unverified':
+      return 'border-slate-300 bg-slate-100 text-slate-700';
   }
 }
 
@@ -85,6 +133,8 @@ function formatResidenceOutcomeLabel(res: ResidenceEligibilityResult): string {
     return `${meta.symbol} ${meta.label}`;
   }
   switch (res.status) {
+    case 'needs_more_info':
+      return 'More information required';
     case 'expired':
       return 'Expired (does not qualify)';
     case 'not_qualified':
@@ -107,6 +157,8 @@ function formatDocumentOutcomeLabel(docRes: DocumentEligibilityResult): string {
     return `${meta.symbol} ${meta.label}`;
   }
   switch (docRes.status) {
+    case 'needs_more_info':
+      return 'More information required';
     case 'expired':
       return 'Expired (does not qualify)';
     case 'not_qualified':
@@ -129,8 +181,21 @@ export function CountryDetailPanel({
   eligibilityResult,
   citizenshipName,
   residenceName = null,
+  residencePermit = null,
+  additionalDocuments = [],
+  onChangeResidencePermit,
+  onUpdateAdditionalDocument,
   onClose,
 }: CountryDetailPanelProps) {
+  const [skippedKeys, setSkippedKeys] = useState<Set<string>>(() => new Set());
+  const [editingSavedDetails, setEditingSavedDetails] = useState(false);
+
+  const profileSignature = useMemo(() => {
+    const resKey = residencePermit?.issuingJurisdiction ?? '';
+    const docKey = additionalDocuments.map((d) => d.documentId).join(',');
+    return `${resKey}|${docKey}`;
+  }, [residencePermit?.issuingJurisdiction, additionalDocuments]);
+
   if (!country) return null;
 
   const category = eligibilityResult?.category ?? visualState?.category ?? 'neutral';
@@ -144,6 +209,168 @@ export function CountryDetailPanel({
   const citizenshipMeta = citizenshipSnap
     ? CATEGORY_META_MAP[citizenshipSnap.category]
     : null;
+
+  const pendingQuestions = eligibilityResult?.pendingQuestions ?? [];
+  const eligibilityState: EligibilityStatusState | null = eligibilityResult
+    ? (eligibilityResult.eligibilityState ??
+      computeEligibilityStatusState(eligibilityResult))
+    : null;
+
+  const skipKey = `${country.countryCode}|${profileSignature}`;
+  const isSkippedForCountry = skippedKeys.has(skipKey);
+
+  const hasSavedResidenceAnswers = Boolean(
+    residencePermit &&
+      (residencePermit.permitType != null ||
+        residencePermit.statusCategory != null ||
+        residencePermit.expiryDate != null ||
+        residencePermit.confirmedValidityDays != null ||
+        residencePermit.maxRemainingValidityDays != null)
+  );
+
+  const hasSavedDocumentAnswers = additionalDocuments.some(
+    (doc) =>
+      doc.entryAllowance != null ||
+      doc.previouslyUsed != null ||
+      (doc.restrictions && doc.restrictions.length > 0) ||
+      doc.expiryDate != null ||
+      doc.confirmedValidityDays != null ||
+      doc.maxRemainingValidityDays != null ||
+      doc.validityStatus !== 'valid'
+  );
+
+  const canEditSavedDetails = Boolean(
+    (onChangeResidencePermit && residencePermit && hasSavedResidenceAnswers) ||
+      (onUpdateAdditionalDocument &&
+        additionalDocuments.length > 0 &&
+        hasSavedDocumentAnswers)
+  );
+
+  const handleAnswerQuestion = (
+    question: PendingConditionQuestion,
+    value: string
+  ) => {
+    if (question.targetLayer === 'residence') {
+      if (!onChangeResidencePermit || !residencePermit) return;
+      if (question.field === 'res_permit_type') {
+        onChangeResidencePermit({
+          ...residencePermit,
+          permitType: value as ResidencePermitType,
+        });
+      } else if (question.field === 'res_status_category') {
+        onChangeResidencePermit({
+          ...residencePermit,
+          statusCategory: value as ResidenceStatusCategory,
+        });
+      } else if (question.field === 'res_min_validity') {
+        if (value.startsWith('confirm:')) {
+          const days = Number(value.slice('confirm:'.length));
+          onChangeResidencePermit({
+            ...residencePermit,
+            confirmedValidityDays: Math.max(
+              residencePermit.confirmedValidityDays ?? 0,
+              days
+            ),
+            maxRemainingValidityDays: null,
+          });
+        } else if (value.startsWith('below:')) {
+          const days = Number(value.slice('below:'.length));
+          onChangeResidencePermit({
+            ...residencePermit,
+            maxRemainingValidityDays: days,
+            confirmedValidityDays: null,
+          });
+        }
+      }
+      return;
+    }
+
+    if (!onUpdateAdditionalDocument) return;
+    const targetDoc = additionalDocuments.find(
+      (d) => d.documentId === question.targetId
+    );
+    if (!targetDoc) return;
+
+    if (question.field === 'doc_entry_allowance') {
+      onUpdateAdditionalDocument({
+        ...targetDoc,
+        entryAllowance: value as DocumentEntryAllowance,
+      });
+    } else if (question.field === 'doc_previously_used') {
+      onUpdateAdditionalDocument({
+        ...targetDoc,
+        previouslyUsed: value === 'true',
+      });
+    } else if (question.field === 'doc_physical_sticker') {
+      onUpdateAdditionalDocument({
+        ...targetDoc,
+        restrictions: [value as DocumentRestrictionScope],
+      });
+    } else if (question.field === 'doc_min_validity') {
+      if (value.startsWith('confirm:')) {
+        const days = Number(value.slice('confirm:'.length));
+        onUpdateAdditionalDocument({
+          ...targetDoc,
+          confirmedValidityDays: Math.max(
+            targetDoc.confirmedValidityDays ?? 0,
+            days
+          ),
+          maxRemainingValidityDays: null,
+        });
+      } else if (value.startsWith('below:')) {
+        const days = Number(value.slice('below:'.length));
+        onUpdateAdditionalDocument({
+          ...targetDoc,
+          maxRemainingValidityDays: days,
+          confirmedValidityDays: null,
+        });
+      }
+    }
+  };
+
+  const handleSetExpiryFromQuestion = (
+    question: PendingConditionQuestion,
+    expiryDate: string
+  ) => {
+    const cleanDate = expiryDate.trim() ? expiryDate.trim() : null;
+    if (question.targetLayer === 'residence') {
+      if (!onChangeResidencePermit || !residencePermit) return;
+      onChangeResidencePermit({
+        ...residencePermit,
+        expiryDate: cleanDate,
+        confirmedValidityDays: null,
+        maxRemainingValidityDays: null,
+      });
+      return;
+    }
+    if (!onUpdateAdditionalDocument) return;
+    const targetDoc = additionalDocuments.find(
+      (d) => d.documentId === question.targetId
+    );
+    if (!targetDoc) return;
+    onUpdateAdditionalDocument({
+      ...targetDoc,
+      expiryDate: cleanDate,
+      confirmedValidityDays: null,
+      maxRemainingValidityDays: null,
+    });
+  };
+
+  const handleSkipQuestions = () => {
+    setSkippedKeys((prev) => {
+      const next = new Set(prev);
+      next.add(skipKey);
+      return next;
+    });
+  };
+
+  const handleUnskipQuestions = () => {
+    setSkippedKeys((prev) => {
+      const next = new Set(prev);
+      next.delete(skipKey);
+      return next;
+    });
+  };
 
   return (
     <aside
@@ -173,7 +400,9 @@ export function CountryDetailPanel({
               {country.countryCode}
             </span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono text-slate-500 tabular-nums">{country.iso3}</span>
+            <span className="font-mono text-slate-500 tabular-nums">
+              {country.iso3}
+            </span>
             <span aria-hidden="true">·</span>
             <span>{country.region}</span>
             <span aria-hidden="true">·</span>
@@ -221,27 +450,53 @@ export function CountryDetailPanel({
 
           {isTestSample ? (
             <div className="mt-2.5 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
+                aria-hidden="true"
+              />
               <p>
-                <strong>Visual Test Mode active:</strong> Synthetic test color for rendering check only — not real visa eligibility.
+                <strong>Visual Test Mode active:</strong> Synthetic test color
+                for rendering check only — not real visa eligibility.
               </p>
             </div>
           ) : eligibilityResult && citizenshipName ? (
             <div className="mt-2.5 space-y-2 text-xs">
+              {eligibilityState && (
+                <div className="flex items-center justify-between gap-2 text-slate-600">
+                  <span>Eligibility state</span>
+                  <span
+                    className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-semibold ${getEligibilityStateBadgeClasses(
+                      eligibilityState
+                    )}`}
+                  >
+                    {formatEligibilityStateLabel(eligibilityState)}
+                  </span>
+                </div>
+              )}
+
+              {eligibilityResult.category === 'visa_held' &&
+                eligibilityResult.basisExplanation && (
+                  <p className="rounded-md border border-teal-200 bg-teal-50 px-2.5 py-2 font-medium text-teal-900">
+                    {eligibilityResult.basisExplanation}
+                  </p>
+                )}
+
               <div className="flex items-center justify-between gap-2 text-slate-600">
                 <span>Eligibility basis</span>
                 <span className="text-right font-semibold text-slate-900">
                   {formatBasisLabel(eligibilityResult.eligibilityBasis)}
                 </span>
               </div>
+
               {eligibilityResult.qualifyingDocumentLabel && (
                 <div className="flex items-start justify-between gap-2 text-slate-600">
-                  <span className="shrink-0">Benefit document</span>
+                  <span className="shrink-0">Qualifying visa</span>
                   <span className="text-right font-medium text-blue-800">
                     {eligibilityResult.qualifyingDocumentLabel}
                   </span>
                 </div>
               )}
+
               <div className="flex items-center justify-between gap-2 text-slate-600">
                 <span>Verification status</span>
                 <span
@@ -255,6 +510,7 @@ export function CountryDetailPanel({
                   {formatConfidenceLabel(eligibilityResult.confidenceStatus)}
                 </span>
               </div>
+
               {isVerifiedOfficial && (
                 <>
                   <div className="flex items-center justify-between text-slate-600">
@@ -265,34 +521,164 @@ export function CountryDetailPanel({
                         : 'Unrestricted / per status'}
                     </span>
                   </div>
-                  {eligibilityResult.stayPeriodNotes && (
-                    <p className="pt-1 leading-relaxed text-slate-600">
-                      {eligibilityResult.stayPeriodNotes}
-                    </p>
-                  )}
+                  {eligibilityResult.stayPeriodNotes &&
+                    eligibilityResult.stayPeriodNotes !==
+                      eligibilityResult.basisExplanation && (
+                      <p className="pt-1 leading-relaxed text-slate-600">
+                        {eligibilityResult.stayPeriodNotes}
+                      </p>
+                    )}
                 </>
               )}
             </div>
           ) : citizenshipName && country.countryCode === 'AQ' ? (
             <p className="mt-2 text-xs leading-relaxed text-slate-600">
-              Antarctica is governed by the Antarctic Treaty System rather than a national visa regime and is excluded from passport eligibility counters.
+              Antarctica is governed by the Antarctic Treaty System rather than
+              a national visa regime and is excluded from passport eligibility
+              counters.
             </p>
           ) : (
             <p className="mt-2 text-xs leading-relaxed text-slate-600">
-              No citizenship selected yet. Select a passport in the Travel Profile panel to evaluate verified passport entry eligibility.
+              No citizenship selected yet. Select a passport in the Travel
+              Profile panel to evaluate verified passport entry eligibility.
             </p>
           )}
         </div>
 
-        {/* Citizenship vs. Residence vs. Additional Documents Breakdown (Phases 3 & 4) */}
+        {/* Progressive Contextual Questions (only shown when destination needs missing info) */}
+        {!isTestSample &&
+          eligibilityResult &&
+          citizenshipName &&
+          pendingQuestions.length > 0 && (
+            <section
+              aria-label="Destination eligibility questions"
+              className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-slate-900"
+            >
+              {isSkippedForCountry ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-amber-900">
+                    Condition check skipped — showing safe fallback eligibility.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleUnskipQuestions}
+                    className="shrink-0 font-semibold text-blue-700 hover:underline"
+                  >
+                    Answer conditions
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-1.5 font-semibold text-amber-950">
+                      <HelpCircle
+                        className="h-4 w-4 shrink-0 text-amber-700"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {pendingQuestions.length === 1
+                          ? 'Additional detail needed'
+                          : `${pendingQuestions.length} additional details needed`}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSkipQuestions}
+                      className="shrink-0 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:underline"
+                    >
+                      Skip for now
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] leading-snug text-amber-900/90">
+                    {country.name} may qualify for{' '}
+                    <strong>
+                      {pendingQuestions[0].potentialCategory.replace(/_/g, ' ')}
+                    </strong>{' '}
+                    entry depending on the condition below. Answers are saved to
+                    your profile and reused across all countries.
+                  </p>
+
+                  <div className="space-y-2.5">
+                    {pendingQuestions.map((question) => (
+                      <div
+                        key={question.questionId}
+                        className="space-y-2 rounded-md border border-amber-200/90 bg-white p-2.5"
+                      >
+                        <p className="font-semibold text-slate-900">
+                          {question.prompt}
+                        </p>
+                        <p className="text-[11px] leading-relaxed text-slate-600">
+                          Why asked: {question.explanation}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {question.options.map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() =>
+                                handleAnswerQuestion(question, opt.value)
+                              }
+                              className="min-h-[32px] rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-800 transition-colors hover:border-blue-600 hover:bg-blue-50 hover:text-blue-900 focus-visible:outline-2 focus-visible:outline-blue-600"
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        {question.allowExpiryDateInput && (
+                          <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                            <label
+                              htmlFor={`question-expiry-${question.questionId}`}
+                              className="text-[11px] text-slate-600"
+                            >
+                              Or enter expiry date:
+                            </label>
+                            <input
+                              id={`question-expiry-${question.questionId}`}
+                              type="date"
+                              aria-label={`${question.targetLabel} expiry date`}
+                              onChange={(e) => {
+                                if (e.target.value) {
+                                  handleSetExpiryFromQuestion(
+                                    question,
+                                    e.target.value
+                                  );
+                                }
+                              }}
+                              className="min-h-[30px] rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-900 focus:border-blue-600 focus:outline-none"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+        {/* Citizenship vs. Residence vs. Additional Documents Breakdown */}
         {!isTestSample && eligibilityResult && citizenshipName && (
           <div
             aria-label="Citizenship and residence evaluation breakdown"
             className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs"
           >
-            <h3 className="text-xs font-semibold text-slate-800">
-              Evaluation Breakdown
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-slate-800">
+                Evaluation Breakdown
+              </h3>
+              {canEditSavedDetails && (
+                <button
+                  type="button"
+                  aria-expanded={editingSavedDetails}
+                  onClick={() => setEditingSavedDetails((prev) => !prev)}
+                  className="text-[11px] font-medium text-blue-700 hover:underline"
+                >
+                  {editingSavedDetails ? 'Done editing' : 'Edit saved details'}
+                </button>
+              )}
+            </div>
 
             <div className="flex items-center justify-between gap-2 text-slate-600">
               <span>Citizenship ({citizenshipName})</span>
@@ -314,13 +700,15 @@ export function CountryDetailPanel({
               <>
                 <div className="flex items-center justify-between gap-2 text-slate-600">
                   <span>
-                    Residence ({residenceName ?? residenceSnap.issuingJurisdiction})
+                    Residence (
+                    {residenceName ?? residenceSnap.issuingJurisdiction})
                   </span>
                   <span
                     className={`font-medium ${
                       residenceSnap.status === 'qualified'
                         ? 'text-emerald-700'
-                        : residenceSnap.status === 'expired' ||
+                        : residenceSnap.status === 'needs_more_info' ||
+                            residenceSnap.status === 'expired' ||
                             residenceSnap.status === 'conflicting'
                           ? 'text-amber-800'
                           : 'text-slate-700'
@@ -344,12 +732,13 @@ export function CountryDetailPanel({
             {documentSnap && (
               <div className="space-y-1.5 border-t border-slate-100 pt-2">
                 <div className="flex items-center justify-between gap-2 text-slate-600">
-                  <span>Additional Documents</span>
+                  <span>Additional Visa Benefits</span>
                   <span
                     className={`font-medium ${
                       documentSnap.status === 'qualified'
                         ? 'text-blue-700'
-                        : documentSnap.status === 'expired' ||
+                        : documentSnap.status === 'needs_more_info' ||
+                            documentSnap.status === 'expired' ||
                             documentSnap.status === 'conflicting'
                           ? 'text-amber-800'
                           : 'text-slate-700'
@@ -368,18 +757,285 @@ export function CountryDetailPanel({
                     <span className="shrink-0 font-medium text-slate-700">
                       {ev.status === 'qualified' && ev.visaCategory
                         ? CATEGORY_META_MAP[ev.visaCategory].shortLabel
-                        : ev.status === 'expired'
-                          ? 'Expired'
-                          : ev.status === 'not_qualified'
-                            ? 'Not qualified'
-                            : ev.status === 'conflicting'
-                              ? 'Conflicting'
-                              : ev.status === 'partially_verified' || ev.status === 'unverified'
-                                ? 'Unverified'
-                                : 'No rule'}
+                        : ev.status === 'needs_more_info'
+                          ? 'More info needed'
+                          : ev.status === 'expired'
+                            ? 'Expired'
+                            : ev.status === 'not_qualified'
+                              ? 'Conditions not met'
+                              : ev.status === 'conflicting'
+                                ? 'Conflicting'
+                                : ev.status === 'partially_verified' ||
+                                    ev.status === 'unverified'
+                                  ? 'Unverified'
+                                  : 'No exemption'}
                     </span>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {/* Collapsible Editor for Saved Conditional Answers */}
+            {editingSavedDetails && canEditSavedDetails && (
+              <div
+                aria-label="Edit saved conditional details"
+                className="space-y-3 border-t border-slate-200 pt-2.5"
+              >
+                {residencePermit &&
+                  onChangeResidencePermit &&
+                  hasSavedResidenceAnswers && (
+                    <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-2.5">
+                      <div className="text-[11px] font-semibold text-slate-800">
+                        Saved Residence Details (
+                        {residenceName ?? residencePermit.issuingJurisdiction})
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label
+                            htmlFor="edit-res-permit-type"
+                            className="mb-1 block text-[11px] text-slate-600"
+                          >
+                            Permit Type
+                          </label>
+                          <select
+                            id="edit-res-permit-type"
+                            value={residencePermit.permitType ?? ''}
+                            onChange={(e) =>
+                              onChangeResidencePermit({
+                                ...residencePermit,
+                                permitType: e.target.value
+                                  ? (e.target.value as ResidencePermitType)
+                                  : null,
+                              })
+                            }
+                            className="min-h-[30px] w-full rounded border border-slate-300 bg-white px-1.5 text-[11px] text-slate-900"
+                          >
+                            <option value="">Not specified</option>
+                            {getSupportedPermitTypesForJurisdiction(
+                              residencePermit.issuingJurisdiction
+                            ).map((t) => (
+                              <option key={t} value={t}>
+                                {formatPermitTypeLabel(t)}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="edit-res-status-cat"
+                            className="mb-1 block text-[11px] text-slate-600"
+                          >
+                            Status Category
+                          </label>
+                          <select
+                            id="edit-res-status-cat"
+                            value={residencePermit.statusCategory ?? ''}
+                            onChange={(e) =>
+                              onChangeResidencePermit({
+                                ...residencePermit,
+                                statusCategory: e.target.value
+                                  ? (e.target.value as ResidenceStatusCategory)
+                                  : null,
+                              })
+                            }
+                            className="min-h-[30px] w-full rounded border border-slate-300 bg-white px-1.5 text-[11px] text-slate-900"
+                          >
+                            <option value="">Not specified</option>
+                            {STATUS_CATEGORIES.map((s) => (
+                              <option key={s} value={s}>
+                                {formatStatusCategoryLabel(s)}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="edit-res-expiry"
+                          className="text-[11px] text-slate-600"
+                        >
+                          Permit Expiry (opt.)
+                        </label>
+                        <input
+                          id="edit-res-expiry"
+                          type="date"
+                          value={residencePermit.expiryDate ?? ''}
+                          onChange={(e) =>
+                            onChangeResidencePermit({
+                              ...residencePermit,
+                              expiryDate: e.target.value ? e.target.value : null,
+                              confirmedValidityDays: null,
+                              maxRemainingValidityDays: null,
+                            })
+                          }
+                          className="min-h-[30px] rounded border border-slate-300 bg-white px-2 font-mono text-[11px] text-slate-900"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                {onUpdateAdditionalDocument &&
+                  additionalDocuments
+                    .filter(
+                      (d) =>
+                        d.entryAllowance != null ||
+                        d.previouslyUsed != null ||
+                        (d.restrictions && d.restrictions.length > 0) ||
+                        d.expiryDate != null ||
+                        d.confirmedValidityDays != null ||
+                        d.maxRemainingValidityDays != null ||
+                        d.validityStatus !== 'valid'
+                    )
+                    .map((doc) => (
+                      <div
+                        key={doc.documentId}
+                        className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-2.5"
+                      >
+                        <div className="text-[11px] font-semibold text-slate-800">
+                          Saved Details: {doc.documentType}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label
+                              htmlFor={`edit-doc-entries-${doc.documentId}`}
+                              className="mb-1 block text-[11px] text-slate-600"
+                            >
+                              Entries
+                            </label>
+                            <select
+                              id={`edit-doc-entries-${doc.documentId}`}
+                              value={doc.entryAllowance ?? ''}
+                              onChange={(e) =>
+                                onUpdateAdditionalDocument({
+                                  ...doc,
+                                  entryAllowance: e.target.value
+                                    ? (e.target.value as DocumentEntryAllowance)
+                                    : null,
+                                })
+                              }
+                              className="min-h-[30px] w-full rounded border border-slate-300 bg-white px-1.5 text-[11px] text-slate-900"
+                            >
+                              <option value="">Not specified</option>
+                              <option value="multiple">Multiple-entry</option>
+                              <option value="double">Double-entry</option>
+                              <option value="single">Single-entry</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label
+                              htmlFor={`edit-doc-used-${doc.documentId}`}
+                              className="mb-1 block text-[11px] text-slate-600"
+                            >
+                              Prior use
+                            </label>
+                            <select
+                              id={`edit-doc-used-${doc.documentId}`}
+                              value={
+                                doc.previouslyUsed === true
+                                  ? 'true'
+                                  : doc.previouslyUsed === false
+                                    ? 'false'
+                                    : ''
+                              }
+                              onChange={(e) =>
+                                onUpdateAdditionalDocument({
+                                  ...doc,
+                                  previouslyUsed:
+                                    e.target.value === ''
+                                      ? null
+                                      : e.target.value === 'true',
+                                })
+                              }
+                              className="min-h-[30px] w-full rounded border border-slate-300 bg-white px-1.5 text-[11px] text-slate-900"
+                            >
+                              <option value="">Not specified</option>
+                              <option value="true">Previously used</option>
+                              <option value="false">Not yet used</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label
+                              htmlFor={`edit-doc-class-${doc.documentId}`}
+                              className="mb-1 block text-[11px] text-slate-600"
+                            >
+                              Format / Class
+                            </label>
+                            <select
+                              id={`edit-doc-class-${doc.documentId}`}
+                              value={doc.restrictions?.[0] ?? ''}
+                              onChange={(e) =>
+                                onUpdateAdditionalDocument({
+                                  ...doc,
+                                  restrictions: e.target.value
+                                    ? [
+                                        e.target
+                                          .value as DocumentRestrictionScope,
+                                      ]
+                                    : [],
+                                })
+                              }
+                              className="min-h-[30px] w-full rounded border border-slate-300 bg-white px-1.5 text-[11px] text-slate-900"
+                            >
+                              <option value="">Not specified</option>
+                              <option value="physical_sticker_or_card_required">
+                                Physical sticker / card
+                              </option>
+                              <option value="electronic_evisa_only">
+                                Electronic / e-Visa only
+                              </option>
+                              <option value="transit_only">Transit only</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label
+                              htmlFor={`edit-doc-status-${doc.documentId}`}
+                              className="mb-1 block text-[11px] text-slate-600"
+                            >
+                              Validity
+                            </label>
+                            <select
+                              id={`edit-doc-status-${doc.documentId}`}
+                              value={doc.validityStatus}
+                              onChange={(e) =>
+                                onUpdateAdditionalDocument({
+                                  ...doc,
+                                  validityStatus: e.target
+                                    .value as DocumentValidityStatus,
+                                })
+                              }
+                              className="min-h-[30px] w-full rounded border border-slate-300 bg-white px-1.5 text-[11px] text-slate-900"
+                            >
+                              <option value="valid">Valid</option>
+                              <option value="expired">Expired</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor={`edit-doc-expiry-${doc.documentId}`}
+                            className="text-[11px] text-slate-600"
+                          >
+                            Expiry (opt.)
+                          </label>
+                          <input
+                            id={`edit-doc-expiry-${doc.documentId}`}
+                            type="date"
+                            value={doc.expiryDate ?? ''}
+                            onChange={(e) =>
+                              onUpdateAdditionalDocument({
+                                ...doc,
+                                expiryDate: e.target.value
+                                  ? e.target.value
+                                  : null,
+                                confirmedValidityDays: null,
+                                maxRemainingValidityDays: null,
+                              })
+                            }
+                            className="min-h-[30px] rounded border border-slate-300 bg-white px-2 font-mono text-[11px] text-slate-900"
+                          />
+                        </div>
+                      </div>
+                    ))}
               </div>
             )}
 
@@ -392,15 +1048,16 @@ export function CountryDetailPanel({
               </div>
             )}
 
-            {(eligibilityResult.basisExplanation ||
-              residenceSnap?.reason ||
-              documentSnap?.reason) && (
-              <p className="rounded-md bg-slate-50 px-2.5 py-2 leading-relaxed text-slate-700">
-                {eligibilityResult.basisExplanation ??
-                  documentSnap?.reason ??
-                  residenceSnap?.reason}
-              </p>
-            )}
+            {eligibilityResult.category !== 'visa_held' &&
+              (eligibilityResult.basisExplanation ||
+                residenceSnap?.reason ||
+                documentSnap?.reason) && (
+                <p className="rounded-md bg-slate-50 px-2.5 py-2 leading-relaxed text-slate-700">
+                  {eligibilityResult.basisExplanation ??
+                    documentSnap?.reason ??
+                    residenceSnap?.reason}
+                </p>
+              )}
           </div>
         )}
 
@@ -408,9 +1065,14 @@ export function CountryDetailPanel({
         {eligibilityResult && eligibilityResult.warnings.length > 0 && (
           <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700">
             <div className="flex items-start gap-2">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
+                aria-hidden="true"
+              />
               <div className="space-y-1">
-                <p className="font-semibold text-slate-900">Verification Notice</p>
+                <p className="font-semibold text-slate-900">
+                  Verification Notice
+                </p>
                 {eligibilityResult.warnings.map((warning, i) => (
                   <p key={i} className="leading-relaxed text-slate-600">
                     {warning}
@@ -456,7 +1118,9 @@ export function CountryDetailPanel({
                     key={src.sourceId}
                     className="rounded-md border border-slate-200/80 bg-slate-50/70 px-2.5 py-2 text-xs"
                   >
-                    <div className="font-medium text-slate-800">{src.authorityName}</div>
+                    <div className="font-medium text-slate-800">
+                      {src.authorityName}
+                    </div>
                     <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-slate-500">
                       <span>
                         {src.sourceType === 'official_gov'
@@ -473,7 +1137,10 @@ export function CountryDetailPanel({
                           className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline"
                         >
                           Open source
-                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          <ExternalLink
+                            className="h-3 w-3"
+                            aria-hidden="true"
+                          />
                         </a>
                       )}
                     </div>
@@ -492,7 +1159,9 @@ export function CountryDetailPanel({
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
             <div>
               <dt className="text-slate-500">Subregion</dt>
-              <dd className="mt-0.5 font-medium text-slate-900">{country.subregion}</dd>
+              <dd className="mt-0.5 font-medium text-slate-900">
+                {country.subregion}
+              </dd>
             </div>
             <div>
               <dt className="text-slate-500">Coordinates</dt>
@@ -520,15 +1189,26 @@ export function CountryDetailPanel({
         </div>
 
         {/* Special Territory / Microstate / Disputed Notice */}
-        {(country.entityType !== 'sovereign' || country.isMicrostate || country.isDisputed) && (
+        {(country.entityType !== 'sovereign' ||
+          country.isMicrostate ||
+          country.isDisputed) && (
           <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700">
             <div className="flex items-start gap-2">
               {country.isDisputed ? (
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                <ShieldAlert
+                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
+                  aria-hidden="true"
+                />
               ) : country.isMicrostate ? (
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
+                <MapPin
+                  className="mt-0.5 h-4 w-4 shrink-0 text-blue-600"
+                  aria-hidden="true"
+                />
               ) : (
-                <Globe2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
+                <Globe2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-slate-600"
+                  aria-hidden="true"
+                />
               )}
               <div className="space-y-1">
                 <p className="font-semibold text-slate-900">
@@ -556,9 +1236,13 @@ export function CountryDetailPanel({
       {/* Footer Legal Disclaimer */}
       <div className="border-t border-slate-200/80 bg-slate-50/90 px-4 py-3 text-[11px] leading-relaxed text-slate-500 md:rounded-b-xl">
         <div className="flex items-start gap-2">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+          <Info
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400"
+            aria-hidden="true"
+          />
           <p>
-            Informational guidance only. Final entry permission is determined exclusively by destination immigration and border authorities.
+            Informational guidance only. Final entry permission is determined
+            exclusively by destination immigration and border authorities.
           </p>
         </div>
       </div>

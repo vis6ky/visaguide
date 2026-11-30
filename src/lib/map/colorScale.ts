@@ -27,6 +27,16 @@ export const ELIGIBILITY_CATEGORIES: readonly CategoryMeta[] = [
     description: 'Entry permitted without prior visa or authorization',
   },
   {
+    id: 'visa_held',
+    label: 'Visa held',
+    shortLabel: 'Visa held',
+    color: '#0D9488',
+    hoverColor: '#14B8A6',
+    dotTextClass: 'text-teal-600',
+    symbol: '★',
+    description: 'Valid visa already held for this issuing jurisdiction or covered territory',
+  },
+  {
     id: 'visa_on_arrival',
     label: 'Visa on arrival',
     shortLabel: 'On arrival',
@@ -90,6 +100,7 @@ export const CATEGORY_META_MAP: Record<EligibilityCategory, CategoryMeta> =
 export function createEmptyCategoryCounts(): CategoryCounts {
   return {
     visa_free: 0,
+    visa_held: 0,
     visa_on_arrival: 0,
     evisa: 0,
     eta: 0,

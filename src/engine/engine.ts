@@ -30,6 +30,7 @@ import { CountryCodeSchema, isValidIsoDate } from './validation';
 function createEmptyCounts(): Record<VisaCategory, number> {
   return {
     visa_free: 0,
+    visa_held: 0,
     visa_on_arrival: 0,
     evisa: 0,
     eta: 0,
@@ -262,6 +263,8 @@ export function evaluateEligibility({
   const confidenceDistribution = createEmptyConfidenceDistribution();
   let residenceModifiedCount = 0;
   let documentModifiedCount = 0;
+  let visaHeldCount = 0;
+  let moreInfoRequiredCount = 0;
 
   const rulesByDestination = new Map<string, PassportRuleRecord>();
   if (bundle && rawCitizenship && bundle.passportCode === rawCitizenship) {
@@ -349,6 +352,7 @@ export function evaluateEligibility({
 
     if (
       finalResult.category !== citResOnly.category &&
+      finalResult.category !== 'visa_held' &&
       (finalResult.eligibilityBasis === 'document_only' ||
         finalResult.eligibilityBasis === 'passport_and_document' ||
         finalResult.eligibilityBasis === 'residence_and_document' ||
@@ -356,6 +360,14 @@ export function evaluateEligibility({
         documentResult?.status === 'conflicting')
     ) {
       documentModifiedCount += 1;
+    }
+
+    if (finalResult.category === 'visa_held') {
+      visaHeldCount += 1;
+    }
+
+    if (finalResult.eligibilityState === 'more_information_required') {
+      moreInfoRequiredCount += 1;
     }
 
     results.set(destCode, finalResult);
@@ -383,6 +395,9 @@ export function evaluateEligibility({
           permitType: normalizedResidence.permitType,
           statusCategory: normalizedResidence.statusCategory,
           expiryDate: normalizedResidence.expiryDate,
+          confirmedValidityDays: normalizedResidence.confirmedValidityDays,
+          maxRemainingValidityDays: normalizedResidence.maxRemainingValidityDays,
+          progressiveMode: normalizedResidence.progressiveMode,
         }
       : null,
     additionalDocuments: normalizedDocuments,
@@ -392,6 +407,8 @@ export function evaluateEligibility({
     confidenceDistribution,
     residenceModifiedCount,
     documentModifiedCount,
+    visaHeldCount,
+    moreInfoRequiredCount,
     fromCache: false,
     evaluationDurationMs,
   };
@@ -464,7 +481,7 @@ export class EligibilityEngine {
         : null;
 
     const resKey = normalizedResidence
-      ? `${normalizedResidence.issuingJurisdiction}:${normalizedResidence.permitType}:${normalizedResidence.statusCategory}:${normalizedResidence.expiryDate ?? 'noexp'}`
+      ? `${normalizedResidence.issuingJurisdiction}:${normalizedResidence.permitType ?? 'null'}:${normalizedResidence.statusCategory ?? 'null'}:${normalizedResidence.expiryDate ?? 'noexp'}:${normalizedResidence.confirmedValidityDays ?? 'noconf'}:${normalizedResidence.maxRemainingValidityDays ?? 'nomax'}:${normalizedResidence.progressiveMode}`
       : 'nores';
 
     const docKey =
@@ -472,7 +489,7 @@ export class EligibilityEngine {
         ? normalizedDocs
             .map(
               (d) =>
-                `${d.documentId}:${d.category}:${d.issuingJurisdiction}:${d.validityStatus}:${d.expiryDate ?? 'noexp'}:${d.entryAllowance}:${d.previouslyUsed}:${(d.restrictions ?? []).join(',')}`
+                `${d.documentId}:${d.category}:${d.issuingJurisdiction}:${d.validityStatus}:${d.expiryDate ?? 'noexp'}:${d.entryAllowance ?? 'null'}:${String(d.previouslyUsed ?? 'null')}:${(d.restrictions ?? []).join(',')}:${d.confirmedValidityDays ?? 'noconf'}:${d.maxRemainingValidityDays ?? 'nomax'}:${Boolean(d.progressiveMode)}`
             )
             .join(';')
         : 'nodocs';

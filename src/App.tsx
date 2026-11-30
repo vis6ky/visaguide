@@ -5,7 +5,6 @@ import {
   PassportRuleRepository,
   StaticDocumentRuleRepository,
   StaticResidenceRuleRepository,
-  inferDefaultPermitType,
   type AdditionalTravelDocument,
   type EligibilityEvaluationSummary,
   type ResidencePermitProfile,
@@ -259,6 +258,7 @@ export default function App({
     if (!geoData) {
       return {
         visa_free: 0,
+        visa_held: 0,
         visa_on_arrival: 0,
         evisa: 0,
         eta: 0,
@@ -311,9 +311,12 @@ export default function App({
       residencePermit: iso2
         ? {
             issuingJurisdiction: iso2,
-            permitType: inferDefaultPermitType(iso2),
-            statusCategory: 'standard',
+            permitType: null,
+            statusCategory: null,
             expiryDate: null,
+            confirmedValidityDays: null,
+            maxRemainingValidityDays: null,
+            progressiveMode: true,
           }
         : null,
     }));
@@ -358,6 +361,13 @@ export default function App({
       additionalDocuments: (prev.additionalDocuments ?? []).filter(
         (doc) => doc.documentId !== documentId
       ),
+    }));
+  }, []);
+
+  const handleClearAdditionalDocuments = useCallback(() => {
+    setProfile((prev) => ({
+      ...prev,
+      additionalDocuments: [],
     }));
   }, []);
 
@@ -493,10 +503,9 @@ export default function App({
             onSetMobileOpen={setMobileProfileOpen}
             onChangeCitizenship={handleChangeCitizenship}
             onChangeResidence={handleChangeResidence}
-            onChangeResidencePermit={handleChangeResidencePermit}
             onAddAdditionalDocument={handleAddAdditionalDocument}
-            onUpdateAdditionalDocument={handleUpdateAdditionalDocument}
             onRemoveAdditionalDocument={handleRemoveAdditionalDocument}
+            onClearAdditionalDocuments={handleClearAdditionalDocuments}
             onChangeOverlayMode={setOverlayMode}
             onResetProfile={handleResetProfile}
           />
@@ -532,6 +541,8 @@ export default function App({
           residenceIso2={profile.residenceIso2}
           residenceModifiedCount={evaluationSummary?.residenceModifiedCount ?? 0}
           documentModifiedCount={evaluationSummary?.documentModifiedCount ?? 0}
+          visaHeldCount={evaluationSummary?.visaHeldCount ?? 0}
+          moreInfoRequiredCount={evaluationSummary?.moreInfoRequiredCount ?? 0}
           verifiedCount={evaluationSummary?.confidenceDistribution.verified_official ?? 0}
           activeFilterCategory={activeFilterCategory}
           onToggleFilterCategory={handleToggleFilterCategory}
@@ -551,6 +562,10 @@ export default function App({
         eligibilityResult={selectedEligibilityResult}
         citizenshipName={selectedCitizenshipName}
         residenceName={selectedResidenceName}
+        residencePermit={profile.residencePermit ?? null}
+        additionalDocuments={profile.additionalDocuments ?? []}
+        onChangeResidencePermit={handleChangeResidencePermit}
+        onUpdateAdditionalDocument={handleUpdateAdditionalDocument}
         onClose={() => setSelectedCountry(null)}
       />
     </main>

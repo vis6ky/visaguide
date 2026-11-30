@@ -2,6 +2,7 @@ import type {
   CitizenshipOutcomeSnapshot,
   ConfidenceStatus,
   EligibilityResult,
+  PendingConditionQuestion,
   ResidenceEligibilityResult,
   ResidencePermitProfile,
   ResidencePermitType,
@@ -11,7 +12,14 @@ import type {
   TravelProfile,
   VisaCategory,
 } from './types';
+import {
+  VISA_CATEGORY_RANK,
+  computeEligibilityStatusState,
+  filterAndDeduplicatePendingQuestions,
+} from './eligibilityState';
 import { CountryCodeSchema, isValidIsoDate } from './validation';
+
+export { VISA_CATEGORY_RANK };
 
 const GCC_COUNTRIES = new Set(['AE', 'SA', 'QA', 'BH', 'KW', 'OM']);
 const EU_SCHENGEN_COUNTRIES = new Set([
@@ -20,15 +28,6 @@ const EU_SCHENGEN_COUNTRIES = new Set([
   'NO', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'CH', 'IE',
   'CY',
 ]);
-
-export const VISA_CATEGORY_RANK: Record<VisaCategory, number> = {
-  visa_free: 5,
-  visa_on_arrival: 4,
-  eta: 3,
-  evisa: 2,
-  visa_required: 1,
-  unknown: 0,
-};
 
 export function inferDefaultPermitType(issuingJurisdiction: string): ResidencePermitType {
   if (GCC_COUNTRIES.has(issuingJurisdiction)) return 'gcc_residence';
@@ -78,14 +77,26 @@ export function formatStatusCategoryLabel(status: ResidenceStatusCategory): stri
   }
 }
 
+const ALL_STATUS_CATEGORIES: ResidenceStatusCategory[] = [
+  'standard',
+  'skilled_professional',
+  'golden_long_term',
+  'investor_executive',
+];
+
+export interface NormalizedResidencePermit {
+  issuingJurisdiction: string;
+  permitType: ResidencePermitType | null;
+  statusCategory: ResidenceStatusCategory | null;
+  expiryDate: string | null;
+  confirmedValidityDays: number | null;
+  maxRemainingValidityDays: number | null;
+  progressiveMode: boolean;
+}
+
 export function normalizeResidenceProfile(
   profile: TravelProfile
-): {
-  issuingJurisdiction: string;
-  permitType: ResidencePermitType;
-  statusCategory: ResidenceStatusCategory;
-  expiryDate: string | null;
-} | null {
+): NormalizedResidencePermit | null {
   const rawCode =
     profile.residencePermit?.issuingJurisdiction?.trim().toUpperCase() ??
     profile.residenceCode?.trim().toUpperCase() ??
@@ -107,12 +118,32 @@ export function normalizeResidenceProfile(
     );
   }
 
+  const progressiveMode = Boolean(profile.residencePermit?.progressiveMode);
+  const rawPermitType = profile.residencePermit?.permitType;
+  const permitType =
+    rawPermitType !== undefined
+      ? rawPermitType
+      : progressiveMode
+        ? null
+        : inferDefaultPermitType(rawCode);
+
+  const rawStatusCategory = profile.residencePermit?.statusCategory;
+  const statusCategory =
+    rawStatusCategory !== undefined
+      ? rawStatusCategory
+      : progressiveMode
+        ? null
+        : 'standard';
+
   return {
     issuingJurisdiction: rawCode,
-    permitType:
-      profile.residencePermit?.permitType ?? inferDefaultPermitType(rawCode),
-    statusCategory: profile.residencePermit?.statusCategory ?? 'standard',
+    permitType,
+    statusCategory,
     expiryDate,
+    confirmedValidityDays: profile.residencePermit?.confirmedValidityDays ?? null,
+    maxRemainingValidityDays:
+      profile.residencePermit?.maxRemainingValidityDays ?? null,
+    progressiveMode,
   };
 }
 
@@ -128,23 +159,20 @@ interface SingleRuleCheckOutcome {
   rule: ResidenceRuleRecord;
   status:
     | 'qualified'
+    | 'needs_more_info'
     | 'not_qualified'
     | 'expired'
     | 'conflicting'
     | 'partially_verified'
     | 'unverified';
   reason: string;
+  pendingQuestions?: PendingConditionQuestion[];
 }
 
 function evaluateSingleResidenceRule(
   rule: ResidenceRuleRecord,
   citizenshipCode: string,
-  permit: {
-    issuingJurisdiction: string;
-    permitType: ResidencePermitType;
-    statusCategory: ResidenceStatusCategory;
-    expiryDate: string | null;
-  },
+  permit: NormalizedResidencePermit,
   evaluationDate: string
 ): SingleRuleCheckOutcome {
   // 1. Conflicting or unverified rule checks FIRST (never promote unverified/conflicting)
@@ -194,7 +222,7 @@ function evaluateSingleResidenceRule(
     };
   }
 
-  // 3. Permit expiry & minimum remaining validity check
+  // 3. Permit expiry & known validity disqualifiers
   if (permit.expiryDate !== null) {
     const remainingDays = diffDaysIso(evaluationDate, permit.expiryDate);
     if (remainingDays < 0) {
@@ -214,9 +242,19 @@ function evaluateSingleResidenceRule(
         reason: `Permit expires in ${remainingDays} days, below the minimum ${rule.minPermitValidityDays} days required (${rule.minPermitValidityNotes ?? 'official validity rule'}).`,
       };
     }
+  } else if (
+    permit.maxRemainingValidityDays !== null &&
+    rule.minPermitValidityDays !== null &&
+    permit.maxRemainingValidityDays < rule.minPermitValidityDays
+  ) {
+    return {
+      rule,
+      status: 'not_qualified',
+      reason: `Permit has less than ${rule.minPermitValidityDays} days of remaining validity required (${rule.minPermitValidityNotes ?? 'official validity rule'}).`,
+    };
   }
 
-  // 4. Citizenship applicability check
+  // 4. Citizenship applicability check (filter out ineligible passports BEFORE asking questions)
   if (rule.citizenshipScope === 'listed_only') {
     if (!rule.applicableCitizenships?.includes(citizenshipCode)) {
       return {
@@ -233,19 +271,24 @@ function evaluateSingleResidenceRule(
     };
   }
 
-  // 5. Permit type check
-  if (!rule.acceptedPermitTypes.includes(permit.permitType)) {
-    const acceptedLabels = rule.acceptedPermitTypes.map(formatPermitTypeLabel).join(' or ');
+  // 5. Known disqualifiers for permit type and status category
+  if (
+    permit.permitType !== null &&
+    !rule.acceptedPermitTypes.includes(permit.permitType)
+  ) {
+    const acceptedLabels = rule.acceptedPermitTypes
+      .map(formatPermitTypeLabel)
+      .join(' or ');
     return {
       rule,
       status: 'not_qualified',
-      reason: `Your selected ${formatPermitTypeLabel(permit.permitType)} does not qualify; destination requires ${acceptedLabels} (${rule.recognizedResidenceCategory}).`,
+      reason: `Your ${formatPermitTypeLabel(permit.permitType)} does not qualify; destination requires ${acceptedLabels} (${rule.recognizedResidenceCategory}).`,
     };
   }
 
-  // 6. Status category check (e.g. Golden Visa 10y, Skilled Profession)
   if (
     rule.requiredStatusCategories !== null &&
+    permit.statusCategory !== null &&
     !rule.requiredStatusCategories.includes(permit.statusCategory)
   ) {
     const requiredLabels = rule.requiredStatusCategories
@@ -255,6 +298,99 @@ function evaluateSingleResidenceRule(
       rule,
       status: 'not_qualified',
       reason: `Requires ${requiredLabels} (${rule.recognizedResidenceCategory}); selected status "${formatStatusCategoryLabel(permit.statusCategory)}" does not qualify.`,
+    };
+  }
+
+  // 6. Progressive disclosure: collect unanswered conditions only when not already disqualified
+  const pendingQuestions: PendingConditionQuestion[] = [];
+  const supportedPermitTypes = getSupportedPermitTypesForJurisdiction(
+    permit.issuingJurisdiction
+  );
+
+  if (permit.permitType === null) {
+    const acceptsAllSupported = supportedPermitTypes.every((t) =>
+      rule.acceptedPermitTypes.includes(t)
+    );
+    if (!acceptsAllSupported) {
+      const acceptedLabels = rule.acceptedPermitTypes
+        .map(formatPermitTypeLabel)
+        .join(' or ');
+      pendingQuestions.push({
+        questionId: `res_permit_type:${permit.issuingJurisdiction}`,
+        targetLayer: 'residence',
+        targetId: 'residence',
+        targetLabel: `${permit.issuingJurisdiction} Legal Residence`,
+        field: 'res_permit_type',
+        prompt: `What type of ${permit.issuingJurisdiction} residence permit do you hold?`,
+        explanation: `${rule.destinationCode} grants ${rule.category.replace(/_/g, ' ')} only to ${acceptedLabels} (${rule.recognizedResidenceCategory}).`,
+        potentialCategory: rule.category,
+        options: supportedPermitTypes.map((t) => ({
+          value: t,
+          label: formatPermitTypeLabel(t),
+        })),
+      });
+    }
+  }
+
+  if (rule.requiredStatusCategories !== null && permit.statusCategory === null) {
+    const requiredLabels = rule.requiredStatusCategories
+      .map(formatStatusCategoryLabel)
+      .join(' or ');
+    pendingQuestions.push({
+      questionId: `res_status_category:${permit.issuingJurisdiction}`,
+      targetLayer: 'residence',
+      targetId: 'residence',
+      targetLabel: `${permit.issuingJurisdiction} Legal Residence`,
+      field: 'res_status_category',
+      prompt: `What is your ${permit.issuingJurisdiction} residence status category?`,
+      explanation: `${rule.destinationCode} requires ${requiredLabels} (${rule.recognizedResidenceCategory}) to qualify for ${rule.category.replace(/_/g, ' ')}.`,
+      potentialCategory: rule.category,
+      options: ALL_STATUS_CATEGORIES.map((s) => ({
+        value: s,
+        label: formatStatusCategoryLabel(s),
+      })),
+    });
+  }
+
+  if (
+    permit.progressiveMode &&
+    permit.expiryDate === null &&
+    rule.minPermitValidityDays !== null &&
+    rule.minPermitValidityDays > 1 &&
+    (permit.confirmedValidityDays === null ||
+      permit.confirmedValidityDays < rule.minPermitValidityDays)
+  ) {
+    const minDays = rule.minPermitValidityDays;
+    pendingQuestions.push({
+      questionId: `res_min_validity:${permit.issuingJurisdiction}`,
+      targetLayer: 'residence',
+      targetId: 'residence',
+      targetLabel: `${permit.issuingJurisdiction} Legal Residence`,
+      field: 'res_min_validity',
+      prompt: `Does your ${permit.issuingJurisdiction} residence permit have at least ${minDays} days of validity remaining?`,
+      explanation: `${rule.destinationCode} requires at least ${minDays} days of remaining permit validity (${rule.minPermitValidityNotes ?? 'official validity rule'}).`,
+      potentialCategory: rule.category,
+      minValidityDays: minDays,
+      allowExpiryDateInput: true,
+      options: [
+        {
+          value: `confirm:${minDays}`,
+          label: `Yes, at least ${minDays} days`,
+        },
+        {
+          value: `below:${Math.max(0, minDays - 1)}`,
+          label: `No, less than ${minDays} days`,
+        },
+      ],
+    });
+  }
+
+  if (pendingQuestions.length > 0) {
+    return {
+      rule,
+      status: 'needs_more_info',
+      reason: `Additional residence permit details needed to verify ${rule.category.replace(/_/g, ' ')} access via ${rule.recognizedResidenceCategory}.`,
+      pendingQuestions,
     };
   }
 
@@ -272,17 +408,39 @@ export function evaluateResidenceEligibility(
   candidateRules: readonly ResidenceRuleRecord[],
   destinationCode: string,
   citizenshipCode: string | null,
-  permit: {
-    issuingJurisdiction: string;
-    permitType: ResidencePermitType;
-    statusCategory: ResidenceStatusCategory;
-    expiryDate: string | null;
-  } | null,
+  rawPermit:
+    | (Omit<ResidencePermitProfile, 'permitType' | 'statusCategory' | 'expiryDate'> & {
+        permitType?: ResidencePermitType | null;
+        statusCategory?: ResidenceStatusCategory | null;
+        expiryDate?: string | null;
+      })
+    | null,
   evaluationDate: string
 ): ResidenceEligibilityResult | null {
-  if (!permit || !citizenshipCode) {
+  if (!rawPermit || !citizenshipCode) {
     return null;
   }
+
+  const progressiveMode = Boolean(rawPermit.progressiveMode);
+  const permit: NormalizedResidencePermit = {
+    issuingJurisdiction: rawPermit.issuingJurisdiction,
+    permitType:
+      rawPermit.permitType !== undefined
+        ? rawPermit.permitType
+        : progressiveMode
+          ? null
+          : inferDefaultPermitType(rawPermit.issuingJurisdiction),
+    statusCategory:
+      rawPermit.statusCategory !== undefined
+        ? rawPermit.statusCategory
+        : progressiveMode
+          ? null
+          : 'standard',
+    expiryDate: rawPermit.expiryDate ?? null,
+    confirmedValidityDays: rawPermit.confirmedValidityDays ?? null,
+    maxRemainingValidityDays: rawPermit.maxRemainingValidityDays ?? null,
+    progressiveMode,
+  };
 
   const matchingRules = candidateRules.filter(
     (r) =>
@@ -344,8 +502,20 @@ export function evaluateResidenceEligibility(
         VISA_CATEGORY_RANK[b.rule.category] - VISA_CATEGORY_RANK[a.rule.category]
     );
 
+  const needsMoreInfo = outcomes
+    .filter((o) => o.status === 'needs_more_info')
+    .sort(
+      (a, b) =>
+        VISA_CATEGORY_RANK[b.rule.category] - VISA_CATEGORY_RANK[a.rule.category]
+    );
+
   if (qualified.length > 0) {
     const best = qualified[0];
+    const bestRank = VISA_CATEGORY_RANK[best.rule.category];
+    const higherPending = filterAndDeduplicatePendingQuestions(
+      needsMoreInfo.flatMap((o) => o.pendingQuestions ?? []),
+      bestRank
+    );
     return {
       issuingJurisdiction: permit.issuingJurisdiction,
       permitType: permit.permitType,
@@ -362,6 +532,33 @@ export function evaluateResidenceEligibility(
       lastVerifiedAt: best.rule.lastVerifiedAt,
       ruleId: best.rule.ruleId,
       reason: best.reason,
+      pendingQuestions: higherPending.length > 0 ? higherPending : undefined,
+    };
+  }
+
+  if (needsMoreInfo.length > 0) {
+    const topPending = needsMoreInfo[0];
+    const dedupedQuestions = filterAndDeduplicatePendingQuestions(
+      needsMoreInfo.flatMap((o) => o.pendingQuestions ?? []),
+      0
+    );
+    return {
+      issuingJurisdiction: permit.issuingJurisdiction,
+      permitType: permit.permitType,
+      statusCategory: permit.statusCategory,
+      expiryDate: permit.expiryDate,
+      status: 'needs_more_info',
+      category: null,
+      confidenceStatus: topPending.rule.confidenceStatus,
+      recognizedResidenceCategory: topPending.rule.recognizedResidenceCategory,
+      maxStayDays: null,
+      stayPeriodNotes: null,
+      conditions: topPending.rule.conditions,
+      sources: topPending.rule.sources,
+      lastVerifiedAt: topPending.rule.lastVerifiedAt,
+      ruleId: topPending.rule.ruleId,
+      reason: topPending.reason,
+      pendingQuestions: dedupedQuestions,
     };
   }
 
@@ -418,17 +615,25 @@ function maxIsoDate(a: string | null, b: string | null): string | null {
   return a >= b ? a : b;
 }
 
+function finalizeResultState(result: EligibilityResult): EligibilityResult {
+  const verifiedRank =
+    result.confidenceStatus === 'verified_official'
+      ? VISA_CATEGORY_RANK[result.category]
+      : 0;
+  const filteredPending = filterAndDeduplicatePendingQuestions(
+    result.pendingQuestions ?? [],
+    verifiedRank
+  );
+  const updated: EligibilityResult = {
+    ...result,
+    pendingQuestions: filteredPending.length > 0 ? filteredPending : undefined,
+  };
+  updated.eligibilityState = computeEligibilityStatusState(updated);
+  return updated;
+}
+
 /**
  * Deterministic precedence engine combining independent Citizenship and Residence evaluations.
- *
- * Precedence Policy:
- * 1. Conflicting rules (on citizenship or residence) -> strictly Unknown / Grey (`conflicting`).
- * 2. Expired or non-qualifying residence permits -> ignored for coloring; citizenship result stands.
- * 3. Unverified / partially_verified residence rules -> never shown as confirmed eligibility; citizenship result stands.
- * 4. Verified official qualified residence rule:
- *    - Improves citizenship eligibility if strictly more permissive (`VISA_CATEGORY_RANK[res] > VISA_CATEGORY_RANK[cit]`).
- *    - If equal permissive category and both verified_official -> `eligibilityBasis = 'both'`.
- *    - Never silently overrides a MORE permissive verified citizenship rule (`passport_only` stands, with residence path surfaced in detail panel).
  */
 export function combineCitizenshipAndResidence(
   citizenship: EligibilityResult,
@@ -446,7 +651,7 @@ export function combineCitizenshipAndResidence(
   };
 
   if (!residence) {
-    return {
+    return finalizeResultState({
       ...citizenship,
       citizenshipResult: citizenshipSnapshot,
       residenceResult: null,
@@ -455,12 +660,12 @@ export function combineCitizenshipAndResidence(
         citizenship.confidenceStatus === 'verified_official'
           ? 'Evaluated solely from selected citizenship passport rules.'
           : null,
-    };
+    });
   }
 
   // 1. Conflicting residence rule -> force Grey / Unknown
   if (residence.status === 'conflicting' || citizenship.confidenceStatus === 'conflicting') {
-    return {
+    return finalizeResultState({
       destinationCode: citizenship.destinationCode,
       category: 'unknown',
       confidenceStatus: 'conflicting',
@@ -483,10 +688,10 @@ export function combineCitizenshipAndResidence(
       basisExplanation:
         'Conflicting official rules exist for this corridor; displayed as Unknown (Grey) until reconciled.',
       researchRecord: citizenship.researchRecord,
-    };
+    });
   }
 
-  // 2. Non-qualifying / expired / unverified / missing residence rule -> preserve citizenship result
+  // 2. Non-qualifying / needs_more_info / expired / unverified / missing residence rule -> preserve citizenship result
   if (residence.status !== 'qualified' || !residence.category) {
     const warnings = [...citizenship.warnings];
     if (
@@ -496,7 +701,7 @@ export function combineCitizenshipAndResidence(
       warnings.push(residence.reason);
     }
 
-    return {
+    return finalizeResultState({
       ...citizenship,
       warnings,
       sources:
@@ -506,11 +711,12 @@ export function combineCitizenshipAndResidence(
       citizenshipResult: citizenshipSnapshot,
       residenceResult: residence,
       recognizedResidenceCategory: residence.recognizedResidenceCategory,
+      pendingQuestions: residence.pendingQuestions,
       basisExplanation:
         residence.status === 'missing'
           ? 'No residence-based exemption applies; result reflects citizenship passport rules.'
           : residence.reason,
-    };
+    });
   }
 
   // 3. Qualified verified_official residence rule!
@@ -521,7 +727,7 @@ export function combineCitizenshipAndResidence(
   if (resRank > citRank) {
     const conditions = Array.from(new Set(residence.conditions));
 
-    return {
+    return finalizeResultState({
       destinationCode: citizenship.destinationCode,
       category: residence.category,
       confidenceStatus: 'verified_official',
@@ -536,9 +742,10 @@ export function combineCitizenshipAndResidence(
       citizenshipResult: citizenshipSnapshot,
       residenceResult: residence,
       recognizedResidenceCategory: residence.recognizedResidenceCategory,
+      pendingQuestions: residence.pendingQuestions,
       basisExplanation: `Upgraded from citizenship baseline (${citizenship.category.replace(/_/g, ' ')}) to ${residence.category.replace(/_/g, ' ')} based on verified ${residence.recognizedResidenceCategory}.`,
       researchRecord: citizenship.researchRecord,
-    };
+    });
   }
 
   // Case 3b: Citizenship & Residence achieve the same verified category
@@ -550,7 +757,7 @@ export function combineCitizenshipAndResidence(
       residence.maxStayDays !== null &&
       (citizenship.maxStayDays === null || residence.maxStayDays > citizenship.maxStayDays);
 
-    return {
+    return finalizeResultState({
       destinationCode: citizenship.destinationCode,
       category: citizenship.category,
       confidenceStatus: 'verified_official',
@@ -567,18 +774,20 @@ export function combineCitizenshipAndResidence(
       citizenshipResult: citizenshipSnapshot,
       residenceResult: residence,
       recognizedResidenceCategory: residence.recognizedResidenceCategory,
+      pendingQuestions: residence.pendingQuestions,
       basisExplanation: `Both your citizenship passport and ${residence.recognizedResidenceCategory} independently grant ${citizenship.category.replace(/_/g, ' ')} access.`,
       researchRecord: citizenship.researchRecord,
-    };
+    });
   }
 
   // Case 3c: Citizenship already grants equal or strictly MORE permissive verified access
-  return {
+  return finalizeResultState({
     ...citizenship,
     sources: mergeSources(citizenship.sources, residence.sources),
     citizenshipResult: citizenshipSnapshot,
     residenceResult: residence,
     recognizedResidenceCategory: residence.recognizedResidenceCategory,
+    pendingQuestions: residence.pendingQuestions,
     basisExplanation: `Citizenship passport already provides ${citizenship.category.replace(/_/g, ' ')}, which is more permissive than the ${residence.category.replace(/_/g, ' ')} option via ${residence.recognizedResidenceCategory}.`,
-  };
+  });
 }

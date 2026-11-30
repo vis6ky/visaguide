@@ -28,8 +28,18 @@ export const IsoDateSchema = z
     message: 'Invalid calendar date (expected YYYY-MM-DD)',
   });
 
+export const PassportVisaCategorySchema = z.enum([
+  'visa_free',
+  'visa_on_arrival',
+  'evisa',
+  'eta',
+  'visa_required',
+  'unknown',
+]);
+
 export const VisaCategorySchema = z.enum([
   'visa_free',
+  'visa_held',
   'visa_on_arrival',
   'evisa',
   'eta',
@@ -64,8 +74,8 @@ export const PassportRuleRecordSchema = z
     passportCode: CountryCodeSchema,
     destinationCode: CountryCodeSchema,
     rawRequirement: z.string().min(1, 'rawRequirement must preserve original dataset value'),
-    proposedCategory: VisaCategorySchema,
-    category: VisaCategorySchema,
+    proposedCategory: PassportVisaCategorySchema,
+    category: PassportVisaCategorySchema,
     maxStayDays: z.number().int().positive().nullable(),
     stayPeriodNotes: z.string().nullable(),
     confidenceStatus: ConfidenceStatusSchema,

@@ -137,6 +137,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
 
     expect(baseline.counts).toEqual({
       visa_free: 25,
+      visa_held: 0,
       visa_on_arrival: 12,
       evisa: 10,
       eta: 4,
@@ -170,6 +171,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     expect(inWithUae.residenceModifiedCount).toBe(8);
     expect(inWithUae.counts).toEqual({
       visa_free: 30,
+      visa_held: 0,
       visa_on_arrival: 14,
       evisa: 6,
       eta: 4,
@@ -490,5 +492,96 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     expect(a?.rules.length).toBe(1357);
     expect(b).toBe(a);
     expect(loader).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports progressive residence disclosure without inventing defaults or falsely promoting unknown conditions', () => {
+    // 1. India + US residence in progressiveMode (permitType: null, statusCategory: null, expiryDate: null)
+    const usProgressive = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        residenceCode: 'US',
+        residencePermit: {
+          issuingJurisdiction: 'US',
+          permitType: null,
+          statusCategory: null,
+          expiryDate: null,
+          progressiveMode: true,
+        },
+      },
+      destinationCodes: ['GE', 'RS', 'TR', 'MX', 'CA', 'CR', 'JP'],
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      evaluationDate: EVAL_DATE,
+    });
+
+    // GE & RS accept all supported US permit types with minValidity <= 1 -> qualify immediately
+    expect(usProgressive.results.get('GE')?.category).toBe('visa_free');
+    expect(usProgressive.results.get('GE')?.eligibilityState).toBe('conditional_eligibility');
+    expect(usProgressive.results.get('RS')?.category).toBe('visa_free');
+
+    // MX & CA require permanent_residence (Green Card) -> NEVER falsely promoted; flagged more_information_required
+    expect(usProgressive.results.get('MX')?.category).toBe('unknown');
+    expect(usProgressive.results.get('MX')?.eligibilityState).toBe('more_information_required');
+    expect(usProgressive.results.get('MX')?.pendingQuestions?.map((q) => q.field)).toContain(
+      'res_permit_type'
+    );
+    expect(usProgressive.results.get('CA')?.category).toBe('visa_required');
+    expect(usProgressive.results.get('CA')?.eligibilityState).toBe('more_information_required');
+
+    // JP has no US residence exemption -> stays visa_required cleanly without questions
+    expect(usProgressive.results.get('JP')?.category).toBe('visa_required');
+    expect(usProgressive.results.get('JP')?.eligibilityState).toBe('visa_required');
+    expect(usProgressive.results.get('JP')?.pendingQuestions).toBeUndefined();
+
+    // 2. Answering permitType = 'permanent_residence' unlocks MX, CA, CR together
+    const usGreenCardAnswered = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        residenceCode: 'US',
+        residencePermit: {
+          issuingJurisdiction: 'US',
+          permitType: 'permanent_residence',
+          statusCategory: null,
+          expiryDate: null,
+          confirmedValidityDays: 180,
+          progressiveMode: true,
+        },
+      },
+      destinationCodes: ['MX', 'CA', 'CR'],
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(usGreenCardAnswered.results.get('MX')?.category).toBe('visa_free');
+    expect(usGreenCardAnswered.results.get('MX')?.eligibilityState).toBe('conditional_eligibility');
+    expect(usGreenCardAnswered.results.get('CA')?.category).toBe('visa_free');
+    expect(usGreenCardAnswered.results.get('CR')?.category).toBe('visa_free');
+
+    // 3. UAE progressive mode: BH asks statusCategory; answering skilled_professional unlocks BH
+    const uaeProgressive = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        residenceCode: 'AE',
+        residencePermit: {
+          issuingJurisdiction: 'AE',
+          permitType: null,
+          statusCategory: null,
+          expiryDate: null,
+          progressiveMode: true,
+        },
+      },
+      destinationCodes: ['AE', 'GE', 'BH', 'QA'],
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(uaeProgressive.results.get('AE')?.category).toBe('visa_free');
+    expect(uaeProgressive.results.get('GE')?.category).toBe('visa_free');
+    // BH passport is eVisa (rank 2), UAE skilled VoA is rank 4 -> asks statusCategory + validity
+    expect(uaeProgressive.results.get('BH')?.category).toBe('evisa');
+    expect(uaeProgressive.results.get('BH')?.eligibilityState).toBe('more_information_required');
+    // QA passport is already VoA (rank 4), UAE eVisa is rank 2 -> lower-rank residence question suppressed!
+    expect(uaeProgressive.results.get('QA')?.category).toBe('visa_on_arrival');
+    expect(uaeProgressive.results.get('QA')?.pendingQuestions).toBeUndefined();
   });
 });

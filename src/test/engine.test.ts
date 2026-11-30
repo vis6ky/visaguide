@@ -355,6 +355,7 @@ describe('Ingested Production Passport Bundles Integrity', () => {
     // Exact public category counts across 241 renderable jurisdictions (excluding AQ)
     expect(summary.counts).toEqual({
       visa_free: 25,
+      visa_held: 0,
       visa_on_arrival: 12,
       evisa: 10,
       eta: 4,

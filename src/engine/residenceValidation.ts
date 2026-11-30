@@ -4,9 +4,9 @@ import {
   ConfidenceStatusSchema,
   CountryCodeSchema,
   IsoDateSchema,
+  PassportVisaCategorySchema,
   RuleSourceRefSchema,
   RuleValidationError,
-  VisaCategorySchema,
 } from './validation';
 
 export const ResidencePermitTypeSchema = z.enum([
@@ -26,9 +26,12 @@ export const ResidenceStatusCategorySchema = z.enum([
 
 export const ResidencePermitProfileSchema = z.object({
   issuingJurisdiction: CountryCodeSchema,
-  permitType: ResidencePermitTypeSchema,
+  permitType: ResidencePermitTypeSchema.nullable().optional(),
   statusCategory: ResidenceStatusCategorySchema.nullable().optional(),
   expiryDate: IsoDateSchema.nullable().optional(),
+  confirmedValidityDays: z.number().int().nonnegative().nullable().optional(),
+  maxRemainingValidityDays: z.number().int().nonnegative().nullable().optional(),
+  progressiveMode: z.boolean().optional(),
 });
 
 export const ResidenceRuleRecordSchema = z
@@ -51,7 +54,7 @@ export const ResidenceRuleRecordSchema = z
     excludedCitizenships: z.array(CountryCodeSchema).nullable(),
     minPermitValidityDays: z.number().int().nonnegative().nullable(),
     minPermitValidityNotes: z.string().nullable(),
-    category: VisaCategorySchema,
+    category: PassportVisaCategorySchema,
     maxStayDays: z.number().int().positive().nullable(),
     stayPeriodNotes: z.string().nullable(),
     confidenceStatus: ConfidenceStatusSchema,

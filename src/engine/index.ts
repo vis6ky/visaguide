@@ -34,6 +34,12 @@ export {
   normalizeResidenceProfile,
 } from './residence';
 export {
+  computeEligibilityStatusState,
+  filterAndDeduplicatePendingQuestions,
+  formatEligibilityStateLabel,
+} from './eligibilityState';
+export {
+  SCHENGEN_MEMBER_STATES,
   combineCitizenshipResidenceAndDocuments,
   evaluateAdditionalDocuments,
   formatDocumentCategoryLabel,
@@ -48,6 +54,7 @@ export {
   IsoDateSchema,
   PassportRuleBundleSchema,
   PassportRuleRecordSchema,
+  PassportVisaCategorySchema,
   RuleSourceRefSchema,
   RuleValidationError,
   VisaCategorySchema,
@@ -92,8 +99,13 @@ export type {
   EligibilityBasis,
   EligibilityEvaluationSummary,
   EligibilityResult,
+  EligibilityStatusState,
   PassportRuleBundle,
   PassportRuleRecord,
+  PendingConditionQuestion,
+  PendingQuestionField,
+  PendingQuestionOption,
+  PendingQuestionTargetLayer,
   ResearchBaselineRecord,
   ResidenceEligibilityResult,
   ResidenceEvaluationStatus,

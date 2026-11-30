@@ -69,6 +69,14 @@ export function CountryTooltip({ hoverInfo, isTestSample }: CountryTooltipProps)
         )}
       </div>
 
+      {eligibilityResult?.eligibilityState === 'more_information_required' &&
+        eligibilityResult.pendingQuestions &&
+        eligibilityResult.pendingQuestions.length > 0 && (
+          <div className="mt-0.5 text-[11px] font-medium text-amber-700">
+            More info required — click to check {eligibilityResult.pendingQuestions.length === 1 ? 'condition' : `${eligibilityResult.pendingQuestions.length} conditions`}
+          </div>
+        )}
+
       {eligibilityResult?.confidenceStatus === 'partially_verified' && (
         <div className="mt-0.5 text-[11px] text-slate-500">
           Pending official verification

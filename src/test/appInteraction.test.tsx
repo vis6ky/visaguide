@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   EligibilityEngine,
@@ -311,7 +311,7 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
     );
   });
 
-  it('evaluates Legal Residence + permit attributes live on map, legend, and CountryDetailPanel (Phase 3)', async () => {
+  it('uses simplified profile without upfront permit fields and resolves residence conditions progressively in CountryDetailPanel', async () => {
     render(<App initialGeoData={geoData} eligibilityEngine={createFilesystemEngine()} />);
     mockMapControl.emit('load');
 
@@ -334,7 +334,12 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
       await screen.findByRole('button', { name: /United Arab Emirates\s*AE$/i })
     );
 
-    // Map updates immediately without reload
+    // Simplified profile must NOT show upfront technical permit controls
+    expect(screen.queryByLabelText(/Residence permit type/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Residence status category/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Residence permit expiry date/i)).not.toBeInTheDocument();
+
+    // Unambiguous UAE rules (min validity <= 1 day, all permit types accepted) apply immediately
     await waitFor(() => {
       expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe(
         'visa_free'
@@ -343,88 +348,85 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AE`)?.category).toBe(
       'visa_free'
     );
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:UZ`)?.category).toBe(
-      'visa_free'
+    // Saudi Arabia eVisa requires >= 90d permit validity -> stays safely at visa_required until confirmed
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:SA`)?.category).toBe(
+      'visa_required'
     );
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:OM`)?.category).toBe(
-      'visa_free'
-    );
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AZ`)?.category).toBe(
-      'visa_on_arrival'
-    );
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:KW`)?.category).toBe(
-      'visa_on_arrival'
-    );
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:SA`)?.category).toBe('evisa');
-    // Standard GCC permit does NOT qualify for Albania or skilled-only Bahrain VoA
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AL`)?.category).toBe('unknown');
+    // Bahrain VoA requires skilled/Golden/investor status + validity -> stays safely at passport eVisa!
     expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:BH`)?.category).toBe('evisa');
+    // Albania Golden Visa stays unknown until confirmed
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AL`)?.category).toBe('unknown');
 
-    // Legend updates immediately with +8 via AE badge and exact upgraded counts
-    const legend = screen.getByLabelText('Visa eligibility color legend');
-    expect(screen.getByText('+8 via AE')).toBeInTheDocument();
-    expect(legend).toHaveTextContent(/Visa-free\s*30/);
-    expect(legend).toHaveTextContent(/On arrival\s*14/);
-    expect(legend).toHaveTextContent(/eVisa\s*6/);
-    expect(legend).toHaveTextContent(/Visa req\.\s*41/);
-    expect(legend).toHaveTextContent(/Unknown\s*146/);
-
-    // 3. Click Georgia (GE) and inspect CountryDetailPanel Citizenship vs Residence breakdown
+    // 3. Click Georgia (GE) -> shows Conditional eligibility & Breakdown without asking irrelevant questions
     mockMapControl.queryRenderedFeatures.mockReturnValueOnce([]);
     mockMapControl.emit(`click:${COUNTRIES_FILL_LAYER_ID}`, {
       point: { x: 240, y: 180 },
       features: [{ properties: { countryCode: 'GE' }, id: 'GE' }],
     });
-
     await waitFor(() => {
       expect(
         screen.getByRole('complementary', { name: /Details for Georgia/i })
       ).toBeInTheDocument();
     });
-    const breakdown = screen.getByLabelText('Citizenship and residence evaluation breakdown');
-    expect(breakdown).toHaveTextContent('Evaluation Breakdown');
-    expect(breakdown).toHaveTextContent('Citizenship (India)');
-    expect(breakdown).toHaveTextContent('Residence (United Arab Emirates)');
-    expect(breakdown).toHaveTextContent('Recognized category');
-    expect(breakdown).toHaveTextContent(/Valid GCC Residence Permit/i);
-    expect(screen.getByText('Residence exemption')).toBeInTheDocument();
-    expect(screen.getByText(/Upgraded from citizenship baseline/i)).toBeInTheDocument();
+    expect(screen.getByText('Conditional eligibility')).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('Destination eligibility questions')
+    ).not.toBeInTheDocument();
 
-    // 4. Switch permit attributes: Skilled -> BH becomes VoA; Golden Visa -> AL becomes visa_free
-    const statusSelect = screen.getByLabelText(/Residence status category/i);
-    fireEvent.change(statusSelect, { target: { value: 'skilled_professional' } });
+    // 4. Click Bahrain (BH) -> displays More information required and progressive questions
+    mockMapControl.queryRenderedFeatures.mockReturnValueOnce([
+      { properties: { countryCode: 'BH' }, id: 'BH' },
+    ]);
+    mockMapControl.emit(`click:${MICROSTATES_CIRCLE_LAYER_ID}`, {
+      point: { x: 240, y: 180 },
+      features: [{ properties: { countryCode: 'BH' }, id: 'BH' }],
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('complementary', { name: /Details for Bahrain/i })
+      ).toBeInTheDocument();
+    });
+    expect(screen.getAllByText('More information required').length).toBeGreaterThanOrEqual(1);
+    const bhQuestions = screen.getByLabelText('Destination eligibility questions');
+    expect(bhQuestions).toHaveTextContent(/residence status category/i);
+
+    // Answer status category & 180-day validity -> BH immediately upgrades to visa_on_arrival!
+    fireEvent.click(
+      within(bhQuestions).getByRole('button', { name: /Skilled \/ managerial profession/i })
+    );
+    const validityBtn = within(
+      screen.getByLabelText('Destination eligibility questions')
+    ).queryByRole('button', { name: /Yes, at least 180 days/i });
+    if (validityBtn) {
+      fireEvent.click(validityBtn);
+    }
+
     await waitFor(() => {
       expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:BH`)?.category).toBe(
         'visa_on_arrival'
       );
     });
 
-    const permitTypeSelect = screen.getByLabelText(/Residence permit type/i);
-    fireEvent.change(permitTypeSelect, { target: { value: 'specific_qualifying' } });
-    fireEvent.change(statusSelect, { target: { value: 'golden_long_term' } });
+    // 5. Open "Edit saved details" in Evaluation Breakdown -> switch to Golden Visa & specific permit -> AL still needs >=365d validity until expiry entered
+    fireEvent.click(screen.getByRole('button', { name: /Edit saved details/i }));
+    fireEvent.change(screen.getByLabelText('Permit Type'), {
+      target: { value: 'specific_qualifying' },
+    });
+    fireEvent.change(screen.getByLabelText('Status Category'), {
+      target: { value: 'golden_long_term' },
+    });
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AL`)?.category).toBe('unknown');
+
+    fireEvent.change(screen.getByLabelText('Permit Expiry (opt.)'), {
+      target: { value: '2028-12-31' },
+    });
     await waitFor(() => {
       expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AL`)?.category).toBe(
         'visa_free'
       );
     });
 
-    // 5. Enter an expired permit date -> shows inline notice and reverts map to India baseline
-    const expiryInput = screen.getByLabelText(/Residence permit expiry date/i);
-    fireEvent.change(expiryInput, { target: { value: '2025-01-01' } });
-    expect(
-      screen.getByText(/Permit expired on 2025-01-01 — residence exemptions do not qualify\./i)
-    ).toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AE`)?.category).toBe(
-        'visa_required'
-      );
-    });
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe('evisa');
-    expect(legend).toHaveTextContent(/Visa-free\s*25/);
-
-    // 6. Switch residence repeatedly (SA -> DE) and then clear residence cleanly
-    fireEvent.change(expiryInput, { target: { value: '' } });
+    // Switch residence to Germany (DE) and then clear residence cleanly
     fireEvent.focus(residenceInput);
     fireEvent.change(residenceInput, { target: { value: 'Germany' } });
     fireEvent.click(await screen.findByRole('button', { name: /^Germany\s*DE$/i }));
@@ -434,12 +436,10 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
         'visa_free'
       );
     });
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AE`)?.category).toBe(
-      'visa_on_arrival'
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:RS`)?.category).toBe(
+      'visa_free'
     );
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:TR`)?.category).toBe('evisa');
 
-    // Clear residence via Clear button
     const clearButtons = screen.getAllByRole('button', { name: /^Clear$/i });
     fireEvent.click(clearButtons[clearButtons.length - 1]);
     await waitFor(() => {
@@ -447,16 +447,19 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
         'visa_required'
       );
     });
-    expect(legend).toHaveTextContent(/Visa-free\s*25/);
   });
 
-  it('supports adding, modifying, and removing additional travel documents dynamically across map, legend, and CountryDetailPanel (Phase 4)', async () => {
+  it('supports simplified Other Valid Visas dropdown, progressive contextual disclosure in CountryDetailPanel, skip/edit reuse, and Clear all (Phase 4)', async () => {
     render(<App initialGeoData={geoData} eligibilityEngine={createFilesystemEngine()} />);
     mockMapControl.emit('load');
 
     // 1. Select Citizenship = India (IN)
+    const profilePanel = screen.getByLabelText('Travel profile selector');
     const citizenshipInput = screen.getByLabelText(/Citizenship \/ Passport/i);
     fireEvent.focus(citizenshipInput);
+    expect(
+      profilePanel.contains(screen.getByRole('listbox', { name: /Citizenship passport options/i }))
+    ).toBe(false);
     fireEvent.change(citizenshipInput, { target: { value: 'India' } });
     fireEvent.click(await screen.findByRole('button', { name: /^India\s*IN$/i }));
 
@@ -464,24 +467,61 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
       expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe('evisa');
     });
 
-    // 2. Open Additional Visas & Permits builder and add an unused single-entry US visa
-    fireEvent.click(screen.getByRole('button', { name: /Additional Visas & Permits/i }));
-    fireEvent.change(screen.getByLabelText(/Number of entries/i), {
-      target: { value: 'single' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Add document/i }));
+    // 2. Verify "Other Valid Visas (Optional)" is a single closed dropdown with no checkboxes/uploads/upfront cards
+    const visaInput = screen.getByLabelText(/Other Valid Visas \(Optional\)/i);
+    expect(visaInput).toHaveAttribute(
+      'placeholder',
+      'Select visas you currently hold...'
+    );
+    expect(visaInput).toHaveValue('');
+    expect(document.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.queryByRole('listbox', { name: /Available valid visas/i })).toBeNull();
 
+    // 3. Open dropdown, filter, select United States visa + Schengen visa via keyboard
+    fireEvent.focus(visaInput);
+    const listbox = screen.getByRole('listbox', { name: /Available valid visas/i });
+    expect(profilePanel.contains(listbox)).toBe(false);
+    fireEvent.change(visaInput, { target: { value: 'Japan' } });
+    expect(listbox).toHaveTextContent('Japan visa');
+    expect(listbox).not.toHaveTextContent('United States visa');
+
+    fireEvent.change(visaInput, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /United States visa/i }));
+    fireEvent.keyDown(visaInput, { key: 'ArrowDown' });
+    fireEvent.keyDown(visaInput, { key: 'ArrowDown' });
+    fireEvent.keyDown(visaInput, { key: 'Enter' });
+
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('listbox', { name: /Available valid visas/i })).toBeNull();
+    expect(visaInput).toHaveValue('United States, Schengen');
+
+    // Verify NO upfront technical condition cards exist in the main profile sidebar!
+    expect(screen.queryByLabelText('Selected visa conditions')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/entry allowance/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/prior use/i)).not.toBeInTheDocument();
+
+    // Unconditional destinations & held destinations update immediately; conditional ones stay SAFE until answered!
     await waitFor(() => {
-      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe(
-        'visa_free'
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:US`)?.category).toBe(
+        'visa_held'
       );
     });
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AE`)?.category).toBe(
-      'visa_on_arrival'
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:PR`)?.category).toBe(
+      'visa_held'
     );
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:TR`)?.category).toBe('evisa');
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:FR`)?.category).toBe(
+      'visa_held'
+    );
+    // Kosovo requires multiple-entry Schengen confirmation -> stays safely 'unknown' until answered
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:XK`)?.category).toBe(
+      'unknown'
+    );
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe(
+      'visa_free'
+    );
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:TW`)?.category).toBe('eta');
-    // Single-entry unused US visa does NOT unlock Mexico (multiple-entry) or Saudi Arabia (previously used)
+    // Mexico requires multiple-entry confirmation -> stays safely 'unknown', NEVER falsely promoted!
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:MX`)?.category).toBe(
       'unknown'
     );
@@ -490,79 +530,115 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
     );
 
     const legend = screen.getByLabelText('Visa eligibility color legend');
-    expect(legend).toHaveTextContent(/\+\d+ via docs/);
+    expect(legend).toHaveTextContent(/34 held/);
+    expect(legend).toHaveTextContent(/\d+ need info/);
 
-    // 3. Toggle "Used" checkbox and switch Entries -> "Multiple" on the attached visa
-    const attachedList = screen.getByLabelText('Attached travel documents');
-    const usedCheckbox = attachedList.querySelector('input[type="checkbox"]') as HTMLInputElement;
-    fireEvent.click(usedCheckbox);
-    fireEvent.change(screen.getByLabelText(/Entries for US B1\/B2 Visitor Visa/i), {
-      target: { value: 'multiple' },
-    });
-
-    await waitFor(() => {
-      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:MX`)?.category).toBe(
-        'visa_free'
-      );
-    });
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:SA`)?.category).toBe(
-      'visa_on_arrival'
-    );
-
-    // 4. Inspect Mexico in CountryDetailPanel
+    // 4a. Click United States (US) -> CountryDetailPanel displays Destination visa already held
     mockMapControl.queryRenderedFeatures.mockReturnValueOnce([]);
     mockMapControl.emit(`click:${COUNTRIES_FILL_LAYER_ID}`, {
-      point: { x: 180, y: 210 },
+      point: { x: 220, y: 180 },
+      features: [{ properties: { countryCode: 'US' }, id: 'US' }],
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('complementary', { name: /Details for United States/i })
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText('Destination visa already held')).toBeInTheDocument();
+    expect(
+      screen.getByText('US visa already held — subject to visa validity and admission conditions.')
+    ).toBeInTheDocument();
+
+    // 4b. Remove Schengen visa so Mexico asks ONLY for US visa entry allowance, then open Mexico (MX)
+    fireEvent.focus(visaInput);
+    const reopenedListbox = screen.getByRole('listbox', { name: /Available valid visas/i });
+    fireEvent.click(within(reopenedListbox).getByRole('button', { name: /Schengen visa/i }));
+    fireEvent.keyDown(visaInput, { key: 'Escape' });
+    expect(visaInput).toHaveValue('United States visa');
+
+    mockMapControl.queryRenderedFeatures.mockReturnValueOnce([]);
+    mockMapControl.emit(`click:${COUNTRIES_FILL_LAYER_ID}`, {
+      point: { x: 200, y: 200 },
       features: [{ properties: { countryCode: 'MX' }, id: 'MX' }],
     });
-
     await waitFor(() => {
       expect(
         screen.getByRole('complementary', { name: /Details for Mexico/i })
       ).toBeInTheDocument();
     });
-    expect(screen.getByText('Additional travel document')).toBeInTheDocument();
-    expect(screen.getByText('Benefit document')).toBeInTheDocument();
-    expect(screen.getByText('Required combination')).toBeInTheDocument();
-    expect(screen.getAllByText(/US B1\/B2 Visitor Visa/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Additional Documents')).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /Open source/i })[0]).toHaveAttribute(
-      'href',
-      'https://www.gob.mx/'
-    );
-    expect(screen.getByText(/Verified 2026-11-27/i)).toBeInTheDocument();
+    expect(screen.getAllByText('More information required').length).toBeGreaterThanOrEqual(1);
+    const mxQuestions = screen.getByLabelText('Destination eligibility questions');
+    expect(mxQuestions).toHaveTextContent(/multiple-entry, double-entry, or single-entry/i);
 
-    // 5. Add UAE Legal Residence alongside US Visa -> AE becomes visa_free (residence), MX stays visa_free (docs)
-    const residenceInput = screen.getByLabelText(/^Legal Residence$/i);
-    fireEvent.focus(residenceInput);
-    fireEvent.change(residenceInput, { target: { value: 'United Arab Emirates' } });
+    // Skip collapses question cleanly while keeping safe fallback eligibility, then re-open & answer!
+    fireEvent.click(within(mxQuestions).getByRole('button', { name: /Skip for now/i }));
+    expect(screen.getByText(/Condition check skipped/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Answer conditions/i }));
+
+    // Answer Multiple-entry -> unlocks BOTH MX and Costa Rica (CR) immediately without re-asking!
     fireEvent.click(
-      await screen.findByRole('button', { name: /United Arab Emirates\s*AE$/i })
+      within(screen.getByLabelText('Destination eligibility questions')).getByRole('button', {
+        name: /Multiple-entry/i,
+      })
     );
-
     await waitFor(() => {
-      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AE`)?.category).toBe(
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:MX`)?.category).toBe(
         'visa_free'
       );
     });
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:MX`)?.category).toBe(
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:CR`)?.category).toBe(
       'visa_free'
     );
-    expect(screen.getByText(/\+8 via AE/)).toBeInTheDocument();
-    expect(screen.getByText(/\+\d+ via docs/)).toBeInTheDocument();
+    expect(screen.getByText('Conditional eligibility')).toBeInTheDocument();
 
-    // 6. Remove the US visa -> reverts cleanly to IN + AE Phase 3 state
-    fireEvent.click(screen.getByRole('button', { name: /Remove US B1\/B2 Visitor Visa/i }));
+    // 4c. Inspect Saudi Arabia (SA) -> asks ONLY prior-use question (entry allowance already saved & reused!)
+    mockMapControl.queryRenderedFeatures.mockReturnValueOnce([]);
+    mockMapControl.emit(`click:${COUNTRIES_FILL_LAYER_ID}`, {
+      point: { x: 260, y: 210 },
+      features: [{ properties: { countryCode: 'SA' }, id: 'SA' }],
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('complementary', { name: /Details for Saudi Arabia/i })
+      ).toBeInTheDocument();
+    });
+    const saQuestions = screen.getByLabelText('Destination eligibility questions');
+    expect(saQuestions).toHaveTextContent(/already used this United States visa/i);
+    expect(saQuestions).not.toHaveTextContent(/single-entry/i);
+
+    fireEvent.click(within(saQuestions).getByRole('button', { name: /Yes, previously used/i }));
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:SA`)?.category).toBe(
+        'visa_on_arrival'
+      );
+    });
+
+    // 5. Edit saved details inside CountryDetailPanel -> change US visa to single-entry -> MX reverts
+    fireEvent.click(screen.getByRole('button', { name: /Edit saved details/i }));
+    fireEvent.change(screen.getByLabelText('Entries'), { target: { value: 'single' } });
     await waitFor(() => {
       expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:MX`)?.category).toBe(
         'unknown'
       );
     });
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AE`)?.category).toBe(
-      'visa_free'
-    );
-    expect(legend).toHaveTextContent(/Visa-free\s*30/);
-    expect(legend).toHaveTextContent(/On arrival\s*14/);
+
+    // Mark US visa expired -> US reverts to visa_required
+    fireEvent.change(screen.getByLabelText('Validity'), { target: { value: 'expired' } });
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:US`)?.category).toBe(
+        'visa_required'
+      );
+    });
+
+    // 6. Click "Clear all" -> clears all selected visas & reverts cleanly to India baseline
+    fireEvent.click(screen.getByRole('button', { name: /Clear all/i }));
+    expect(visaInput).toHaveValue('');
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:SA`)?.category).toBe(
+        'visa_required'
+      );
+    });
+    expect(legend).toHaveTextContent(/Visa-free\s*25/);
   });
 
   it('handles hover tooltip and microstate click selection', async () => {

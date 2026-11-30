@@ -116,9 +116,9 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
 
   it('validates production document rule bundle schema, all 7 categories, official sources, and rejection rules', () => {
     expect(docBundle.schemaVersion).toBe('1.0');
-    expect(docBundle.rules.length).toBe(19);
+    expect(docBundle.rules.length).toBe(58);
     const coveredDests = new Set(docBundle.rules.map((r) => r.destinationCode));
-    expect(coveredDests.size).toBe(17);
+    expect(coveredDests.size).toBe(47);
 
     const coveredCategories = new Set(
       docBundle.rules.flatMap((r) => r.acceptedDocumentCategories)
@@ -192,6 +192,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     });
     expect(phase2Baseline.counts).toEqual({
       visa_free: 25,
+      visa_held: 0,
       visa_on_arrival: 12,
       evisa: 10,
       eta: 4,
@@ -199,6 +200,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       unknown: 147,
     });
     expect(phase2Baseline.documentModifiedCount).toBe(0);
+    expect(phase2Baseline.visaHeldCount).toBe(0);
 
     const phase3Baseline = evaluateEligibility({
       profile: {
@@ -219,6 +221,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     });
     expect(phase3Baseline.counts).toEqual({
       visa_free: 30,
+      visa_held: 0,
       visa_on_arrival: 14,
       evisa: 6,
       eta: 4,
@@ -227,6 +230,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     });
     expect(phase3Baseline.residenceModifiedCount).toBe(8);
     expect(phase3Baseline.documentModifiedCount).toBe(0);
+    expect(phase3Baseline.visaHeldCount).toBe(0);
   });
 
   it('evaluates each supported document category independently with strict corridor boundaries', () => {
@@ -242,7 +246,13 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       documentBundle: docBundle,
       evaluationDate: EVAL_DATE,
     });
-    expect(withUsVisa.documentModifiedCount).toBeGreaterThanOrEqual(14);
+    expect(withUsVisa.documentModifiedCount).toBe(40);
+    expect(withUsVisa.visaHeldCount).toBe(5);
+    expect(withUsVisa.results.get('US')?.category).toBe('visa_held');
+    expect(withUsVisa.results.get('US')?.eligibilityBasis).toBe('visa_held');
+    expect(withUsVisa.results.get('US')?.basisExplanation).toBe(
+      'US visa already held — subject to visa validity and admission conditions.'
+    );
     expect(withUsVisa.results.get('MX')?.category).toBe('visa_free');
     expect(withUsVisa.results.get('MX')?.eligibilityBasis).toBe('document_only');
     expect(withUsVisa.results.get('PA')?.category).toBe('visa_free');
@@ -323,7 +333,8 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(withSchengen.results.get('XK')?.maxStayDays).toBe(15);
     expect(withSchengen.results.get('MX')?.category).toBe('visa_free');
     expect(withSchengen.results.get('SA')?.category).toBe('visa_on_arrival');
-    expect(withSchengen.results.get('FR')?.category).toBe('visa_required');
+    expect(withSchengen.results.get('FR')?.category).toBe('visa_held');
+    expect(withSchengen.results.get('FR')?.eligibilityBasis).toBe('visa_held');
 
     // 4. Canadian Visa -> unlocks MX, PA, CR, GE, ME, AE, OM, TW; NOT SA, AL, TR, XK
     const withCanada = evaluateEligibility({
@@ -519,6 +530,46 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       'not_qualified'
     );
     expect(mxEvaluated.find((d) => d.documentId === 'sch_multi_used')?.status).toBe('qualified');
+
+    // India + UAE + US + Schengen both qualifying -> identifies both qualifying visas cleanly
+    const dualQualifying = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        residenceCode: 'AE',
+        residencePermit: {
+          issuingJurisdiction: 'AE',
+          permitType: 'gcc_residence',
+          statusCategory: 'standard',
+        },
+        additionalDocuments: [
+          makeDoc({
+            documentId: 'visa_us',
+            category: 'us_visa',
+            issuingJurisdiction: 'US',
+            documentType: 'United States visa',
+            previouslyUsed: false,
+          }),
+          makeDoc({
+            documentId: 'visa_schengen',
+            category: 'schengen_visa',
+            issuingJurisdiction: 'EU',
+            documentType: 'Schengen visa',
+            previouslyUsed: true,
+          }),
+        ],
+      },
+      destinationCodes: ['MX', 'XK', 'SA', 'AE'],
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(dualQualifying.results.get('MX')?.qualifyingDocumentLabel).toBe(
+      'United States visa (US) / Schengen visa (EU)'
+    );
+    expect(dualQualifying.results.get('XK')?.qualifyingDocumentLabel).toBe('Schengen visa (EU)');
+    expect(dualQualifying.results.get('SA')?.qualifyingDocumentLabel).toBe('Schengen visa (EU)');
+    expect(dualQualifying.results.get('AE')?.eligibilityBasis).toBe('residence_only');
   });
 
   it('never treats expired, revoked, or short-validity documents as valid', () => {
@@ -842,6 +893,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     );
     expect(step4.counts).toEqual({
       visa_free: 25,
+      visa_held: 0,
       visa_on_arrival: 12,
       evisa: 10,
       eta: 4,
@@ -849,5 +901,408 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       unknown: 147,
     });
     expect(step4.results.get('MX')?.category).toBe('unknown');
+  });
+
+  it('passes complete Phase I 10-profile regression suite, territory coverage, and zero double-counting checks', () => {
+    const brBundle = validatePassportBundle(
+      JSON.parse(fs.readFileSync(path.resolve('public/data/rules/passports/BR.json'), 'utf8')),
+      validCodes
+    );
+
+    // Profile 2a/2b: India + US visa (unused vs previously used) & territories PR/VI/GU/MP
+    const inUsUnused = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        additionalDocuments: [makeDoc({ previouslyUsed: false })],
+      },
+      destinationCodes: destCodes,
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(inUsUnused.visaHeldCount).toBe(5);
+    expect(inUsUnused.documentModifiedCount).toBe(36);
+    for (const usTerr of ['US', 'PR', 'VI', 'GU', 'MP']) {
+      expect(inUsUnused.results.get(usTerr)?.category).toBe('visa_held');
+    }
+    expect(inUsUnused.results.get('CL')?.category).toBe('visa_free');
+    expect(inUsUnused.results.get('CO')?.category).toBe('visa_free');
+    expect(inUsUnused.results.get('PE')?.category).toBe('visa_free');
+    expect(inUsUnused.results.get('DO')?.category).toBe('visa_free');
+    expect(inUsUnused.results.get('BS')?.category).toBe('visa_free');
+    expect(inUsUnused.results.get('AW')?.category).toBe('visa_free');
+    expect(inUsUnused.results.get('CW')?.category).toBe('visa_free');
+    expect(inUsUnused.results.get('SX')?.category).toBe('visa_free');
+    expect(inUsUnused.results.get('MA')?.category).toBe('evisa');
+    expect(inUsUnused.results.get('AL')?.category).toBe('unknown'); // requires previouslyUsed
+    expect(inUsUnused.results.get('EG')?.category).toBe('evisa'); // VoA requires previouslyUsed; falls back to IN passport eVisa
+    expect(inUsUnused.results.get('BH')?.category).toBe('evisa'); // VoA requires previouslyUsed; falls back to IN passport eVisa
+
+    const inUsUsed = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        additionalDocuments: [makeDoc({ previouslyUsed: true })],
+      },
+      destinationCodes: destCodes,
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(inUsUsed.visaHeldCount).toBe(5);
+    expect(inUsUsed.documentModifiedCount).toBe(40);
+    expect(inUsUsed.results.get('AL')?.category).toBe('visa_free');
+    expect(inUsUsed.results.get('EG')?.category).toBe('visa_on_arrival');
+    expect(inUsUsed.results.get('BH')?.category).toBe('visa_on_arrival');
+    expect(inUsUsed.results.get('SA')?.category).toBe('visa_on_arrival');
+
+    // Profile 3: India + UK visa -> GB, GG, JE, IM as visa_held + IE SSVWP when physical & used
+    const inUkUsed = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        additionalDocuments: [
+          makeDoc({
+            documentId: 'uk_v',
+            category: 'uk_visa',
+            issuingJurisdiction: 'GB',
+            documentType: 'United Kingdom visa',
+            previouslyUsed: true,
+          }),
+        ],
+      },
+      destinationCodes: destCodes,
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(inUkUsed.visaHeldCount).toBe(4);
+    for (const cta of ['GB', 'GG', 'JE', 'IM']) {
+      expect(inUkUsed.results.get(cta)?.category).toBe('visa_held');
+    }
+    expect(inUkUsed.results.get('IE')?.category).toBe('visa_free');
+    expect(inUkUsed.results.get('KY')?.category).toBe('visa_free');
+    expect(inUkUsed.results.get('BM')?.category).toBe('visa_free');
+    expect(inUkUsed.results.get('TC')?.category).toBe('visa_free');
+    expect(inUkUsed.results.get('VG')?.category).toBe('visa_free');
+
+    // Profile 4: India + Schengen visa -> 29 Schengen states visa_held + CY/BY/XK/BA/MD/MK
+    const inSchengenUsed = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        additionalDocuments: [
+          makeDoc({
+            documentId: 'sch_v',
+            category: 'schengen_visa',
+            issuingJurisdiction: 'EU',
+            documentType: 'Schengen visa',
+            previouslyUsed: true,
+          }),
+        ],
+      },
+      destinationCodes: destCodes,
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(inSchengenUsed.visaHeldCount).toBe(29);
+    expect(inSchengenUsed.documentModifiedCount).toBe(36);
+    expect(inSchengenUsed.results.get('DE')?.category).toBe('visa_held');
+    expect(inSchengenUsed.results.get('FR')?.category).toBe('visa_held');
+    expect(inSchengenUsed.results.get('CY')?.category).toBe('visa_free');
+    expect(inSchengenUsed.results.get('BY')?.category).toBe('visa_free');
+    expect(inSchengenUsed.results.get('XK')?.category).toBe('visa_free');
+    expect(inSchengenUsed.results.get('BA')?.category).toBe('visa_free');
+    expect(inSchengenUsed.results.get('MD')?.category).toBe('visa_free');
+    expect(inSchengenUsed.results.get('MK')?.category).toBe('visa_free');
+
+    // Profile 5 & 6: India + CA visa, India + AU visa
+    const inCa = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        additionalDocuments: [
+          makeDoc({
+            documentId: 'ca_v',
+            category: 'canadian_visa',
+            issuingJurisdiction: 'CA',
+            documentType: 'Canadian visa',
+            previouslyUsed: false,
+          }),
+        ],
+      },
+      destinationCodes: destCodes,
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(inCa.visaHeldCount).toBe(1);
+    expect(inCa.results.get('CA')?.category).toBe('visa_held');
+    expect(inCa.results.get('MX')?.category).toBe('visa_free');
+    expect(inCa.results.get('PE')?.category).toBe('visa_free');
+    expect(inCa.results.get('CL')?.category).toBe('unknown'); // Chile exempts IN on US visa only, not CA visa
+
+    const inAu = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        additionalDocuments: [
+          makeDoc({
+            documentId: 'au_v',
+            category: 'australian_visa',
+            issuingJurisdiction: 'AU',
+            documentType: 'Australian visa',
+            previouslyUsed: false,
+          }),
+        ],
+      },
+      destinationCodes: destCodes,
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(inAu.visaHeldCount).toBe(1);
+    expect(inAu.results.get('AU')?.category).toBe('visa_held');
+    expect(inAu.documentModifiedCount).toBe(8);
+
+    // Profile 7 & 9: Combined IN + AE residence + US + Schengen
+    const inAeUsSchengen = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        residenceCode: 'AE',
+        residencePermit: {
+          issuingJurisdiction: 'AE',
+          permitType: 'gcc_residence',
+          statusCategory: 'standard',
+          expiryDate: '2029-11-27',
+        },
+        additionalDocuments: [
+          makeDoc({
+            documentId: 'visa_us',
+            category: 'us_visa',
+            issuingJurisdiction: 'US',
+            documentType: 'United States visa',
+            previouslyUsed: true,
+          }),
+          makeDoc({
+            documentId: 'visa_schengen',
+            category: 'schengen_visa',
+            issuingJurisdiction: 'EU',
+            documentType: 'Schengen visa',
+            previouslyUsed: true,
+          }),
+        ],
+      },
+      destinationCodes: destCodes,
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(inAeUsSchengen.visaHeldCount).toBe(34);
+    expect(inAeUsSchengen.residenceModifiedCount).toBe(8);
+    expect(inAeUsSchengen.documentModifiedCount).toBe(39);
+
+    // Profile 10: Brazil + US visa -> Canada eTA (NOT available for IN) + US held
+    const brWithUs = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'BR',
+        additionalDocuments: [makeDoc({ previouslyUsed: false })],
+      },
+      destinationCodes: destCodes,
+      bundle: brBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(brWithUs.visaHeldCount).toBe(5);
+    expect(brWithUs.results.get('US')?.category).toBe('visa_held');
+    expect(brWithUs.results.get('CA')?.category).toBe('eta');
+    expect(brWithUs.results.get('EG')?.category).toBe('unknown'); // BR hasn't used visa
+
+    // Edge cases: Transit-only US visa gives ZERO held/third-country upgrades; missing expiry triggers validityWarning
+    const usTransit = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        additionalDocuments: [makeDoc({ restrictions: ['transit_only'], previouslyUsed: false })],
+      },
+      destinationCodes: destCodes,
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(usTransit.visaHeldCount).toBe(0);
+    expect(usTransit.documentModifiedCount).toBe(0);
+    expect(usTransit.results.get('US')?.category).toBe('visa_required');
+
+    const noExpiryUs = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        additionalDocuments: [makeDoc({ expiryDate: null, previouslyUsed: false })],
+      },
+      destinationCodes: ['AE', 'PA'],
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(noExpiryUs.results.get('AE')?.warnings.some((w) => /Expiry date not specified/i.test(w))).toBe(true);
+    expect(noExpiryUs.results.get('PA')?.warnings.some((w) => /Expiry date not specified/i.test(w))).toBe(true);
+
+    // Total counts sum invariant across all renderable jurisdictions (241)
+    const renderableTotal = destCodes.filter((c) => c !== 'AQ').length;
+    for (const summary of [inUsUnused, inUsUsed, inUkUsed, inSchengenUsed, inCa, inAu, inAeUsSchengen, brWithUs, usTransit]) {
+      const total = Object.values(summary.counts).reduce((acc, n) => acc + n, 0);
+      expect(total).toBe(renderableTotal);
+    }
+  });
+
+  it('supports progressive document disclosure, all 6 EligibilityStatusState values, and never invents defaults', () => {
+    // Simplified Travel Profile adds US Visa with all optional conditions unanswered (null / progressiveMode: true)
+    const progressiveUs = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        additionalDocuments: [
+          {
+            documentId: 'us_visa',
+            category: 'us_visa',
+            issuingJurisdiction: 'US',
+            documentType: 'United States visa',
+            validityStatus: 'valid',
+            expiryDate: null,
+            entryAllowance: null,
+            previouslyUsed: null,
+            restrictions: [],
+            confirmedValidityDays: null,
+            maxRemainingValidityDays: null,
+            progressiveMode: true,
+          },
+        ],
+      },
+      destinationCodes: destCodes,
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+
+    // 1. Destination visa already held (US)
+    expect(progressiveUs.results.get('US')?.category).toBe('visa_held');
+    expect(progressiveUs.results.get('US')?.eligibilityState).toBe('destination_visa_held');
+
+    // 2. Confirmed eligibility (passport visa-free without arrival card/fee conditions, e.g. NP/BT/MU/BB)
+    expect(progressiveUs.results.get('NP')?.category).toBe('visa_free');
+    expect(progressiveUs.results.get('NP')?.eligibilityState).toBe('confirmed_eligibility');
+
+    // 3. Conditional eligibility (no missing doc questions needed: GE/RS/ME/TW immediately qualify)
+    expect(progressiveUs.results.get('GE')?.category).toBe('visa_free');
+    expect(progressiveUs.results.get('GE')?.eligibilityState).toBe('conditional_eligibility');
+    expect(progressiveUs.results.get('GE')?.pendingQuestions).toBeUndefined();
+    expect(progressiveUs.results.get('TW')?.category).toBe('eta');
+    expect(progressiveUs.results.get('TW')?.eligibilityState).toBe('conditional_eligibility');
+
+    // 4. More information required (NEVER falsely classified as visa_free!)
+    const mx = progressiveUs.results.get('MX');
+    expect(mx?.category).toBe('unknown'); // Citizenship baseline for IN->MX, NOT visa_free
+    expect(mx?.eligibilityState).toBe('more_information_required');
+    expect(mx?.pendingQuestions?.map((q) => q.field)).toEqual(['doc_entry_allowance']);
+
+    const sa = progressiveUs.results.get('SA');
+    expect(sa?.category).toBe('visa_required');
+    expect(sa?.eligibilityState).toBe('more_information_required');
+    expect(sa?.pendingQuestions?.map((q) => q.field)).toEqual(['doc_previously_used']);
+
+    const tr = progressiveUs.results.get('TR');
+    expect(tr?.category).toBe('visa_required');
+    expect(tr?.eligibilityState).toBe('more_information_required');
+    expect(tr?.pendingQuestions?.map((q) => q.field)).toEqual(['doc_physical_sticker']);
+
+    const ae = progressiveUs.results.get('AE');
+    expect(ae?.category).toBe('visa_required');
+    expect(ae?.eligibilityState).toBe('more_information_required');
+    expect(ae?.pendingQuestions?.map((q) => q.field)).toEqual(['doc_min_validity']);
+
+    // 5. Visa required (no US visa exemption for JP)
+    expect(progressiveUs.results.get('JP')?.category).toBe('visa_required');
+    expect(progressiveUs.results.get('JP')?.eligibilityState).toBe('visa_required');
+    expect(progressiveUs.results.get('JP')?.pendingQuestions).toBeUndefined();
+
+    // 6. Unknown / unverified (no US visa exemption for ZA)
+    expect(progressiveUs.results.get('ZA')?.category).toBe('unknown');
+    expect(progressiveUs.results.get('ZA')?.eligibilityState).toBe('unknown_unverified');
+    expect(progressiveUs.results.get('ZA')?.pendingQuestions).toBeUndefined();
+
+    // Lower-rank document question is suppressed when passport already gives higher verified rank (QA VoA > eTA)
+    expect(progressiveUs.results.get('QA')?.category).toBe('visa_on_arrival');
+    expect(progressiveUs.results.get('QA')?.pendingQuestions).toBeUndefined();
+
+    // Answering entryAllowance = 'multiple' unlocks MX and CR simultaneously without touching SA/TR
+    const answeredEntries = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        additionalDocuments: [
+          {
+            documentId: 'us_visa',
+            category: 'us_visa',
+            issuingJurisdiction: 'US',
+            documentType: 'United States visa',
+            validityStatus: 'valid',
+            expiryDate: null,
+            entryAllowance: 'multiple',
+            previouslyUsed: null,
+            restrictions: [],
+            confirmedValidityDays: null,
+            maxRemainingValidityDays: null,
+            progressiveMode: true,
+          },
+        ],
+      },
+      destinationCodes: ['MX', 'CR', 'SA', 'TR'],
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(answeredEntries.results.get('MX')?.category).toBe('visa_free');
+    expect(answeredEntries.results.get('MX')?.eligibilityState).toBe('conditional_eligibility');
+    expect(answeredEntries.results.get('CR')?.category).toBe('visa_free');
+    expect(answeredEntries.results.get('SA')?.category).toBe('visa_required');
+    expect(answeredEntries.results.get('SA')?.eligibilityState).toBe('more_information_required');
+
+    // Answering 'below' minimum validity days disqualifies cleanly without re-asking
+    const shortConfirmed = evaluateEligibility({
+      profile: {
+        citizenshipCode: 'IN',
+        additionalDocuments: [
+          {
+            documentId: 'us_visa',
+            category: 'us_visa',
+            issuingJurisdiction: 'US',
+            documentType: 'United States visa',
+            validityStatus: 'valid',
+            expiryDate: null,
+            entryAllowance: 'multiple',
+            previouslyUsed: true,
+            restrictions: ['physical_sticker_or_card_required'],
+            confirmedValidityDays: null,
+            maxRemainingValidityDays: 179,
+            progressiveMode: true,
+          },
+        ],
+      },
+      destinationCodes: ['AE', 'PA'],
+      bundle: inBundle,
+      residenceBundle: resBundle,
+      documentBundle: docBundle,
+      evaluationDate: EVAL_DATE,
+    });
+    expect(shortConfirmed.results.get('AE')?.category).toBe('visa_required');
+    expect(shortConfirmed.results.get('AE')?.eligibilityState).toBe('visa_required');
+    expect(shortConfirmed.results.get('AE')?.pendingQuestions).toBeUndefined();
+    expect(shortConfirmed.results.get('PA')?.category).toBe('unknown');
+    expect(shortConfirmed.results.get('PA')?.eligibilityState).toBe('unknown_unverified');
   });
 });

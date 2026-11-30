@@ -51,9 +51,12 @@ export const AdditionalTravelDocumentSchema = z.object({
   documentType: z.string().min(1),
   validityStatus: DocumentValidityStatusSchema,
   expiryDate: IsoDateSchema.nullable().optional(),
-  entryAllowance: DocumentEntryAllowanceSchema,
-  previouslyUsed: z.boolean(),
+  entryAllowance: DocumentEntryAllowanceSchema.nullable().optional(),
+  previouslyUsed: z.boolean().nullable().optional(),
   restrictions: z.array(DocumentRestrictionScopeSchema).optional(),
+  confirmedValidityDays: z.number().int().nonnegative().nullable().optional(),
+  maxRemainingValidityDays: z.number().int().nonnegative().nullable().optional(),
+  progressiveMode: z.boolean().optional(),
 });
 
 export const DocumentRuleRecordSchema = z

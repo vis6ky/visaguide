@@ -9,6 +9,8 @@ interface CategoryLegendProps {
   residenceIso2?: string | null;
   residenceModifiedCount?: number;
   documentModifiedCount?: number;
+  visaHeldCount?: number;
+  moreInfoRequiredCount?: number;
   verifiedCount?: number;
   activeFilterCategory: EligibilityCategory | null;
   onToggleFilterCategory: (category: EligibilityCategory) => void;
@@ -21,6 +23,8 @@ export function CategoryLegend({
   residenceIso2 = null,
   residenceModifiedCount = 0,
   documentModifiedCount = 0,
+  visaHeldCount = 0,
+  moreInfoRequiredCount = 0,
   verifiedCount = 0,
   activeFilterCategory,
   onToggleFilterCategory,
@@ -28,23 +32,14 @@ export function CategoryLegend({
   return (
     <section
       aria-label="Visa eligibility color legend"
-      className="pointer-events-auto w-full max-w-[360px] rounded-xl border border-slate-200/90 bg-white/95 p-3 text-slate-900 shadow-lg shadow-slate-950/15 backdrop-blur-md md:w-auto"
+      className="pointer-events-auto w-full max-w-[380px] rounded-xl border border-slate-200/90 bg-white/95 p-3 text-slate-900 shadow-lg shadow-slate-950/15 backdrop-blur-md md:w-auto"
     >
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="text-xs font-semibold tracking-tight text-slate-800">
-          Eligibility Legend
-        </h2>
-        {activeFilterCategory ? (
-          <button
-            type="button"
-            onClick={() => onToggleFilterCategory(activeFilterCategory)}
-            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-600"
-          >
-            <X className="h-3 w-3" aria-hidden="true" />
-            Clear filter
-          </button>
-        ) : (
-          <div className="flex flex-wrap items-center justify-end gap-1.5 font-mono text-[11px] text-slate-500 tabular-nums">
+      <div className="mb-2 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-xs font-semibold tracking-tight text-slate-800">
+            Eligibility Legend
+          </h2>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[11px] text-slate-500 tabular-nums">
             <span>
               {overlayMode === 'visual_test_sample'
                 ? 'Test preview'
@@ -64,10 +59,34 @@ export function CategoryLegend({
               citizenshipIso2 &&
               documentModifiedCount > 0 && (
                 <span className="font-semibold text-blue-700">
-                  +{documentModifiedCount} via docs
+                  +{documentModifiedCount} via visas
+                </span>
+              )}
+            {overlayMode !== 'visual_test_sample' &&
+              citizenshipIso2 &&
+              visaHeldCount > 0 && (
+                <span className="font-semibold text-teal-700">
+                  {visaHeldCount} held
+                </span>
+              )}
+            {overlayMode !== 'visual_test_sample' &&
+              citizenshipIso2 &&
+              moreInfoRequiredCount > 0 && (
+                <span className="font-semibold text-amber-700">
+                  {moreInfoRequiredCount} need info
                 </span>
               )}
           </div>
+        </div>
+        {activeFilterCategory && (
+          <button
+            type="button"
+            onClick={() => onToggleFilterCategory(activeFilterCategory)}
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-600"
+          >
+            <X className="h-3 w-3" aria-hidden="true" />
+            Clear filter
+          </button>
         )}
       </div>
 

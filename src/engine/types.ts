@@ -1,5 +1,6 @@
 export type VisaCategory =
   | 'visa_free'
+  | 'visa_held'
   | 'visa_on_arrival'
   | 'evisa'
   | 'eta'
@@ -18,6 +19,7 @@ export type EligibilityBasis =
   | 'residence_only'
   | 'both'
   | 'document_only'
+  | 'visa_held'
   | 'passport_and_document'
   | 'residence_and_document'
   | 'combined'
@@ -83,12 +85,56 @@ export type ResidenceStatusCategory =
   | 'golden_long_term'
   | 'investor_executive';
 
+export type EligibilityStatusState =
+  | 'confirmed_eligibility'
+  | 'conditional_eligibility'
+  | 'more_information_required'
+  | 'visa_required'
+  | 'unknown_unverified'
+  | 'destination_visa_held';
+
+export type PendingQuestionTargetLayer = 'residence' | 'document';
+
+export type PendingQuestionField =
+  | 'res_permit_type'
+  | 'res_status_category'
+  | 'res_min_validity'
+  | 'doc_entry_allowance'
+  | 'doc_previously_used'
+  | 'doc_physical_sticker'
+  | 'doc_min_validity';
+
+export interface PendingQuestionOption {
+  value: string;
+  label: string;
+}
+
+export interface PendingConditionQuestion {
+  questionId: string;
+  targetLayer: PendingQuestionTargetLayer;
+  targetId: string;
+  targetLabel: string;
+  field: PendingQuestionField;
+  prompt: string;
+  explanation: string;
+  potentialCategory: VisaCategory;
+  minValidityDays?: number | null;
+  options: PendingQuestionOption[];
+  allowExpiryDateInput?: boolean;
+}
+
 export interface ResidencePermitProfile {
   issuingJurisdiction: string;
-  permitType: ResidencePermitType;
+  permitType?: ResidencePermitType | null;
   statusCategory?: ResidenceStatusCategory | null;
   /** Optional YYYY-MM-DD expiry date. Permit numbers or personal IDs are never collected. */
   expiryDate?: string | null;
+  /** Progressive disclosure: user confirmed at least N days remaining validity. */
+  confirmedValidityDays?: number | null;
+  /** Progressive disclosure: user indicated permit has fewer than N days remaining. */
+  maxRemainingValidityDays?: number | null;
+  /** Enables progressive contextual questions instead of silent upfront defaults. */
+  progressiveMode?: boolean;
 }
 
 export interface ResidenceRuleRecord {
@@ -124,6 +170,7 @@ export interface ResidenceRuleBundle {
 export type ResidenceEvaluationStatus =
   | 'not_applicable'
   | 'qualified'
+  | 'needs_more_info'
   | 'not_qualified'
   | 'expired'
   | 'conflicting'
@@ -133,8 +180,8 @@ export type ResidenceEvaluationStatus =
 
 export interface ResidenceEligibilityResult {
   issuingJurisdiction: string;
-  permitType: ResidencePermitType;
-  statusCategory: ResidenceStatusCategory;
+  permitType: ResidencePermitType | null;
+  statusCategory: ResidenceStatusCategory | null;
   expiryDate: string | null;
   status: ResidenceEvaluationStatus;
   category: VisaCategory | null;
@@ -147,6 +194,7 @@ export interface ResidenceEligibilityResult {
   lastVerifiedAt: string | null;
   ruleId: string | null;
   reason: string;
+  pendingQuestions?: PendingConditionQuestion[];
 }
 
 export type AdditionalDocumentCategory =
@@ -180,9 +228,15 @@ export interface AdditionalTravelDocument {
   documentType: string;
   validityStatus: DocumentValidityStatus;
   expiryDate?: string | null;
-  entryAllowance: DocumentEntryAllowance;
-  previouslyUsed: boolean;
+  entryAllowance?: DocumentEntryAllowance | null;
+  previouslyUsed?: boolean | null;
   restrictions?: DocumentRestrictionScope[];
+  /** Progressive disclosure: user confirmed at least N days remaining validity. */
+  confirmedValidityDays?: number | null;
+  /** Progressive disclosure: user indicated document has fewer than N days remaining. */
+  maxRemainingValidityDays?: number | null;
+  /** Enables progressive contextual questions instead of upfront defaults. */
+  progressiveMode?: boolean;
 }
 
 export interface DocumentRuleRecord {
@@ -222,6 +276,7 @@ export interface DocumentRuleBundle {
 export type DocumentEvaluationStatus =
   | 'not_applicable'
   | 'qualified'
+  | 'needs_more_info'
   | 'not_qualified'
   | 'expired'
   | 'conflicting'
@@ -245,6 +300,10 @@ export interface SingleDocumentEvaluation {
   lastVerifiedAt: string | null;
   ruleId: string | null;
   reason: string;
+  requiredResidenceJurisdictions?: string[] | null;
+  validityWarning?: string | null;
+  isDirectIssuingMatch?: boolean;
+  pendingQuestions?: PendingConditionQuestion[];
 }
 
 export interface DocumentEligibilityResult {
@@ -261,6 +320,10 @@ export interface DocumentEligibilityResult {
   lastVerifiedAt: string | null;
   ruleId: string | null;
   reason: string;
+  requiredResidenceJurisdictions?: string[] | null;
+  validityWarnings?: string[];
+  isDirectIssuingMatch?: boolean;
+  pendingQuestions?: PendingConditionQuestion[];
   evaluatedDocuments: SingleDocumentEvaluation[];
 }
 
@@ -312,6 +375,9 @@ export interface EligibilityResult {
   qualifyingDocumentLabel?: string | null;
   requiredCombination?: string | null;
   basisExplanation?: string | null;
+  /** Progressive disclosure state & unanswered destination-specific condition prompts */
+  eligibilityState?: EligibilityStatusState;
+  pendingQuestions?: PendingConditionQuestion[];
   /**
    * Preserved internally for research/audit when confidenceStatus is partially_verified.
    * Never rendered as confirmed public eligibility.
@@ -332,6 +398,8 @@ export interface EligibilityEvaluationSummary {
   confidenceDistribution: ConfidenceDistribution;
   residenceModifiedCount?: number;
   documentModifiedCount?: number;
+  visaHeldCount?: number;
+  moreInfoRequiredCount?: number;
   fromCache: boolean;
   evaluationDurationMs: number;
 }
