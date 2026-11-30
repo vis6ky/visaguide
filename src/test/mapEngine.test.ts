@@ -43,7 +43,7 @@ describe('Map Style, Recoloring & Performance Benchmarking', () => {
     const layerIds = style.layers.map((l) => l.id);
     expect(layerIds).toContain(COUNTRIES_FILL_LAYER_ID);
     expect(layerIds).toContain(MICROSTATES_CIRCLE_LAYER_ID);
-    expect(ELIGIBILITY_CATEGORIES).toHaveLength(7);
+    expect(ELIGIBILITY_CATEGORIES).toHaveLength(8);
     const fillLayer = style.layers.find((l) => l.id === COUNTRIES_FILL_LAYER_ID) as {
       paint?: { 'fill-color'?: unknown };
     };

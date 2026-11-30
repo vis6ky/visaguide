@@ -128,7 +128,14 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
 
   it('preserves exact Indian passport baseline without residence (25/12/10/4/43/147)', () => {
     const baseline = evaluateEligibility({
-      profile: { citizenshipCode: 'IN', residenceCode: null },
+      profile: {
+        citizenshipCode: 'IN',
+        residenceCode: null,
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
+      },
       destinationCodes: destCodes,
       bundle: inBundle,
       residenceBundle: resBundle,
@@ -141,6 +148,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
       visa_on_arrival: 12,
       evisa: 10,
       eta: 4,
+      more_information_required: 0,
       visa_required: 43,
       unknown: 147,
     });
@@ -155,6 +163,10 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
       profile: {
         citizenshipCode: 'IN',
         residenceCode: 'AE',
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
         residencePermit: {
           issuingJurisdiction: 'AE',
           permitType: 'gcc_residence',
@@ -175,6 +187,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
       visa_on_arrival: 14,
       evisa: 6,
       eta: 4,
+      more_information_required: 0,
       visa_required: 41,
       unknown: 146,
     });
@@ -326,7 +339,14 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     const engine = new EligibilityEngine(passRepo, resRepo);
 
     const withSa = await engine.evaluateProfile(
-      { citizenshipCode: 'IN', residenceCode: 'SA' },
+      {
+        citizenshipCode: 'IN',
+        residenceCode: 'SA',
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
+      },
       destCodes,
       EVAL_DATE
     );
@@ -337,7 +357,14 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     expect(withSa.results.get('SA')?.category).toBe('visa_free');
 
     const withDe = await engine.evaluateProfile(
-      { citizenshipCode: 'IN', residenceCode: 'DE' },
+      {
+        citizenshipCode: 'IN',
+        residenceCode: 'DE',
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
+      },
       destCodes,
       EVAL_DATE
     );
@@ -372,7 +399,14 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
 
     // Back to null residence resets completely without stale upgrades
     const resetNull = await engine.evaluateProfile(
-      { citizenshipCode: 'IN', residenceCode: null },
+      {
+        citizenshipCode: 'IN',
+        residenceCode: null,
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
+      },
       destCodes,
       EVAL_DATE
     );
@@ -520,12 +554,12 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     expect(usProgressive.results.get('RS')?.category).toBe('visa_free');
 
     // MX & CA require permanent_residence (Green Card) -> NEVER falsely promoted; flagged more_information_required
-    expect(usProgressive.results.get('MX')?.category).toBe('unknown');
+    expect(usProgressive.results.get('MX')?.category).toBe('more_information_required');
     expect(usProgressive.results.get('MX')?.eligibilityState).toBe('more_information_required');
     expect(usProgressive.results.get('MX')?.pendingQuestions?.map((q) => q.field)).toContain(
       'res_permit_type'
     );
-    expect(usProgressive.results.get('CA')?.category).toBe('visa_required');
+    expect(usProgressive.results.get('CA')?.category).toBe('more_information_required');
     expect(usProgressive.results.get('CA')?.eligibilityState).toBe('more_information_required');
 
     // JP has no US residence exemption -> stays visa_required cleanly without questions
@@ -578,7 +612,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     expect(uaeProgressive.results.get('AE')?.category).toBe('visa_free');
     expect(uaeProgressive.results.get('GE')?.category).toBe('visa_free');
     // BH passport is eVisa (rank 2), UAE skilled VoA is rank 4 -> asks statusCategory + validity
-    expect(uaeProgressive.results.get('BH')?.category).toBe('evisa');
+    expect(uaeProgressive.results.get('BH')?.category).toBe('more_information_required');
     expect(uaeProgressive.results.get('BH')?.eligibilityState).toBe('more_information_required');
     // QA passport is already VoA (rank 4), UAE eVisa is rank 2 -> lower-rank residence question suppressed!
     expect(uaeProgressive.results.get('QA')?.category).toBe('visa_on_arrival');

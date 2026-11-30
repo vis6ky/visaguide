@@ -346,7 +346,13 @@ describe('Ingested Production Passport Bundles Integrity', () => {
     expect(new Set(inBundle.rules.map((r) => r.destinationCode)).size).toBe(202);
 
     const summary = evaluateEligibility({
-      profile: { citizenshipCode: 'IN' },
+      profile: {
+        citizenshipCode: 'IN',
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
+      },
       destinationCodes: destCodes,
       bundle: inBundle,
       evaluationDate: '2026-11-27',
@@ -359,6 +365,7 @@ describe('Ingested Production Passport Bundles Integrity', () => {
       visa_on_arrival: 12,
       evisa: 10,
       eta: 4,
+      more_information_required: 0,
       visa_required: 43,
       unknown: 147,
     });

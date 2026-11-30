@@ -209,7 +209,7 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
 
     await waitFor(() => {
       expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:PH`)?.category).toBe(
-        'visa_free'
+        'more_information_required'
       );
     });
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:JP`)?.category).toBe(
@@ -350,10 +350,10 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
     );
     // Saudi Arabia eVisa requires >= 90d permit validity -> stays safely at visa_required until confirmed
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:SA`)?.category).toBe(
-      'visa_required'
+      'more_information_required'
     );
     // Bahrain VoA requires skilled/Golden/investor status + validity -> stays safely at passport eVisa!
-    expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:BH`)?.category).toBe('evisa');
+    expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:BH`)?.category).toBe('more_information_required');
     // Albania Golden Visa stays unknown until confirmed
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AL`)?.category).toBe('unknown');
 
@@ -513,20 +513,20 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:FR`)?.category).toBe(
       'visa_held'
     );
-    // Kosovo requires multiple-entry Schengen confirmation -> stays safely 'unknown' until answered
+    // Kosovo requires multiple-entry Schengen confirmation -> stays safely 'more_information_required' until answered
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:XK`)?.category).toBe(
-      'unknown'
+      'more_information_required'
     );
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe(
       'visa_free'
     );
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:TW`)?.category).toBe('eta');
-    // Mexico requires multiple-entry confirmation -> stays safely 'unknown', NEVER falsely promoted!
+    // Mexico requires multiple-entry confirmation -> stays safely 'more_information_required', NEVER falsely promoted!
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:MX`)?.category).toBe(
-      'unknown'
+      'more_information_required'
     );
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:SA`)?.category).toBe(
-      'visa_required'
+      'more_information_required'
     );
 
     const legend = screen.getByLabelText('Visa eligibility color legend');
@@ -638,7 +638,7 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
         'visa_required'
       );
     });
-    expect(legend).toHaveTextContent(/Visa-free\s*25/);
+    expect(legend).toHaveTextContent(/Visa-free\s*20/);
   });
 
   it('handles hover tooltip and microstate click selection', async () => {

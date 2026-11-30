@@ -268,6 +268,7 @@ export default function App({
         visa_on_arrival: 0,
         evisa: 0,
         eta: 0,
+        more_information_required: 0,
         visa_required: 0,
         unknown: 0,
       };

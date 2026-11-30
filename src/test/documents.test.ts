@@ -183,7 +183,15 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
 
   it('preserves Phase 2 & Phase 3 baselines identically when no additional documents are attached', () => {
     const phase2Baseline = evaluateEligibility({
-      profile: { citizenshipCode: 'IN', residenceCode: null, additionalDocuments: [] },
+      profile: {
+        citizenshipCode: 'IN',
+        residenceCode: null,
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
+        additionalDocuments: [],
+      },
       destinationCodes: destCodes,
       bundle: inBundle,
       residenceBundle: resBundle,
@@ -196,6 +204,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       visa_on_arrival: 12,
       evisa: 10,
       eta: 4,
+      more_information_required: 0,
       visa_required: 43,
       unknown: 147,
     });
@@ -205,6 +214,10 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     const phase3Baseline = evaluateEligibility({
       profile: {
         citizenshipCode: 'IN',
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
         residenceCode: 'AE',
         residencePermit: {
           issuingJurisdiction: 'AE',
@@ -225,6 +238,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       visa_on_arrival: 14,
       evisa: 6,
       eta: 4,
+      more_information_required: 0,
       visa_required: 41,
       unknown: 146,
     });
@@ -246,7 +260,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       documentBundle: docBundle,
       evaluationDate: EVAL_DATE,
     });
-    expect(withUsVisa.documentModifiedCount).toBe(40);
+    expect(withUsVisa.documentModifiedCount).toBe(41);
     expect(withUsVisa.visaHeldCount).toBe(5);
     expect(withUsVisa.results.get('US')?.category).toBe('visa_held');
     expect(withUsVisa.results.get('US')?.eligibilityBasis).toBe('visa_held');
@@ -887,7 +901,14 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
 
     // Step 4: Remove all documents -> reverts cleanly to baseline 25/12/10/4/43/147
     const step4 = await engine.evaluateProfile(
-      { citizenshipCode: 'IN', additionalDocuments: [] },
+      {
+        citizenshipCode: 'IN',
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
+        additionalDocuments: [],
+      },
       destCodes,
       EVAL_DATE
     );
@@ -897,6 +918,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       visa_on_arrival: 12,
       evisa: 10,
       eta: 4,
+      more_information_required: 0,
       visa_required: 43,
       unknown: 147,
     });
@@ -922,7 +944,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       evaluationDate: EVAL_DATE,
     });
     expect(inUsUnused.visaHeldCount).toBe(5);
-    expect(inUsUnused.documentModifiedCount).toBe(36);
+    expect(inUsUnused.documentModifiedCount).toBe(37);
     for (const usTerr of ['US', 'PR', 'VI', 'GU', 'MP']) {
       expect(inUsUnused.results.get(usTerr)?.category).toBe('visa_held');
     }
@@ -1206,22 +1228,22 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
 
     // 4. More information required (NEVER falsely classified as visa_free!)
     const mx = progressiveUs.results.get('MX');
-    expect(mx?.category).toBe('unknown'); // Citizenship baseline for IN->MX, NOT visa_free
+    expect(mx?.category).toBe('more_information_required');
     expect(mx?.eligibilityState).toBe('more_information_required');
     expect(mx?.pendingQuestions?.map((q) => q.field)).toEqual(['doc_entry_allowance']);
 
     const sa = progressiveUs.results.get('SA');
-    expect(sa?.category).toBe('visa_required');
+    expect(sa?.category).toBe('more_information_required');
     expect(sa?.eligibilityState).toBe('more_information_required');
     expect(sa?.pendingQuestions?.map((q) => q.field)).toEqual(['doc_previously_used']);
 
     const tr = progressiveUs.results.get('TR');
-    expect(tr?.category).toBe('visa_required');
+    expect(tr?.category).toBe('more_information_required');
     expect(tr?.eligibilityState).toBe('more_information_required');
     expect(tr?.pendingQuestions?.map((q) => q.field)).toEqual(['doc_physical_sticker']);
 
     const ae = progressiveUs.results.get('AE');
-    expect(ae?.category).toBe('visa_required');
+    expect(ae?.category).toBe('more_information_required');
     expect(ae?.eligibilityState).toBe('more_information_required');
     expect(ae?.pendingQuestions?.map((q) => q.field)).toEqual(['doc_min_validity']);
 
