@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Eye,
   Globe,
+  Info,
   Loader2,
   RotateCcw,
   SlidersHorizontal,
@@ -570,6 +571,20 @@ export function TravelProfilePanel({
             })
           )}
         </PortalDropdown>
+      </div>
+
+      {/* Default Validity Assumption Reminder Banner */}
+      <div
+        role="note"
+        aria-label="Travel document validity reminder"
+        className="rounded-lg border border-slate-200/90 bg-slate-50/80 p-2.5 text-[11px] leading-relaxed text-slate-600"
+      >
+        <div className="flex items-start gap-1.5">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+          <p>
+            <strong className="text-slate-800">Travel document reminder:</strong> This map initially assumes your passport and selected visas have at least 6 months of validity remaining. Always verify the specific validity requirements of your destination before travelling.
+          </p>
+        </div>
       </div>
 
       {/* Isolated Visual Test Overlay (only rendered when explicitly enabled in dev/test) */}

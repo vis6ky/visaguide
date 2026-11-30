@@ -4,6 +4,7 @@ export type VisaCategory =
   | 'visa_on_arrival'
   | 'evisa'
   | 'eta'
+  | 'more_information_required'
   | 'visa_required'
   | 'unknown';
 
@@ -93,16 +94,21 @@ export type EligibilityStatusState =
   | 'unknown_unverified'
   | 'destination_visa_held';
 
-export type PendingQuestionTargetLayer = 'residence' | 'document';
+export type PendingQuestionTargetLayer = 'passport' | 'residence' | 'document';
 
 export type PendingQuestionField =
+  | 'pass_beyond_departure_6m'
+  | 'pass_beyond_departure_3m'
+  | 'pass_beyond_stay_3m'
+  | 'pass_min_validity'
   | 'res_permit_type'
   | 'res_status_category'
   | 'res_min_validity'
   | 'doc_entry_allowance'
   | 'doc_previously_used'
   | 'doc_physical_sticker'
-  | 'doc_min_validity';
+  | 'doc_min_validity'
+  | 'doc_beyond_departure';
 
 export interface PendingQuestionOption {
   value: string;
@@ -340,9 +346,47 @@ export interface CitizenshipOutcomeSnapshot {
 
 export interface TravelProfile {
   citizenshipCode: string | null;
+  passportValidity?: PassportValidityProfile | null;
   residenceCode?: string | null;
   residencePermit?: ResidencePermitProfile | null;
   additionalDocuments?: readonly AdditionalTravelDocument[] | null;
+}
+
+export type ValidityAnchor =
+  | 'from_arrival'
+  | 'beyond_departure'
+  | 'beyond_stay'
+  | 'beyond_visa_expiration'
+  | 'throughout_stay';
+
+export interface ApplicableValidityRequirement {
+  layer: 'passport' | 'residence' | 'document';
+  targetId: string;
+  targetLabel: string;
+  requirementText: string;
+  minDays: number;
+  anchor: ValidityAnchor;
+  isSatisfiedByAssumption: boolean;
+  assumptionDescription?: string;
+  isConfirmedByUser: boolean;
+  isDisqualified: boolean;
+  disqualificationReason?: string;
+}
+
+export interface PassportValidityProfile {
+  expiryDate?: string | null;
+  /** User confirmed passport is valid >= 6 months beyond intended departure */
+  confirmedBeyondDeparture6m?: boolean | null;
+  /** User confirmed passport is valid >= 3 months beyond intended departure */
+  confirmedBeyondDeparture3m?: boolean | null;
+  /** User confirmed passport is valid >= 3 months beyond intended stay or visa expiration */
+  confirmedBeyondStay3m?: boolean | null;
+  /** Progressive disclosure: user confirmed at least N days remaining validity from arrival */
+  confirmedValidityDays?: number | null;
+  /** Progressive disclosure: user indicated passport has fewer than N days remaining */
+  maxRemainingValidityDays?: number | null;
+  /** Enables progressive disclosure mode */
+  progressiveMode?: boolean;
 }
 
 export interface ResearchBaselineRecord {
@@ -378,6 +422,12 @@ export interface EligibilityResult {
   /** Progressive disclosure state & unanswered destination-specific condition prompts */
   eligibilityState?: EligibilityStatusState;
   pendingQuestions?: PendingConditionQuestion[];
+  fallbackCategory?: VisaCategory | null;
+  potentialCategory?: VisaCategory | null;
+  applicableValidityRequirements?: ApplicableValidityRequirement[];
+  satisfiedConditions?: string[];
+  missingInformation?: string[];
+  assumptionDisclosures?: string[];
   /**
    * Preserved internally for research/audit when confidenceStatus is partially_verified.
    * Never rendered as confirmed public eligibility.
@@ -389,6 +439,7 @@ export type ConfidenceDistribution = Record<ConfidenceStatus | 'missing', number
 
 export interface EligibilityEvaluationSummary {
   passportCode: string | null;
+  passportValidity?: PassportValidityProfile | null;
   residenceCode?: string | null;
   residencePermit?: ResidencePermitProfile | null;
   additionalDocuments?: AdditionalTravelDocument[];

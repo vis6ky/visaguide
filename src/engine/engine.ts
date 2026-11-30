@@ -20,12 +20,14 @@ import type {
   EligibilityResult,
   PassportRuleBundle,
   PassportRuleRecord,
+  PassportValidityProfile,
   ResidenceRuleBundle,
   ResidenceRuleRecord,
   TravelProfile,
   VisaCategory,
 } from './types';
 import { CountryCodeSchema, isValidIsoDate } from './validation';
+import { evaluatePassportValidityRequirements } from './validity';
 
 function createEmptyCounts(): Record<VisaCategory, number> {
   return {
@@ -34,6 +36,7 @@ function createEmptyCounts(): Record<VisaCategory, number> {
     visa_on_arrival: 0,
     evisa: 0,
     eta: 0,
+    more_information_required: 0,
     visa_required: 0,
     unknown: 0,
   };
@@ -62,7 +65,8 @@ export function evaluateDestination(
   rule: PassportRuleRecord | undefined,
   destinationCode: string,
   passportCode: string | null,
-  evaluationDate: string
+  evaluationDate: string,
+  passportValidity?: PassportValidityProfile | null
 ): EligibilityResult {
   if (!passportCode) {
     return {
@@ -203,7 +207,63 @@ export function evaluateDestination(
     };
   }
 
-  // 3. Officially verified and temporally active rule -> emit colored eligibility
+  // 3. Officially verified and temporally active rule -> evaluate passport validity requirements
+  const validityCheck = evaluatePassportValidityRequirements(
+    rule.conditions,
+    destinationCode,
+    rule.category,
+    passportValidity,
+    evaluationDate
+  );
+
+  if (validityCheck.status === 'disqualified') {
+    return {
+      destinationCode,
+      category: 'visa_required',
+      confidenceStatus: 'verified_official',
+      eligibilityBasis: 'passport_only',
+      maxStayDays: null,
+      stayPeriodNotes: null,
+      conditions: rule.conditions,
+      sources: rule.sources,
+      lastVerifiedAt: rule.lastVerifiedAt,
+      warnings: [
+        validityCheck.disqualificationReason ?? 'Passport validity requirement not met.',
+      ],
+      ruleId: rule.ruleId,
+      fallbackCategory: 'visa_required',
+      potentialCategory: rule.category,
+      applicableValidityRequirements: validityCheck.applicableRequirements,
+      satisfiedConditions: validityCheck.satisfiedConditions,
+      missingInformation: validityCheck.missingConditions,
+      assumptionDisclosures: validityCheck.assumptionDisclosures,
+    };
+  }
+
+  if (validityCheck.status === 'needs_more_info') {
+    return {
+      destinationCode,
+      category: 'more_information_required',
+      confidenceStatus: 'verified_official',
+      eligibilityBasis: 'passport_only',
+      maxStayDays: rule.maxStayDays,
+      stayPeriodNotes: rule.stayPeriodNotes,
+      conditions: rule.conditions,
+      sources: rule.sources,
+      lastVerifiedAt: rule.lastVerifiedAt,
+      warnings: [],
+      ruleId: rule.ruleId,
+      eligibilityState: 'more_information_required',
+      pendingQuestions: validityCheck.pendingQuestions,
+      fallbackCategory: 'visa_required',
+      potentialCategory: rule.category,
+      applicableValidityRequirements: validityCheck.applicableRequirements,
+      satisfiedConditions: validityCheck.satisfiedConditions,
+      missingInformation: validityCheck.missingConditions,
+      assumptionDisclosures: validityCheck.assumptionDisclosures,
+    };
+  }
+
   return {
     destinationCode,
     category: rule.category,
@@ -216,6 +276,12 @@ export function evaluateDestination(
     lastVerifiedAt: rule.lastVerifiedAt,
     warnings: [],
     ruleId: rule.ruleId,
+    fallbackCategory: 'visa_required',
+    potentialCategory: rule.category,
+    applicableValidityRequirements: validityCheck.applicableRequirements,
+    satisfiedConditions: validityCheck.satisfiedConditions,
+    missingInformation: validityCheck.missingConditions,
+    assumptionDisclosures: validityCheck.assumptionDisclosures,
   };
 }
 
@@ -307,7 +373,8 @@ export function evaluateEligibility({
       rule,
       destCode,
       rawCitizenship,
-      evaluationDate
+      evaluationDate,
+      profile.passportValidity
     );
 
     const candidateResRules = residenceRulesByDestination.get(destCode) ?? [];
@@ -388,6 +455,7 @@ export function evaluateEligibility({
   const evaluationDurationMs = Number((performance.now() - start).toFixed(3));
   return {
     passportCode: rawCitizenship,
+    passportValidity: profile.passportValidity ?? null,
     residenceCode: normalizedResidence?.issuingJurisdiction ?? null,
     residencePermit: normalizedResidence
       ? {
@@ -494,7 +562,11 @@ export class EligibilityEngine {
             .join(';')
         : 'nodocs';
 
-    const cacheKey = `${passportCode}|${resKey}|${docKey}|${evaluationDate}|${bundle?.generatedAt ?? 'none'}|${residenceBundle?.generatedAt ?? 'noresbundle'}|${documentBundle?.generatedAt ?? 'nodocbundle'}|${destinationCodes.length}`;
+    const passValKey = profile.passportValidity
+      ? `${profile.passportValidity.expiryDate ?? 'noexp'}:${profile.passportValidity.confirmedBeyondDeparture6m ?? 'null'}:${profile.passportValidity.confirmedBeyondDeparture3m ?? 'null'}:${profile.passportValidity.confirmedBeyondStay3m ?? 'null'}:${profile.passportValidity.confirmedValidityDays ?? 'null'}:${profile.passportValidity.maxRemainingValidityDays ?? 'null'}:${Boolean(profile.passportValidity.progressiveMode)}`
+      : 'nopassval';
+
+    const cacheKey = `${passportCode}|${passValKey}|${resKey}|${docKey}|${evaluationDate}|${bundle?.generatedAt ?? 'none'}|${residenceBundle?.generatedAt ?? 'noresbundle'}|${documentBundle?.generatedAt ?? 'nodocbundle'}|${destinationCodes.length}`;
 
     const cached = this.evaluationCache.get(cacheKey);
     if (cached) {
@@ -507,6 +579,7 @@ export class EligibilityEngine {
     const summary = evaluateEligibility({
       profile: {
         citizenshipCode: passportCode,
+        passportValidity: profile.passportValidity ?? null,
         residenceCode: normalizedResidence?.issuingJurisdiction ?? null,
         residencePermit: normalizedResidence ?? null,
         additionalDocuments: normalizedDocs,

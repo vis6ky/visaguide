@@ -43,6 +43,7 @@ export const VisaCategorySchema = z.enum([
   'visa_on_arrival',
   'evisa',
   'eta',
+  'more_information_required',
   'visa_required',
   'unknown',
 ]);

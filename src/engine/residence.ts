@@ -617,7 +617,8 @@ function maxIsoDate(a: string | null, b: string | null): string | null {
 
 function finalizeResultState(result: EligibilityResult): EligibilityResult {
   const verifiedRank =
-    result.confidenceStatus === 'verified_official'
+    result.confidenceStatus === 'verified_official' &&
+    result.category !== 'more_information_required'
       ? VISA_CATEGORY_RANK[result.category]
       : 0;
   const filteredPending = filterAndDeduplicatePendingQuestions(
@@ -629,6 +630,18 @@ function finalizeResultState(result: EligibilityResult): EligibilityResult {
     pendingQuestions: filteredPending.length > 0 ? filteredPending : undefined,
   };
   updated.eligibilityState = computeEligibilityStatusState(updated);
+  if (updated.pendingQuestions && updated.pendingQuestions.length > 0) {
+    if (!updated.fallbackCategory) {
+      updated.fallbackCategory =
+        result.category !== 'more_information_required'
+          ? result.category
+          : 'visa_required';
+    }
+    if (!updated.potentialCategory && updated.pendingQuestions[0]) {
+      updated.potentialCategory = updated.pendingQuestions[0].potentialCategory;
+    }
+    updated.category = 'more_information_required';
+  }
   return updated;
 }
 

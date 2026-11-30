@@ -7,6 +7,7 @@ import {
   StaticResidenceRuleRepository,
   type AdditionalTravelDocument,
   type EligibilityEvaluationSummary,
+  type PassportValidityProfile,
   type ResidencePermitProfile,
 } from './engine';
 import { loadGeospatialData, type LoadedGeospatialData } from './lib/geo/loadBoundaries';
@@ -54,6 +55,7 @@ export default function App({
   const [projection, setProjection] = useState<ProjectionMode>('mercator');
   const [profile, setProfile] = useState<TravelProfileSelection>({
     citizenshipIso2: null,
+    passportValidity: null,
     residenceIso2: null,
     residencePermit: null,
     additionalDocuments: [],
@@ -121,10 +123,11 @@ export default function App({
     [geoData]
   );
 
-  // Recalculate eligibility whenever citizenship, residence, permit attributes, or additional documents change
+  // Recalculate eligibility whenever citizenship, passport validity, residence, permit attributes, or additional documents change
   const runEvaluation = useCallback(
     async (
       citizenshipIso2: string | null,
+      passportValidity: PassportValidityProfile | null,
       residenceIso2: string | null,
       residencePermit: ResidencePermitProfile | null,
       additionalDocuments: AdditionalTravelDocument[]
@@ -142,6 +145,7 @@ export default function App({
         const summary = await engine.evaluateProfile(
           {
             citizenshipCode: citizenshipIso2,
+            passportValidity,
             residenceCode: residenceIso2,
             residencePermit,
             additionalDocuments,
@@ -177,6 +181,7 @@ export default function App({
         const summary = await engine.evaluateProfile(
           {
             citizenshipCode: profile.citizenshipIso2,
+            passportValidity: profile.passportValidity ?? null,
             residenceCode: profile.residenceIso2,
             residencePermit: profile.residencePermit ?? null,
             additionalDocuments: profile.additionalDocuments ?? [],
@@ -210,6 +215,7 @@ export default function App({
     engine,
     destinationCodes,
     profile.citizenshipIso2,
+    profile.passportValidity,
     profile.residenceIso2,
     profile.residencePermit,
     profile.additionalDocuments,
@@ -299,10 +305,24 @@ export default function App({
   );
 
   const handleChangeCitizenship = useCallback((iso2: string | null) => {
-    setProfile((prev) => ({ ...prev, citizenshipIso2: iso2 }));
+    setProfile((prev) => ({
+      ...prev,
+      citizenshipIso2: iso2,
+      passportValidity: null,
+    }));
     setOverlayMode(iso2 ? 'engine' : 'neutral');
     setActiveFilterCategory(null);
   }, []);
+
+  const handleChangePassportValidity = useCallback(
+    (passportValidity: PassportValidityProfile | null) => {
+      setProfile((prev) => ({
+        ...prev,
+        passportValidity,
+      }));
+    },
+    []
+  );
 
   const handleChangeResidence = useCallback((iso2: string | null) => {
     setProfile((prev) => ({
@@ -374,6 +394,7 @@ export default function App({
   const handleResetProfile = useCallback(() => {
     setProfile({
       citizenshipIso2: null,
+      passportValidity: null,
       residenceIso2: null,
       residencePermit: null,
       additionalDocuments: [],
@@ -462,6 +483,7 @@ export default function App({
               onClick={() =>
                 void runEvaluation(
                   profile.citizenshipIso2,
+                  profile.passportValidity ?? null,
                   profile.residenceIso2,
                   profile.residencePermit ?? null,
                   profile.additionalDocuments ?? []
@@ -562,8 +584,10 @@ export default function App({
         eligibilityResult={selectedEligibilityResult}
         citizenshipName={selectedCitizenshipName}
         residenceName={selectedResidenceName}
+        passportValidity={profile.passportValidity ?? null}
         residencePermit={profile.residencePermit ?? null}
         additionalDocuments={profile.additionalDocuments ?? []}
+        onChangePassportValidity={handleChangePassportValidity}
         onChangeResidencePermit={handleChangeResidencePermit}
         onUpdateAdditionalDocument={handleUpdateAdditionalDocument}
         onClose={() => setSelectedCountry(null)}

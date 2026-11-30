@@ -67,6 +67,16 @@ export const ELIGIBILITY_CATEGORIES: readonly CategoryMeta[] = [
     description: 'Electronic Travel Authorization required prior to boarding',
   },
   {
+    id: 'more_information_required',
+    label: 'More information required',
+    shortLabel: 'More info',
+    color: '#F97316',
+    hoverColor: '#FB923C',
+    dotTextClass: 'text-orange-600',
+    symbol: '◇',
+    description: 'Additional condition or document validity details required before travel',
+  },
+  {
     id: 'visa_required',
     label: 'Visa required',
     shortLabel: 'Visa req.',
@@ -104,6 +114,7 @@ export function createEmptyCategoryCounts(): CategoryCounts {
     visa_on_arrival: 0,
     evisa: 0,
     eta: 0,
+    more_information_required: 0,
     visa_required: 0,
     unknown: 0,
   };

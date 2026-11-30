@@ -25,6 +25,7 @@ import {
   type EligibilityBasis,
   type EligibilityResult,
   type EligibilityStatusState,
+  type PassportValidityProfile,
   type PendingConditionQuestion,
   type ResidenceEligibilityResult,
   type ResidencePermitProfile,
@@ -42,8 +43,10 @@ interface CountryDetailPanelProps {
   citizenshipName: string | null;
   residenceName?: string | null;
   residencePermit?: ResidencePermitProfile | null;
+  passportValidity?: PassportValidityProfile | null;
   additionalDocuments?: readonly AdditionalTravelDocument[];
   onChangeResidencePermit?: (permit: ResidencePermitProfile | null) => void;
+  onChangePassportValidity?: (validity: PassportValidityProfile | null) => void;
   onUpdateAdditionalDocument?: (doc: AdditionalTravelDocument) => void;
   onClose: () => void;
 }
@@ -182,8 +185,10 @@ export function CountryDetailPanel({
   citizenshipName,
   residenceName = null,
   residencePermit = null,
+  passportValidity = null,
   additionalDocuments = [],
   onChangeResidencePermit,
+  onChangePassportValidity,
   onUpdateAdditionalDocument,
   onClose,
 }: CountryDetailPanelProps) {
@@ -191,10 +196,13 @@ export function CountryDetailPanel({
   const [editingSavedDetails, setEditingSavedDetails] = useState(false);
 
   const profileSignature = useMemo(() => {
+    const passKey = passportValidity
+      ? `${passportValidity.confirmedBeyondDeparture6m}|${passportValidity.confirmedBeyondDeparture3m}|${passportValidity.confirmedBeyondStay3m}|${passportValidity.confirmedValidityDays}|${passportValidity.maxRemainingValidityDays}|${passportValidity.expiryDate}`
+      : '';
     const resKey = residencePermit?.issuingJurisdiction ?? '';
     const docKey = additionalDocuments.map((d) => d.documentId).join(',');
-    return `${resKey}|${docKey}`;
-  }, [residencePermit?.issuingJurisdiction, additionalDocuments]);
+    return `${passKey}|${resKey}|${docKey}`;
+  }, [passportValidity, residencePermit?.issuingJurisdiction, additionalDocuments]);
 
   if (!country) return null;
 
@@ -219,6 +227,16 @@ export function CountryDetailPanel({
   const skipKey = `${country.countryCode}|${profileSignature}`;
   const isSkippedForCountry = skippedKeys.has(skipKey);
 
+  const hasSavedPassportAnswers = Boolean(
+    passportValidity &&
+      (passportValidity.confirmedBeyondDeparture6m != null ||
+        passportValidity.confirmedBeyondDeparture3m != null ||
+        passportValidity.confirmedBeyondStay3m != null ||
+        passportValidity.confirmedValidityDays != null ||
+        passportValidity.maxRemainingValidityDays != null ||
+        passportValidity.expiryDate != null)
+  );
+
   const hasSavedResidenceAnswers = Boolean(
     residencePermit &&
       (residencePermit.permitType != null ||
@@ -240,7 +258,8 @@ export function CountryDetailPanel({
   );
 
   const canEditSavedDetails = Boolean(
-    (onChangeResidencePermit && residencePermit && hasSavedResidenceAnswers) ||
+    (onChangePassportValidity && hasSavedPassportAnswers) ||
+      (onChangeResidencePermit && residencePermit && hasSavedResidenceAnswers) ||
       (onUpdateAdditionalDocument &&
         additionalDocuments.length > 0 &&
         hasSavedDocumentAnswers)
@@ -250,6 +269,47 @@ export function CountryDetailPanel({
     question: PendingConditionQuestion,
     value: string
   ) => {
+    if (question.targetLayer === 'passport') {
+      if (!onChangePassportValidity) return;
+      const current = passportValidity ?? {};
+      if (question.field === 'pass_beyond_departure_6m') {
+        onChangePassportValidity({
+          ...current,
+          confirmedBeyondDeparture6m: value === 'true',
+        });
+      } else if (question.field === 'pass_beyond_departure_3m') {
+        onChangePassportValidity({
+          ...current,
+          confirmedBeyondDeparture3m: value === 'true',
+        });
+      } else if (question.field === 'pass_beyond_stay_3m') {
+        onChangePassportValidity({
+          ...current,
+          confirmedBeyondStay3m: value === 'true',
+        });
+      } else if (question.field === 'pass_min_validity') {
+        if (value.startsWith('confirm:')) {
+          const days = Number(value.slice('confirm:'.length));
+          onChangePassportValidity({
+            ...current,
+            confirmedValidityDays: Math.max(
+              current.confirmedValidityDays ?? 0,
+              days
+            ),
+            maxRemainingValidityDays: null,
+          });
+        } else if (value.startsWith('below:')) {
+          const days = Number(value.slice('below:'.length));
+          onChangePassportValidity({
+            ...current,
+            maxRemainingValidityDays: days,
+            confirmedValidityDays: null,
+          });
+        }
+      }
+      return;
+    }
+
     if (question.targetLayer === 'residence') {
       if (!onChangeResidencePermit || !residencePermit) return;
       if (question.field === 'res_permit_type') {
@@ -333,6 +393,16 @@ export function CountryDetailPanel({
     expiryDate: string
   ) => {
     const cleanDate = expiryDate.trim() ? expiryDate.trim() : null;
+    if (question.targetLayer === 'passport') {
+      if (!onChangePassportValidity) return;
+      onChangePassportValidity({
+        ...(passportValidity ?? {}),
+        expiryDate: cleanDate,
+        confirmedValidityDays: null,
+        maxRemainingValidityDays: null,
+      });
+      return;
+    }
     if (question.targetLayer === 'residence') {
       if (!onChangeResidencePermit || !residencePermit) return;
       onChangeResidencePermit({
@@ -471,6 +541,37 @@ export function CountryDetailPanel({
                   >
                     {formatEligibilityStateLabel(eligibilityState)}
                   </span>
+                </div>
+              )}
+
+              {eligibilityResult.category === 'more_information_required' && (
+                <div className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950">
+                  <div className="flex items-center gap-1.5 font-semibold text-amber-900">
+                    <AlertTriangle
+                      className="h-4 w-4 shrink-0 text-amber-600"
+                      aria-hidden="true"
+                    />
+                    <span>More Information Required</span>
+                  </div>
+                  <p className="mt-1 leading-relaxed text-amber-900/90">
+                    An eligibility benefit may exist (potential:{' '}
+                    <strong>
+                      {eligibilityResult.potentialCategory
+                        ? CATEGORY_META_MAP[eligibilityResult.potentialCategory]?.label ??
+                          eligibilityResult.potentialCategory.replace(/_/g, ' ')
+                        : 'exempt'}
+                    </strong>
+                    ), but official destination rules require confirming additional conditions or document validity before travel.
+                  </p>
+                  {eligibilityResult.fallbackCategory && (
+                    <p className="mt-1 text-[11px] text-amber-800">
+                      Safe fallback if conditions are not met:{' '}
+                      <span className="font-semibold">
+                        {CATEGORY_META_MAP[eligibilityResult.fallbackCategory]?.label ??
+                          eligibilityResult.fallbackCategory}
+                      </span>
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -781,6 +882,117 @@ export function CountryDetailPanel({
                 aria-label="Edit saved conditional details"
                 className="space-y-3 border-t border-slate-200 pt-2.5"
               >
+                {passportValidity &&
+                  onChangePassportValidity &&
+                  hasSavedPassportAnswers && (
+                    <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-2.5">
+                      <div className="flex items-center justify-between">
+                        <div className="text-[11px] font-semibold text-slate-800">
+                          Saved Passport Validity ({citizenshipName ?? 'Passport'})
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onChangePassportValidity(null)}
+                          className="text-[10px] text-rose-600 hover:underline"
+                        >
+                          Reset passport answers
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label
+                            htmlFor="edit-pass-beyond-6m"
+                            className="mb-1 block text-[11px] text-slate-600"
+                          >
+                            &gt;6 mo. beyond dep.
+                          </label>
+                          <select
+                            id="edit-pass-beyond-6m"
+                            value={
+                              passportValidity.confirmedBeyondDeparture6m === true
+                                ? 'true'
+                                : passportValidity.confirmedBeyondDeparture6m === false
+                                  ? 'false'
+                                  : ''
+                            }
+                            onChange={(e) =>
+                              onChangePassportValidity({
+                                ...passportValidity,
+                                confirmedBeyondDeparture6m:
+                                  e.target.value === ''
+                                    ? null
+                                    : e.target.value === 'true',
+                              })
+                            }
+                            className="min-h-[30px] w-full rounded border border-slate-300 bg-white px-1.5 text-[11px] text-slate-900"
+                          >
+                            <option value="">Not confirmed</option>
+                            <option value="true">Yes (&gt;6 months)</option>
+                            <option value="false">No (&lt;6 months)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="edit-pass-beyond-3m"
+                            className="mb-1 block text-[11px] text-slate-600"
+                          >
+                            &gt;3 mo. beyond stay/dep.
+                          </label>
+                          <select
+                            id="edit-pass-beyond-3m"
+                            value={
+                              passportValidity.confirmedBeyondDeparture3m === true ||
+                              passportValidity.confirmedBeyondStay3m === true
+                                ? 'true'
+                                : passportValidity.confirmedBeyondDeparture3m === false ||
+                                    passportValidity.confirmedBeyondStay3m === false
+                                  ? 'false'
+                                  : ''
+                            }
+                            onChange={(e) => {
+                              const val =
+                                e.target.value === ''
+                                  ? null
+                                  : e.target.value === 'true';
+                              onChangePassportValidity({
+                                ...passportValidity,
+                                confirmedBeyondDeparture3m: val,
+                                confirmedBeyondStay3m: val,
+                              });
+                            }}
+                            className="min-h-[30px] w-full rounded border border-slate-300 bg-white px-1.5 text-[11px] text-slate-900"
+                          >
+                            <option value="">Not confirmed</option>
+                            <option value="true">Yes (&gt;3 months)</option>
+                            <option value="false">No (&lt;3 months)</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="edit-pass-expiry"
+                          className="text-[11px] text-slate-600"
+                        >
+                          Passport Expiry (opt.)
+                        </label>
+                        <input
+                          id="edit-pass-expiry"
+                          type="date"
+                          value={passportValidity.expiryDate ?? ''}
+                          onChange={(e) =>
+                            onChangePassportValidity({
+                              ...passportValidity,
+                              expiryDate: e.target.value ? e.target.value : null,
+                              confirmedValidityDays: null,
+                              maxRemainingValidityDays: null,
+                            })
+                          }
+                          className="min-h-[30px] rounded border border-slate-300 bg-white px-2 font-mono text-[11px] text-slate-900"
+                        />
+                      </div>
+                    </div>
+                  )}
+
                 {residencePermit &&
                   onChangeResidencePermit &&
                   hasSavedResidenceAnswers && (

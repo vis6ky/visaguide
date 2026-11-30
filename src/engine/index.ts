@@ -83,9 +83,16 @@ export {
   validateDocumentBundle,
   validateDocumentRuleRecord,
 } from './documentValidation';
+export {
+  VALIDITY_REMINDER_NOTIFICATION,
+  diffDaysIso,
+  evaluatePassportValidityRequirements,
+  type PassportValidityCheckOutcome,
+} from './validity';
 export type {
   AdditionalDocumentCategory,
   AdditionalTravelDocument,
+  ApplicableValidityRequirement,
   CitizenshipOutcomeSnapshot,
   ConfidenceDistribution,
   ConfidenceStatus,
@@ -102,6 +109,7 @@ export type {
   EligibilityStatusState,
   PassportRuleBundle,
   PassportRuleRecord,
+  PassportValidityProfile,
   PendingConditionQuestion,
   PendingQuestionField,
   PendingQuestionOption,
@@ -119,5 +127,6 @@ export type {
   SingleDocumentEvaluation,
   TravelProfile,
   UpstreamDatasetMetadata,
+  ValidityAnchor,
   VisaCategory,
 } from './types';

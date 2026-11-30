@@ -6,11 +6,12 @@ import type {
 } from './types';
 
 export const VISA_CATEGORY_RANK: Record<VisaCategory, number> = {
-  visa_free: 6,
-  visa_held: 5,
-  visa_on_arrival: 4,
-  eta: 3,
-  evisa: 2,
+  visa_free: 7,
+  visa_held: 6,
+  visa_on_arrival: 5,
+  eta: 4,
+  evisa: 3,
+  more_information_required: 2,
   visa_required: 1,
   unknown: 0,
 };
@@ -45,7 +46,10 @@ export function computeEligibilityStatusState(
     return 'destination_visa_held';
   }
 
-  if (result.pendingQuestions && result.pendingQuestions.length > 0) {
+  if (
+    result.category === 'more_information_required' ||
+    (result.pendingQuestions && result.pendingQuestions.length > 0)
+  ) {
     return 'more_information_required';
   }
 

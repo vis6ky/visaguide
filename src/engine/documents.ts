@@ -702,35 +702,51 @@ function evaluateDocumentAgainstRule(
     });
   }
 
+  const requiresBeyondDepartureOrStay = Boolean(
+    rule.minDocumentValidityNotes &&
+      /beyond\s*(intended\s*)?(departure|stay)/i.test(rule.minDocumentValidityNotes)
+  );
+  const exceedsSixMonthAssumption =
+    rule.minDocumentValidityDays !== null && rule.minDocumentValidityDays > 180;
+
   if (
     doc.progressiveMode &&
     (doc.expiryDate === null || doc.expiryDate === undefined) &&
-    rule.minDocumentValidityDays !== null &&
-    rule.minDocumentValidityDays > 1 &&
+    (exceedsSixMonthAssumption || requiresBeyondDepartureOrStay) &&
     (doc.confirmedValidityDays === null ||
       doc.confirmedValidityDays === undefined ||
-      doc.confirmedValidityDays < rule.minDocumentValidityDays)
+      (rule.minDocumentValidityDays !== null &&
+        doc.confirmedValidityDays < rule.minDocumentValidityDays))
   ) {
-    const minDays = rule.minDocumentValidityDays;
+    const minDays = rule.minDocumentValidityDays ?? 180;
+    const isBeyond = requiresBeyondDepartureOrStay;
     pendingQuestions.push({
-      questionId: `doc_min_validity:${doc.documentId}`,
+      questionId: `doc_min_validity:${doc.documentId}:${rule.destinationCode}`,
       targetLayer: 'document',
       targetId: doc.documentId,
       targetLabel: docLabel,
-      field: 'doc_min_validity',
-      prompt: `Does your ${docLabel} have at least ${minDays} days of validity remaining?`,
-      explanation: `${rule.destinationCode} requires at least ${minDays} days of remaining validity on your ${rule.recognizedDocumentCategory} (${rule.minDocumentValidityNotes ?? 'official validity rule'}).`,
+      field: isBeyond ? 'doc_beyond_departure' : 'doc_min_validity',
+      prompt: isBeyond
+        ? `Does your ${docLabel} remain valid beyond your planned stay/departure in ${rule.destinationCode}?`
+        : `Does your ${docLabel} have at least ${minDays} days of validity remaining?`,
+      explanation: `${rule.destinationCode} requires ${rule.minDocumentValidityNotes ?? `at least ${minDays} days validity`} on your ${rule.recognizedDocumentCategory}.`,
       potentialCategory: rule.category,
       minValidityDays: minDays,
       allowExpiryDateInput: true,
       options: [
-        { value: `confirm:${minDays}`, label: `Yes, at least ${minDays} days` },
+        { value: `confirm:${minDays}`, label: `Yes, meets requirement` },
         {
           value: `below:${Math.max(0, minDays - 1)}`,
-          label: `No, less than ${minDays} days`,
+          label: `No, does not meet requirement`,
         },
       ],
     });
+  } else if (
+    rule.minDocumentValidityDays !== null &&
+    rule.minDocumentValidityDays > 1 &&
+    !validityWarning
+  ) {
+    validityWarning = `${docLabel} validity initially assumed to be at least 6 months (180 days) from arrival (not officially verified). Always verify destination validity rules before travelling.`;
   }
 
   if (pendingQuestions.length > 0) {
@@ -1110,7 +1126,8 @@ function maxIsoDate(dates: readonly (string | null)[]): string | null {
 
 function withFinalizedEligibilityState(result: EligibilityResult): EligibilityResult {
   const verifiedRank =
-    result.confidenceStatus === 'verified_official'
+    result.confidenceStatus === 'verified_official' &&
+    result.category !== 'more_information_required'
       ? VISA_CATEGORY_RANK[result.category]
       : 0;
   const filteredPending = filterAndDeduplicatePendingQuestions(
@@ -1122,6 +1139,18 @@ function withFinalizedEligibilityState(result: EligibilityResult): EligibilityRe
     pendingQuestions: filteredPending.length > 0 ? filteredPending : undefined,
   };
   next.eligibilityState = computeEligibilityStatusState(next);
+  if (next.pendingQuestions && next.pendingQuestions.length > 0) {
+    if (!next.fallbackCategory) {
+      next.fallbackCategory =
+        result.category !== 'more_information_required'
+          ? result.category
+          : result.citizenshipResult?.category ?? 'visa_required';
+    }
+    if (!next.potentialCategory && next.pendingQuestions[0]) {
+      next.potentialCategory = next.pendingQuestions[0].potentialCategory;
+    }
+    next.category = 'more_information_required';
+  }
   return next;
 }
 

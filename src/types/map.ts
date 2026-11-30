@@ -3,6 +3,7 @@ import type {
   AdditionalTravelDocument,
   ConfidenceStatus,
   EligibilityResult,
+  PassportValidityProfile,
   ResidencePermitProfile,
   VisaCategory as EngineVisaCategory,
 } from '../engine/types';
@@ -15,6 +16,7 @@ export type VisualOverlayMode = 'neutral' | 'engine' | 'visual_test_sample';
 
 export interface TravelProfileSelection {
   citizenshipIso2: string | null;
+  passportValidity?: PassportValidityProfile | null;
   residenceIso2: string | null;
   residencePermit?: ResidencePermitProfile | null;
   additionalDocuments?: AdditionalTravelDocument[];
