@@ -1,6 +1,7 @@
 import type {
   AdditionalDocumentCategory,
   AdditionalTravelDocument,
+  ApplicableValidityRequirement,
   CitizenshipOutcomeSnapshot,
   DocumentEligibilityResult,
   DocumentEvaluationStatus,
@@ -439,6 +440,7 @@ interface SingleRuleDocOutcome {
   reason: string;
   validityWarning?: string | null;
   pendingQuestions?: PendingConditionQuestion[];
+  applicableValidityRequirements?: ApplicableValidityRequirement[];
 }
 
 function evaluateDocumentAgainstRule(
@@ -712,7 +714,7 @@ function evaluateDocumentAgainstRule(
   if (
     doc.progressiveMode &&
     (doc.expiryDate === null || doc.expiryDate === undefined) &&
-    (exceedsSixMonthAssumption || requiresBeyondDepartureOrStay) &&
+    exceedsSixMonthAssumption &&
     (doc.confirmedValidityDays === null ||
       doc.confirmedValidityDays === undefined ||
       (rule.minDocumentValidityDays !== null &&
@@ -746,7 +748,49 @@ function evaluateDocumentAgainstRule(
     rule.minDocumentValidityDays > 1 &&
     !validityWarning
   ) {
-    validityWarning = `${docLabel} validity initially assumed to be at least 6 months (180 days) from arrival (not officially verified). Always verify destination validity rules before travelling.`;
+    validityWarning = `Document validity assumed to be at least six months beyond your planned return date. Actual document expiry has not been verified.`;
+  }
+
+  const applicableValidityRequirements: ApplicableValidityRequirement[] = [];
+  if (rule.minDocumentValidityDays !== null && rule.minDocumentValidityDays > 1) {
+    const isBeyond = requiresBeyondDepartureOrStay;
+    const isConfirmedByUser =
+      (doc.confirmedValidityDays !== null &&
+        doc.confirmedValidityDays !== undefined &&
+        doc.confirmedValidityDays >= rule.minDocumentValidityDays) ||
+      Boolean(doc.expiryDate && !validityWarning?.includes('Expired'));
+    const isDisqualified =
+      (doc.maxRemainingValidityDays !== null &&
+        doc.maxRemainingValidityDays !== undefined &&
+        doc.maxRemainingValidityDays < rule.minDocumentValidityDays) ||
+      Boolean(validityWarning?.includes('Expired'));
+    const assumed =
+      Boolean(doc.progressiveMode) &&
+      !exceedsSixMonthAssumption &&
+      !isConfirmedByUser &&
+      !isDisqualified &&
+      (doc.expiryDate === null || doc.expiryDate === undefined) &&
+      (doc.confirmedValidityDays === null || doc.confirmedValidityDays === undefined);
+
+    applicableValidityRequirements.push({
+      layer: 'document',
+      targetId: doc.documentId,
+      targetLabel: docLabel,
+      requirementText:
+        rule.minDocumentValidityNotes ??
+        `${rule.minDocumentValidityDays} days remaining validity required`,
+      minDays: rule.minDocumentValidityDays,
+      anchor: isBeyond ? 'beyond_departure' : 'from_arrival',
+      isSatisfiedByAssumption: assumed,
+      assumptionDescription: assumed
+        ? 'Document validity assumed to be at least six months beyond your planned return date. Actual document expiry has not been verified.'
+        : undefined,
+      isConfirmedByUser,
+      isDisqualified,
+      disqualificationReason: isDisqualified
+        ? validityWarning ?? 'Insufficient remaining validity'
+        : undefined,
+    });
   }
 
   if (pendingQuestions.length > 0) {
@@ -755,6 +799,10 @@ function evaluateDocumentAgainstRule(
       status: 'needs_more_info',
       reason: `Additional details for ${docLabel} are required to verify ${rule.category.replace(/_/g, ' ')} access in ${rule.destinationCode}.`,
       pendingQuestions,
+      applicableValidityRequirements:
+        applicableValidityRequirements.length > 0
+          ? applicableValidityRequirements
+          : undefined,
     };
   }
 
@@ -763,6 +811,10 @@ function evaluateDocumentAgainstRule(
     status: 'qualified',
     reason: `${docLabel} qualifies as ${rule.recognizedDocumentCategory} for ${rule.category.replace(/_/g, ' ')} access.`,
     validityWarning,
+    applicableValidityRequirements:
+      applicableValidityRequirements.length > 0
+        ? applicableValidityRequirements
+        : undefined,
   };
 }
 
@@ -901,6 +953,7 @@ function evaluateSingleDocumentForDestination(
       requiredResidenceJurisdictions: best.rule.requiredResidenceJurisdictions,
       validityWarning: best.validityWarning ?? null,
       pendingQuestions: higherPending.length > 0 ? higherPending : undefined,
+      applicableValidityRequirements: best.applicableValidityRequirements,
     };
   }
 
@@ -932,6 +985,7 @@ function evaluateSingleDocumentForDestination(
       reason: topPending.reason,
       requiredResidenceJurisdictions: topPending.rule.requiredResidenceJurisdictions,
       pendingQuestions: dedupedQuestions,
+      applicableValidityRequirements: topPending.applicableValidityRequirements,
     };
   }
 
@@ -1057,6 +1111,10 @@ export function evaluateAdditionalDocuments(
       validityWarnings,
       isDirectIssuingMatch: topQualifiers.every((q) => Boolean(q.isDirectIssuingMatch)),
       pendingQuestions: higherPending.length > 0 ? higherPending : undefined,
+      applicableValidityRequirements:
+        topQualifiers.flatMap((q) => q.applicableValidityRequirements ?? []).length > 0
+          ? topQualifiers.flatMap((q) => q.applicableValidityRequirements ?? [])
+          : undefined,
       evaluatedDocuments,
     };
   }
@@ -1096,6 +1154,10 @@ export function evaluateAdditionalDocuments(
     requiredResidenceJurisdictions: top.requiredResidenceJurisdictions ?? null,
     isDirectIssuingMatch: top.isDirectIssuingMatch,
     pendingQuestions: allPendingQuestions.length > 0 ? allPendingQuestions : undefined,
+    applicableValidityRequirements:
+      evaluatedDocuments.flatMap((d) => d.applicableValidityRequirements ?? []).length > 0
+        ? evaluatedDocuments.flatMap((d) => d.applicableValidityRequirements ?? [])
+        : undefined,
     evaluatedDocuments,
   };
 }
@@ -1150,6 +1212,10 @@ function withFinalizedEligibilityState(result: EligibilityResult): EligibilityRe
       next.potentialCategory = next.pendingQuestions[0].potentialCategory;
     }
     next.category = 'more_information_required';
+  }
+  if (next.category !== 'unknown') {
+    next.unknownReason = undefined;
+    next.unknownExplanation = undefined;
   }
   return next;
 }
@@ -1219,6 +1285,15 @@ export function combineCitizenshipResidenceAndDocuments(
       pendingQuestions: undefined,
       basisExplanation:
         'Conflicting official rules exist for this destination and document combination; displayed as Unknown (Grey) until reconciled.',
+      unknownReason:
+        documentEval.status === 'conflicting'
+          ? 'conflicting_rules'
+          : (citResCombined.unknownReason ?? 'conflicting_rules'),
+      unknownExplanation:
+        documentEval.status === 'conflicting'
+          ? documentEval.reason
+          : (citResCombined.unknownExplanation ??
+            'Conflicting official rules exist for this destination and document combination.'),
     });
   }
 
@@ -1241,6 +1316,11 @@ export function combineCitizenshipResidenceAndDocuments(
           ? `${citResCombined.basisExplanation ?? ''} ${documentEval.reason}`.trim()
           : documentEval.reason;
 
+    const combinedValidityRequirements: ApplicableValidityRequirement[] = [
+      ...(citResCombined.applicableValidityRequirements ?? []),
+      ...(documentEval.applicableValidityRequirements ?? []),
+    ];
+
     return withFinalizedEligibilityState({
       ...citResCombined,
       warnings,
@@ -1256,6 +1336,10 @@ export function combineCitizenshipResidenceAndDocuments(
       requiredCombination: null,
       pendingQuestions: combinedPending,
       basisExplanation: updatedExplanation,
+      applicableValidityRequirements:
+        combinedValidityRequirements.length > 0
+          ? combinedValidityRequirements
+          : undefined,
     });
   }
 
@@ -1296,6 +1380,10 @@ export function combineCitizenshipResidenceAndDocuments(
   }
 
   const validityWarnings = documentEval.validityWarnings ?? [];
+  const combinedValidityRequirements: ApplicableValidityRequirement[] = [
+    ...(citResCombined.applicableValidityRequirements ?? []),
+    ...(documentEval.applicableValidityRequirements ?? []),
+  ];
 
   // Case 3a: Document strictly beats both Citizenship and Residence -> upgrade final result
   if (docRank > Math.max(citVerifiedRank, resVerifiedRank)) {
@@ -1337,6 +1425,10 @@ export function combineCitizenshipResidenceAndDocuments(
       pendingQuestions: combinedPending,
       basisExplanation,
       researchRecord: citizenship.researchRecord,
+      applicableValidityRequirements:
+        combinedValidityRequirements.length > 0
+          ? combinedValidityRequirements
+          : undefined,
     });
   }
 
@@ -1377,6 +1469,10 @@ export function combineCitizenshipResidenceAndDocuments(
         basis === 'residence_and_document'
           ? `Both legal residence (${residence?.issuingJurisdiction}) and ${documentEval.qualifyingDocumentLabel} grant ${documentEval.category.replace(/_/g, ' ')} access.`
           : `Both your citizenship passport and ${documentEval.qualifyingDocumentLabel} grant ${documentEval.category.replace(/_/g, ' ')} access.`,
+      applicableValidityRequirements:
+        combinedValidityRequirements.length > 0
+          ? combinedValidityRequirements
+          : undefined,
     });
   }
 
@@ -1390,5 +1486,10 @@ export function combineCitizenshipResidenceAndDocuments(
     pendingQuestions: combinedPending,
     requiredCombination: null,
     basisExplanation: `${citResCombined.basisExplanation ?? ''} (${documentEval.qualifyingDocumentLabel} also covers ${documentEval.category === 'visa_held' ? 'entry via held visa' : documentEval.category.replace(/_/g, ' ')}, while your active profile already grants ${citResCombined.category.replace(/_/g, ' ')} access.)`.trim(),
+    applicableValidityRequirements:
+      combinedValidityRequirements.length > 0
+        ? combinedValidityRequirements
+        : undefined,
   });
 }
+

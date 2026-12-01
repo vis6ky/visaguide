@@ -158,8 +158,12 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
       'visa_free'
     );
 
-    // Partially verified MIT baseline record (e.g. Brazil BR) MUST remain unknown / Grey
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:BR`)?.category).toBe(
+      'evisa'
+    );
+
+    // Partially verified MIT baseline record (e.g. Chad TD) MUST remain unknown / Grey
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:TD`)?.category).toBe(
       'unknown'
     );
 
@@ -197,7 +201,7 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
     fireEvent.click(screen.getByRole('button', { name: /Globe/i }));
     expect(mockMapControl.setProjection).toHaveBeenCalledWith({ type: 'globe' });
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:IN`)?.category).toBe('evisa');
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:BR`)?.category).toBe(
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:TD`)?.category).toBe(
       'unknown'
     );
 
@@ -253,36 +257,48 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
       'visa_free'
     );
     expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:CK`)?.category).toBe(
-      'visa_free'
+      'more_information_required'
     );
     expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:NU`)?.category).toBe(
-      'visa_free'
+      'more_information_required'
     );
     expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:MS`)?.category).toBe(
       'visa_free'
     );
     expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:BH`)?.category).toBe('evisa');
 
-    // Conflicting/unverified MIT entries and missing territories stay Grey
+    // Phase 2.2 resolved destinations map to official colors; conflicting/unavailable/disputed stay Grey
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:TT`)?.category).toBe(
-      'unknown'
+      'visa_free'
     );
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:ZA`)?.category).toBe(
-      'unknown'
+      'eta'
     );
     expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:BM`)?.category).toBe(
+      'visa_required'
+    );
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GM`)?.category).toBe(
+      'unknown'
+    );
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:SY`)?.category).toBe(
+      'unknown'
+    );
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:EH`)?.category).toBe(
       'unknown'
     );
 
-    // Verify India legend shows 94 official records and exact category counts (25/12/10/4/43/147)
-    expect(screen.getByText('94 official')).toBeInTheDocument();
+    // Verify India header excludes More info (6) and Unknown (16) from confirmed 219 official total
+    expect(screen.getByText('219 official')).toBeInTheDocument();
+    expect(screen.getByText('6 need info')).toBeInTheDocument();
+    expect(screen.getByText('16 unknown')).toBeInTheDocument();
     const inLegend = screen.getByLabelText('Visa eligibility color legend');
-    expect(inLegend).toHaveTextContent(/Visa-free\s*25/);
-    expect(inLegend).toHaveTextContent(/On arrival\s*12/);
-    expect(inLegend).toHaveTextContent(/eVisa\s*10/);
-    expect(inLegend).toHaveTextContent(/eTA\s*4/);
-    expect(inLegend).toHaveTextContent(/Visa req\.\s*43/);
-    expect(inLegend).toHaveTextContent(/Unknown\s*147/);
+    expect(inLegend).toHaveTextContent(/Visa-free\s*23/);
+    expect(inLegend).toHaveTextContent(/On arrival\s*19/);
+    expect(inLegend).toHaveTextContent(/eVisa\s*52/);
+    expect(inLegend).toHaveTextContent(/eTA\s*5/);
+    expect(inLegend).toHaveTextContent(/More info\s*6/);
+    expect(inLegend).toHaveTextContent(/Visa req\.\s*120/);
+    expect(inLegend).toHaveTextContent(/Unknown\s*16/);
 
     // Click Hong Kong SAR microstate and inspect CountryDetailPanel for India
     mockMapControl.queryRenderedFeatures.mockReturnValueOnce([
@@ -354,8 +370,10 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
     );
     // Bahrain VoA requires skilled/Golden/investor status + validity -> stays safely at passport eVisa!
     expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:BH`)?.category).toBe('more_information_required');
-    // Albania Golden Visa stays unknown until confirmed
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AL`)?.category).toBe('unknown');
+    // Albania Golden Visa requires statusCategory confirmation -> more_information_required
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AL`)?.category).toBe(
+      'more_information_required'
+    );
 
     // 3. Click Georgia (GE) -> shows Conditional eligibility & Breakdown without asking irrelevant questions
     mockMapControl.queryRenderedFeatures.mockReturnValueOnce([]);
@@ -415,7 +433,7 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
     fireEvent.change(screen.getByLabelText('Status Category'), {
       target: { value: 'golden_long_term' },
     });
-    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AL`)?.category).toBe('unknown');
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AL`)?.category).toBe('evisa');
 
     fireEvent.change(screen.getByLabelText('Permit Expiry (opt.)'), {
       target: { value: '2028-12-31' },
@@ -618,7 +636,7 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
     fireEvent.change(screen.getByLabelText('Entries'), { target: { value: 'single' } });
     await waitFor(() => {
       expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:MX`)?.category).toBe(
-        'unknown'
+        'visa_required'
       );
     });
 
@@ -638,7 +656,7 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
         'visa_required'
       );
     });
-    expect(legend).toHaveTextContent(/Visa-free\s*20/);
+    expect(legend).toHaveTextContent(/Visa-free\s*23/);
   });
 
   it('handles hover tooltip and microstate click selection', async () => {
@@ -689,7 +707,7 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
     fireEvent.focus(searchInput);
     fireEvent.change(searchInput, { target: { value: 'XK' } });
 
-    const optionBtn = await screen.findByRole('button', { name: /Kosovo/i });
+    const optionBtn = await screen.findByRole('button', { name: /Kosovo Destination/i });
     fireEvent.mouseDown(optionBtn);
 
     await waitFor(() => {
@@ -755,4 +773,57 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
       expect(alerts.some((el) => /WebGL context lost/i.test(el.textContent ?? ''))).toBe(true);
     });
   });
+
+  it('displays 6-month validity reminder, Orange More info required legend, and updates PH from Orange to Green on confirmation', async () => {
+    render(<App initialGeoData={geoData} eligibilityEngine={createFilesystemEngine()} />);
+    mockMapControl.emit('load');
+
+    // Reminder banner is visible near the travel profile
+    expect(
+      screen.getByText(/This map initially assumes your passport and selected visas have at least 6 months of validity remaining/i)
+    ).toBeInTheDocument();
+
+    // Select India passport
+    const citizenshipInput = screen.getByLabelText(/Citizenship \/ Passport/i);
+    fireEvent.focus(citizenshipInput);
+    fireEvent.change(citizenshipInput, { target: { value: 'India' } });
+    fireEvent.click(await screen.findByRole('button', { name: /India\s*IN$/i }));
+
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:PH`)?.category).toBe(
+        'more_information_required'
+      );
+    });
+
+    // Legend displays More info (Orange) with 6 destinations for IN baseline
+    const moreInfoBtn = screen.getByRole('button', { name: /More info/i });
+    expect(moreInfoBtn).toHaveTextContent('6');
+
+    // Click Philippines (PH) -> shows Verification required badge and question
+    mockMapControl.queryRenderedFeatures.mockReturnValueOnce([]);
+    mockMapControl.emit(`click:${COUNTRIES_FILL_LAYER_ID}`, {
+      point: { x: 300, y: 200 },
+      features: [{ properties: { countryCode: 'PH' }, id: 'PH' }],
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('complementary', { name: /Details for Philippines/i })
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('Validity requirements and assumptions')).toHaveTextContent(
+      'Verification required'
+    );
+
+    // Answer Yes -> PH updates to visa_free and badge flips to Confirmed by user
+    fireEvent.click(screen.getByRole('button', { name: /Yes, at least 6 months beyond departure/i }));
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:PH`)?.category).toBe(
+        'visa_free'
+      );
+    });
+    expect(screen.getByLabelText('Validity requirements and assumptions')).toHaveTextContent(
+      'Confirmed by user'
+    );
+  });
 });
+

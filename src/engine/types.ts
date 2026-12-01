@@ -26,9 +26,39 @@ export type EligibilityBasis =
   | 'combined'
   | 'unknown';
 
+export type UnknownReasonCategory =
+  | 'no_citizenship_selected'
+  | 'no_rule_available'
+  | 'rule_exists_unverified'
+  | 'source_unavailable'
+  | 'expired_rule'
+  | 'conflicting_rules'
+  | 'jurisdiction_mismatch'
+  | 'validation_rejected'
+  | 'not_connected_to_engine'
+  | 'other_technical_error';
+
+export type SourceTier = 1 | 2 | 3;
+
+export type UpdateCadence = 'daily' | 'weekly' | 'monthly';
+
+export type SourceHealthStatus = 'active' | 'unavailable' | 'rate_limited';
+
+export type DataFreshnessStatus =
+  | 'recently_verified'
+  | 'verification_due'
+  | 'stale'
+  | 'update_detected_pending_validation'
+  | 'unverified'
+  | 'source_unavailable'
+  | 'no_data_available';
+
 export type RuleSourceType =
   | 'official_gov'
   | 'official_embassy'
+  | 'intergovernmental'
+  | 'gov_advisory'
+  | 'designated_provider'
   | 'mit_open_dataset';
 
 export interface RuleSourceRef {
@@ -37,6 +67,13 @@ export interface RuleSourceRef {
   sourceType: RuleSourceType;
   url: string;
   retrievedAt: string;
+}
+
+export interface RuleProvenance {
+  tier: SourceTier;
+  provider: string;
+  methodology: string;
+  license?: string | null;
 }
 
 export interface PassportRuleRecord {
@@ -54,6 +91,11 @@ export interface PassportRuleRecord {
   effectiveFrom: string;
   effectiveUntil: string | null;
   lastVerifiedAt: string | null;
+  lastChangedAt?: string | null;
+  provenance?: RuleProvenance | null;
+  verificationCycleDays?: number | null;
+  recognizedThirdCountryBenefits?: string[];
+  residenceExemptions?: string[];
   notes: string | null;
 }
 
@@ -69,8 +111,96 @@ export interface PassportRuleBundle {
   schemaVersion: '1.0';
   passportCode: string;
   generatedAt: string;
+  datasetVersion?: string;
   upstreamDataset: UpstreamDatasetMetadata;
   rules: PassportRuleRecord[];
+}
+
+export interface SourceRegistryRecord {
+  sourceId: string;
+  authorityName: string;
+  tier: SourceTier;
+  sourceType: RuleSourceType;
+  url: string;
+  license: string;
+  updateFrequency: UpdateCadence;
+  status: SourceHealthStatus;
+  lastCheckedAt: string | null;
+  contentHash: string | null;
+  etag?: string | null;
+  httpStatus?: number | null;
+  failureCount: number;
+  lastError?: string | null;
+  notes?: string | null;
+}
+
+export interface SourceRegistryBundle {
+  schemaVersion: '1.0';
+  generatedAt: string;
+  sources: SourceRegistryRecord[];
+}
+
+export interface RuleVersionSnapshot {
+  versionId: string;
+  createdAt: string;
+  author: string;
+  summary: string;
+  totalRules: number;
+  verifiedCount: number;
+  passportCodesUpdated: string[];
+  ruleOverrides?: Record<string, PassportRuleRecord>;
+}
+
+export interface PendingRuleUpdate {
+  updateId: string;
+  passportCode: string;
+  destinationCode: string;
+  detectedAt: string;
+  sourceId: string;
+  sourceUrl: string;
+  previousCategory: VisaCategory;
+  proposedCategory: Exclude<VisaCategory, 'more_information_required' | 'visa_held'>;
+  proposedMaxStayDays: number | null;
+  proposedConditions: string[];
+  proposedNotes: string | null;
+  evidenceSummary: string;
+  contentHash: string | null;
+  status: 'pending_validation' | 'approved' | 'rejected';
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  reviewNotes?: string | null;
+}
+
+export type GovernanceAuditAction =
+  | 'create'
+  | 'update'
+  | 'approve'
+  | 'reject'
+  | 'rollback'
+  | 'source_status'
+  | 'reverify_request'
+  | 'scheduled_check';
+
+export interface RuleChangeAuditEntry {
+  auditId: string;
+  timestamp: string;
+  action: GovernanceAuditAction;
+  actor: string;
+  passportCode?: string | null;
+  destinationCode?: string | null;
+  sourceId?: string | null;
+  previousVersionId?: string | null;
+  newVersionId?: string | null;
+  summary: string;
+}
+
+export interface DatasetGovernanceManifest {
+  schemaVersion: '1.0';
+  currentVersion: string;
+  lastScheduledCheckAt: string | null;
+  snapshots: RuleVersionSnapshot[];
+  pendingUpdates: PendingRuleUpdate[];
+  auditHistory: RuleChangeAuditEntry[];
 }
 
 export type ResidencePermitType =
@@ -310,6 +440,7 @@ export interface SingleDocumentEvaluation {
   validityWarning?: string | null;
   isDirectIssuingMatch?: boolean;
   pendingQuestions?: PendingConditionQuestion[];
+  applicableValidityRequirements?: ApplicableValidityRequirement[];
 }
 
 export interface DocumentEligibilityResult {
@@ -330,6 +461,7 @@ export interface DocumentEligibilityResult {
   validityWarnings?: string[];
   isDirectIssuingMatch?: boolean;
   pendingQuestions?: PendingConditionQuestion[];
+  applicableValidityRequirements?: ApplicableValidityRequirement[];
   evaluatedDocuments: SingleDocumentEvaluation[];
 }
 
@@ -374,6 +506,7 @@ export interface ApplicableValidityRequirement {
 }
 
 export interface PassportValidityProfile {
+  documentValidityMode?: 'assume_6_months' | 'custom_expiry';
   expiryDate?: string | null;
   /** User confirmed passport is valid >= 6 months beyond intended departure */
   confirmedBeyondDeparture6m?: boolean | null;
@@ -428,6 +561,14 @@ export interface EligibilityResult {
   satisfiedConditions?: string[];
   missingInformation?: string[];
   assumptionDisclosures?: string[];
+  /** Structured diagnostic reason when final category resolves to `unknown`. */
+  unknownReason?: UnknownReasonCategory;
+  unknownExplanation?: string;
+  /** Phase 2.3 freshness & provenance telemetry (never overrides confidenceStatus). */
+  freshnessStatus?: DataFreshnessStatus;
+  lastChangedAt?: string | null;
+  provenanceTier?: SourceTier | null;
+  hasPendingUpdate?: boolean;
   /**
    * Preserved internally for research/audit when confidenceStatus is partially_verified.
    * Never rendered as confirmed public eligibility.
@@ -447,6 +588,8 @@ export interface EligibilityEvaluationSummary {
   results: Map<string, EligibilityResult>;
   counts: Record<VisaCategory, number>;
   confidenceDistribution: ConfidenceDistribution;
+  /** Count of unique destinations with a finalized, officially verified eligibility category (excludes unknown & more_information_required). */
+  confirmedOfficialCount: number;
   residenceModifiedCount?: number;
   documentModifiedCount?: number;
   visaHeldCount?: number;

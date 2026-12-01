@@ -2,13 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
 import {
   EligibilityEngine,
+  GlobalVisaDataService,
   PassportRuleRepository,
   StaticDocumentRuleRepository,
   StaticResidenceRuleRepository,
   type AdditionalTravelDocument,
   type EligibilityEvaluationSummary,
+  type GlobalDatasetSnapshot,
+  type PassportRuleBundle,
   type PassportValidityProfile,
+  type RefreshResult,
   type ResidencePermitProfile,
+  type SourceRegistryRecord,
 } from './engine';
 import { loadGeospatialData, type LoadedGeospatialData } from './lib/geo/loadBoundaries';
 import type { NormalizedCountryProperties } from './lib/geo/normalizeCountry';
@@ -32,6 +37,7 @@ import { MapToolbar } from './components/MapToolbar';
 import { CategoryLegend } from './components/CategoryLegend';
 import { CountryDetailPanel } from './components/CountryDetailPanel';
 import { CountryTooltip } from './components/CountryTooltip';
+import { AdminGovernanceModal } from './components/AdminGovernanceModal';
 
 export interface AppProps {
   initialGeoData?: LoadedGeospatialData;
@@ -71,8 +77,21 @@ export default function App({
 
   const [evaluationSummary, setEvaluationSummary] =
     useState<EligibilityEvaluationSummary | null>(null);
+  const [datasetSnapshot, setDatasetSnapshot] =
+    useState<GlobalDatasetSnapshot | null>(null);
+  const [activeBundle, setActiveBundle] =
+    useState<PassportRuleBundle | null>(null);
+  const [sourcesRegistry, setSourcesRegistry] = useState<SourceRegistryRecord[]>([]);
   const [isEvaluatingRules, setIsEvaluatingRules] = useState(false);
   const [ruleError, setRuleError] = useState<string | null>(null);
+  const [isRefreshingDest, setIsRefreshingDest] = useState(false);
+  const [refreshOutcomeByPair, setRefreshOutcomeByPair] = useState<
+    Record<string, RefreshResult>
+  >({});
+  const [governanceOpen, setGovernanceOpen] = useState(false);
+  const [governanceRevision, setGovernanceRevision] = useState(0);
+  const citizenshipRef = useRef<string | null>(profile.citizenshipIso2);
+  citizenshipRef.current = profile.citizenshipIso2;
 
   const fetchBoundaries = useCallback(async () => {
     setIsLoading(true);
@@ -118,6 +137,23 @@ export default function App({
     );
   }, [injectedEngine, geoData]);
 
+  const dataService = useMemo(
+    () => new GlobalVisaDataService({ engine }),
+    [engine]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void dataService.getSourceRegistry().then((bundle) => {
+      if (!cancelled && bundle?.sources) {
+        setSourcesRegistry(bundle.sources);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [dataService, governanceRevision]);
+
   const destinationCodes = useMemo(
     () => (geoData ? geoData.catalog.map((c) => c.countryCode) : []),
     [geoData]
@@ -134,6 +170,8 @@ export default function App({
     ) => {
       if (!geoData || !citizenshipIso2) {
         setEvaluationSummary(null);
+        setDatasetSnapshot(null);
+        setActiveBundle(null);
         setRuleError(null);
         setIsEvaluatingRules(false);
         return;
@@ -142,7 +180,8 @@ export default function App({
       setIsEvaluatingRules(true);
       setRuleError(null);
       try {
-        const summary = await engine.evaluateProfile(
+        const bundle = await engine.getPassportBundle(citizenshipIso2);
+        const snapshot = await dataService.loadCitizenshipDataset(
           {
             citizenshipCode: citizenshipIso2,
             passportValidity,
@@ -150,11 +189,16 @@ export default function App({
             residencePermit,
             additionalDocuments,
           },
-          destinationCodes
+          destinationCodes,
+          bundle
         );
-        setEvaluationSummary(summary);
+        setActiveBundle(bundle);
+        setDatasetSnapshot(snapshot);
+        setEvaluationSummary(snapshot.summary);
       } catch (err) {
         setEvaluationSummary(null);
+        setDatasetSnapshot(null);
+        setActiveBundle(null);
         setRuleError(
           err instanceof Error
             ? err.message
@@ -164,7 +208,7 @@ export default function App({
         setIsEvaluatingRules(false);
       }
     },
-    [geoData, engine, destinationCodes]
+    [geoData, engine, dataService, destinationCodes]
   );
 
   useEffect(() => {
@@ -172,13 +216,16 @@ export default function App({
     const execute = async () => {
       if (!geoData || !profile.citizenshipIso2) {
         setEvaluationSummary(null);
+        setDatasetSnapshot(null);
+        setActiveBundle(null);
         setRuleError(null);
         return;
       }
       setIsEvaluatingRules(true);
       setRuleError(null);
       try {
-        const summary = await engine.evaluateProfile(
+        const bundle = await engine.getPassportBundle(profile.citizenshipIso2);
+        const snapshot = await dataService.loadCitizenshipDataset(
           {
             citizenshipCode: profile.citizenshipIso2,
             passportValidity: profile.passportValidity ?? null,
@@ -186,14 +233,19 @@ export default function App({
             residencePermit: profile.residencePermit ?? null,
             additionalDocuments: profile.additionalDocuments ?? [],
           },
-          destinationCodes
+          destinationCodes,
+          bundle
         );
         if (!cancelled) {
-          setEvaluationSummary(summary);
+          setActiveBundle(bundle);
+          setDatasetSnapshot(snapshot);
+          setEvaluationSummary(snapshot.summary);
         }
       } catch (err) {
         if (!cancelled) {
           setEvaluationSummary(null);
+          setDatasetSnapshot(null);
+          setActiveBundle(null);
           setRuleError(
             err instanceof Error
               ? err.message
@@ -213,7 +265,9 @@ export default function App({
   }, [
     geoData,
     engine,
+    dataService,
     destinationCodes,
+    governanceRevision,
     profile.citizenshipIso2,
     profile.passportValidity,
     profile.residenceIso2,
@@ -306,10 +360,20 @@ export default function App({
   );
 
   const handleChangeCitizenship = useCallback((iso2: string | null) => {
+    setEvaluationSummary(null);
+    setDatasetSnapshot(null);
+    setActiveBundle(null);
+    setRuleError(null);
+    setIsEvaluatingRules(Boolean(iso2));
     setProfile((prev) => ({
       ...prev,
       citizenshipIso2: iso2,
-      passportValidity: null,
+      passportValidity: prev.passportValidity
+        ? {
+            documentValidityMode: prev.passportValidity.documentValidityMode,
+            expiryDate: prev.passportValidity.expiryDate,
+          }
+        : null,
     }));
     setOverlayMode(iso2 ? 'engine' : 'neutral');
     setActiveFilterCategory(null);
@@ -392,6 +456,95 @@ export default function App({
     }));
   }, []);
 
+  const handleRefreshDestination = useCallback(
+    async (destinationCode: string) => {
+      if (!profile.citizenshipIso2) return;
+      const passportCode = profile.citizenshipIso2.toUpperCase();
+      const destCode = destinationCode.toUpperCase();
+      const pairKey = `${passportCode}:${destCode}`;
+      const rule =
+        activeBundle?.rules.find((r) => r.destinationCode === destCode) ?? null;
+
+      setIsRefreshingDest(true);
+      try {
+        const outcome = await dataService.refreshDestinationRule({
+          passportCode,
+          destinationCode: destCode,
+          rule,
+        });
+        if (citizenshipRef.current?.toUpperCase() !== passportCode) {
+          return;
+        }
+        setRefreshOutcomeByPair((prev) => ({
+          ...prev,
+          [pairKey]: outcome,
+        }));
+        if (geoData) {
+          const updatedSnapshot = await dataService.loadCitizenshipDataset(
+            {
+              citizenshipCode: passportCode,
+              passportValidity: profile.passportValidity ?? null,
+              residenceCode: profile.residenceIso2,
+              residencePermit: profile.residencePermit ?? null,
+              additionalDocuments: profile.additionalDocuments ?? [],
+            },
+            destinationCodes,
+            activeBundle
+          );
+          if (citizenshipRef.current?.toUpperCase() !== passportCode) {
+            return;
+          }
+          setDatasetSnapshot(updatedSnapshot);
+          setEvaluationSummary(updatedSnapshot.summary);
+        }
+      } finally {
+        if (citizenshipRef.current?.toUpperCase() === passportCode) {
+          setIsRefreshingDest(false);
+        }
+      }
+    },
+    [
+      profile.citizenshipIso2,
+      profile.passportValidity,
+      profile.residenceIso2,
+      profile.residencePermit,
+      profile.additionalDocuments,
+      activeBundle,
+      dataService,
+      geoData,
+      destinationCodes,
+    ]
+  );
+
+  // Trigger non-blocking background staleness refresh when user inspects a stale/verification_due destination
+  useEffect(() => {
+    if (!selectedCountry || !profile.citizenshipIso2 || !evaluationSummary) return;
+    const res = evaluationSummary.results.get(selectedCountry.countryCode);
+    if (
+      res &&
+      (res.freshnessStatus === 'stale' || res.freshnessStatus === 'verification_due')
+    ) {
+      const pairKey = `${profile.citizenshipIso2.toUpperCase()}:${selectedCountry.countryCode}`;
+      if (!refreshOutcomeByPair[pairKey]) {
+        void handleRefreshDestination(selectedCountry.countryCode);
+      }
+    }
+  }, [
+    selectedCountry,
+    profile.citizenshipIso2,
+    evaluationSummary,
+    refreshOutcomeByPair,
+    handleRefreshDestination,
+  ]);
+
+  const handleGovernanceMutation = useCallback(
+    (mutatedPassportCode?: string) => {
+      engine.invalidatePassport(mutatedPassportCode);
+      setGovernanceRevision((v) => v + 1);
+    },
+    [engine]
+  );
+
   const handleResetProfile = useCallback(() => {
     setProfile({
       citizenshipIso2: null,
@@ -401,6 +554,8 @@ export default function App({
       additionalDocuments: [],
     });
     setEvaluationSummary(null);
+    setDatasetSnapshot(null);
+    setActiveBundle(null);
     setRuleError(null);
     setOverlayMode('neutral');
     setActiveFilterCategory(null);
@@ -526,7 +681,9 @@ export default function App({
             onSetMobileOpen={setMobileProfileOpen}
             onChangeCitizenship={handleChangeCitizenship}
             onChangeResidence={handleChangeResidence}
+            onChangePassportValidity={handleChangePassportValidity}
             onAddAdditionalDocument={handleAddAdditionalDocument}
+            onUpdateAdditionalDocument={handleUpdateAdditionalDocument}
             onRemoveAdditionalDocument={handleRemoveAdditionalDocument}
             onClearAdditionalDocuments={handleClearAdditionalDocuments}
             onChangeOverlayMode={setOverlayMode}
@@ -542,8 +699,12 @@ export default function App({
           <MapToolbar
             catalog={geoData.catalog}
             projection={projection}
+            eligibilityResults={evaluationSummary?.results ?? null}
+            sources={sourcesRegistry}
             onChangeProjection={setProjection}
             onSelectSearchCountry={handleSelectSearchCountry}
+            onSelectPassportFromSearch={handleChangeCitizenship}
+            onOpenGovernance={() => setGovernanceOpen(true)}
             onZoomIn={() => mapHandleRef.current?.zoomIn()}
             onZoomOut={() => mapHandleRef.current?.zoomOut()}
             onResetView={() => mapHandleRef.current?.resetView()}
@@ -566,7 +727,11 @@ export default function App({
           documentModifiedCount={evaluationSummary?.documentModifiedCount ?? 0}
           visaHeldCount={evaluationSummary?.visaHeldCount ?? 0}
           moreInfoRequiredCount={evaluationSummary?.moreInfoRequiredCount ?? 0}
-          verifiedCount={evaluationSummary?.confidenceDistribution.verified_official ?? 0}
+          verifiedCount={evaluationSummary?.confirmedOfficialCount ?? 0}
+          datasetVersion={datasetSnapshot?.datasetVersion ?? null}
+          lastUpdatedAt={
+            datasetSnapshot?.latestVerifiedAt ?? activeBundle?.generatedAt ?? null
+          }
           activeFilterCategory={activeFilterCategory}
           onToggleFilterCategory={handleToggleFilterCategory}
         />
@@ -588,10 +753,33 @@ export default function App({
         passportValidity={profile.passportValidity ?? null}
         residencePermit={profile.residencePermit ?? null}
         additionalDocuments={profile.additionalDocuments ?? []}
+        isRefreshingDestination={isRefreshingDest}
+        lastRefreshOutcome={
+          selectedCountry && profile.citizenshipIso2
+            ? (refreshOutcomeByPair[
+                `${profile.citizenshipIso2.toUpperCase()}:${selectedCountry.countryCode}`
+              ] ?? null)
+            : null
+        }
+        onRefreshDestination={
+          selectedCountry && profile.citizenshipIso2
+            ? () => void handleRefreshDestination(selectedCountry.countryCode)
+            : undefined
+        }
         onChangePassportValidity={handleChangePassportValidity}
         onChangeResidencePermit={handleChangeResidencePermit}
         onUpdateAdditionalDocument={handleUpdateAdditionalDocument}
         onClose={() => setSelectedCountry(null)}
+      />
+
+      {/* Internal Governance & Review Modal */}
+      <AdminGovernanceModal
+        isOpen={governanceOpen}
+        catalog={geoData.catalog}
+        activePassportCode={profile.citizenshipIso2}
+        activeDestinationCode={selectedCountry?.countryCode ?? null}
+        onClose={() => setGovernanceOpen(false)}
+        onGovernanceMutation={handleGovernanceMutation}
       />
     </main>
   );

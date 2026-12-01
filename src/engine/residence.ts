@@ -642,6 +642,10 @@ function finalizeResultState(result: EligibilityResult): EligibilityResult {
     }
     updated.category = 'more_information_required';
   }
+  if (updated.category !== 'unknown') {
+    updated.unknownReason = undefined;
+    updated.unknownExplanation = undefined;
+  }
   return updated;
 }
 
@@ -700,6 +704,11 @@ export function combineCitizenshipAndResidence(
       recognizedResidenceCategory: residence.recognizedResidenceCategory,
       basisExplanation:
         'Conflicting official rules exist for this corridor; displayed as Unknown (Grey) until reconciled.',
+      unknownReason: citizenship.unknownReason ?? 'conflicting_rules',
+      unknownExplanation:
+        residence.status === 'conflicting'
+          ? residence.reason
+          : (citizenship.unknownExplanation ?? 'Conflicting official eligibility guidance detected.'),
       researchRecord: citizenship.researchRecord,
     });
   }
@@ -714,6 +723,11 @@ export function combineCitizenshipAndResidence(
       warnings.push(residence.reason);
     }
 
+    const combinedPending = [
+      ...(citizenship.pendingQuestions ?? []),
+      ...(residence.pendingQuestions ?? []),
+    ];
+
     return finalizeResultState({
       ...citizenship,
       warnings,
@@ -724,7 +738,7 @@ export function combineCitizenshipAndResidence(
       citizenshipResult: citizenshipSnapshot,
       residenceResult: residence,
       recognizedResidenceCategory: residence.recognizedResidenceCategory,
-      pendingQuestions: residence.pendingQuestions,
+      pendingQuestions: combinedPending.length > 0 ? combinedPending : undefined,
       basisExplanation:
         residence.status === 'missing'
           ? 'No residence-based exemption applies; result reflects citizenship passport rules.'
@@ -739,6 +753,9 @@ export function combineCitizenshipAndResidence(
   // Case 3a: Residence strictly improves eligibility (including upgrading unknown/unverified MIT baseline)
   if (resRank > citRank) {
     const conditions = Array.from(new Set(residence.conditions));
+    const combinedPending = [
+      ...(residence.pendingQuestions ?? []),
+    ];
 
     return finalizeResultState({
       destinationCode: citizenship.destinationCode,
@@ -755,7 +772,7 @@ export function combineCitizenshipAndResidence(
       citizenshipResult: citizenshipSnapshot,
       residenceResult: residence,
       recognizedResidenceCategory: residence.recognizedResidenceCategory,
-      pendingQuestions: residence.pendingQuestions,
+      pendingQuestions: combinedPending.length > 0 ? combinedPending : undefined,
       basisExplanation: `Upgraded from citizenship baseline (${citizenship.category.replace(/_/g, ' ')}) to ${residence.category.replace(/_/g, ' ')} based on verified ${residence.recognizedResidenceCategory}.`,
       researchRecord: citizenship.researchRecord,
     });
@@ -769,8 +786,13 @@ export function combineCitizenshipAndResidence(
     const pickResidenceStay =
       residence.maxStayDays !== null &&
       (citizenship.maxStayDays === null || residence.maxStayDays > citizenship.maxStayDays);
+    const combinedPending = [
+      ...(citizenship.pendingQuestions ?? []),
+      ...(residence.pendingQuestions ?? []),
+    ];
 
     return finalizeResultState({
+      ...citizenship,
       destinationCode: citizenship.destinationCode,
       category: citizenship.category,
       confidenceStatus: 'verified_official',
@@ -787,20 +809,24 @@ export function combineCitizenshipAndResidence(
       citizenshipResult: citizenshipSnapshot,
       residenceResult: residence,
       recognizedResidenceCategory: residence.recognizedResidenceCategory,
-      pendingQuestions: residence.pendingQuestions,
+      pendingQuestions: combinedPending.length > 0 ? combinedPending : undefined,
       basisExplanation: `Both your citizenship passport and ${residence.recognizedResidenceCategory} independently grant ${citizenship.category.replace(/_/g, ' ')} access.`,
       researchRecord: citizenship.researchRecord,
     });
   }
 
   // Case 3c: Citizenship already grants equal or strictly MORE permissive verified access
+  const combinedPending = [
+    ...(citizenship.pendingQuestions ?? []),
+    ...(residence.pendingQuestions ?? []),
+  ];
   return finalizeResultState({
     ...citizenship,
     sources: mergeSources(citizenship.sources, residence.sources),
     citizenshipResult: citizenshipSnapshot,
     residenceResult: residence,
     recognizedResidenceCategory: residence.recognizedResidenceCategory,
-    pendingQuestions: residence.pendingQuestions,
+    pendingQuestions: combinedPending.length > 0 ? combinedPending : undefined,
     basisExplanation: `Citizenship passport already provides ${citizenship.category.replace(/_/g, ' ')}, which is more permissive than the ${residence.category.replace(/_/g, ' ')} option via ${residence.recognizedResidenceCategory}.`,
   });
 }

@@ -308,8 +308,13 @@ describe('Ingested Production Passport Bundles Integrity', () => {
           expect(res.category).toBe('unknown');
         }
       }
-      expect(summary.confidenceDistribution.verified_official).toBeGreaterThan(20);
-      expect(summary.confidenceDistribution.partially_verified).toBeGreaterThan(100);
+      if (code === 'IN') {
+        expect(summary.confidenceDistribution.verified_official).toBe(225);
+        expect(summary.confidenceDistribution.partially_verified).toBe(0);
+      } else {
+        expect(summary.confidenceDistribution.verified_official).toBeGreaterThan(20);
+        expect(summary.confidenceDistribution.partially_verified).toBeGreaterThan(100);
+      }
     }
 
     // Verify India bundle includes all 5 colored categories and Malaysia temporal expiry
@@ -342,8 +347,8 @@ describe('Ingested Production Passport Bundles Integrity', () => {
       fs.readFileSync(path.resolve('public/data/rules/passports/IN.json'), 'utf8')
     );
     const inBundle = validatePassportBundle(inRaw, validCodes);
-    expect(inBundle.rules).toHaveLength(202);
-    expect(new Set(inBundle.rules.map((r) => r.destinationCode)).size).toBe(202);
+    expect(inBundle.rules).toHaveLength(232);
+    expect(new Set(inBundle.rules.map((r) => r.destinationCode)).size).toBe(232);
 
     const summary = evaluateEligibility({
       profile: {
@@ -355,40 +360,48 @@ describe('Ingested Production Passport Bundles Integrity', () => {
       },
       destinationCodes: destCodes,
       bundle: inBundle,
-      evaluationDate: '2026-11-27',
+      evaluationDate: '2026-11-30',
     });
 
     // Exact public category counts across 241 renderable jurisdictions (excluding AQ)
     expect(summary.counts).toEqual({
-      visa_free: 25,
+      visa_free: 28,
       visa_held: 0,
-      visa_on_arrival: 12,
-      evisa: 10,
-      eta: 4,
+      visa_on_arrival: 19,
+      evisa: 53,
+      eta: 5,
       more_information_required: 0,
-      visa_required: 43,
-      unknown: 147,
+      visa_required: 120,
+      unknown: 16,
     });
+    expect(summary.confirmedOfficialCount).toBe(225);
     expect(summary.confidenceDistribution).toEqual({
-      verified_official: 94,
-      partially_verified: 108,
-      unverified: 0,
+      verified_official: 225,
+      partially_verified: 0,
+      unverified: 3,
       expired: 0,
-      conflicting: 0,
-      missing: 39,
+      conflicting: 4,
+      missing: 9,
     });
 
     // All 5 colored visa categories map cleanly for India
     expect(summary.results.get('TH')?.category).toBe('visa_free');
     expect(summary.results.get('PH')?.category).toBe('visa_free');
+    expect(summary.results.get('TT')?.category).toBe('visa_free');
     expect(summary.results.get('ID')?.category).toBe('visa_on_arrival');
     expect(summary.results.get('JO')?.category).toBe('visa_on_arrival');
+    expect(summary.results.get('KM')?.category).toBe('visa_on_arrival');
     expect(summary.results.get('VN')?.category).toBe('evisa');
     expect(summary.results.get('AZ')?.category).toBe('evisa');
+    expect(summary.results.get('AL')?.category).toBe('evisa');
+    expect(summary.results.get('SH')?.category).toBe('evisa');
     expect(summary.results.get('LK')?.category).toBe('eta');
     expect(summary.results.get('HK')?.category).toBe('eta');
+    expect(summary.results.get('ZA')?.category).toBe('eta');
     expect(summary.results.get('AE')?.category).toBe('visa_required');
     expect(summary.results.get('IR')?.category).toBe('visa_required');
+    expect(summary.results.get('MX')?.category).toBe('visa_required');
+    expect(summary.results.get('BM')?.category).toBe('visa_required');
 
     // Outdated or misclassified MIT baseline entries corrected from official portals
     expect(summary.results.get('PH')?.researchRecord?.rawRequirement ?? inBundle.rules.find((r) => r.destinationCode === 'PH')?.rawRequirement).toBe('visa required');
@@ -402,6 +415,10 @@ describe('Ingested Production Passport Bundles Integrity', () => {
     expect(summary.results.get('WS')?.category).toBe('visa_free');
     expect(inBundle.rules.find((r) => r.destinationCode === 'RW')?.rawRequirement).toBe('30');
     expect(summary.results.get('RW')?.category).toBe('visa_on_arrival');
+    expect(summary.results.get('BY')?.category).toBe('evisa');
+    expect(summary.results.get('CU')?.category).toBe('evisa');
+    expect(summary.results.get('NA')?.category).toBe('visa_on_arrival');
+    expect(summary.results.get('SV')?.category).toBe('visa_required');
 
     // Separately governed immigration territories evaluated independently from parent states
     expect(summary.results.get('HK')?.category).toBe('eta');
@@ -409,32 +426,37 @@ describe('Ingested Production Passport Bundles Integrity', () => {
     expect(summary.results.get('CN')?.category).toBe('visa_required');
     expect(summary.results.get('CK')?.category).toBe('visa_free');
     expect(summary.results.get('NU')?.category).toBe('visa_free');
+    expect(summary.results.get('PN')?.category).toBe('visa_free');
     expect(summary.results.get('NZ')?.category).toBe('visa_required');
     expect(summary.results.get('MS')?.category).toBe('visa_free');
+    expect(summary.results.get('AI')?.category).toBe('evisa');
     expect(summary.results.get('GB')?.category).toBe('visa_required');
+    expect(summary.results.get('GL')?.category).toBe('visa_required');
+    expect(summary.results.get('PR')?.category).toBe('visa_required');
+    expect(summary.results.get('CW')?.category).toBe('visa_required');
 
-    // Remaining missing catalog destinations -> unknown + missing
-    for (const missingCode of ['BM', 'GL', 'PR', 'KY', 'VG', 'CW']) {
+    // Remaining 9 unmapped restricted/disputed territories -> unknown + no_rule_available
+    for (const missingCode of ['EH', 'IO', 'HM', 'TF', 'GS', 'AU-ATC', 'XC-NCY', 'XI-KAS', 'XS-SOL']) {
       const missingRes = summary.results.get(missingCode);
       expect(missingRes?.category).toBe('unknown');
       expect(missingRes?.confidenceStatus).toBe('unverified');
+      expect(missingRes?.unknownReason).toBe('no_rule_available');
       expect(missingRes?.ruleId).toBeNull();
       expect(missingRes?.warnings[0]).toMatch(/No visa rule record found/);
     }
 
-    // Conflicting or unverified MIT rows MUST remain Grey (partially_verified)
-    for (const [code, proposed] of [
-      ['TT', 'visa_free'],
-      ['SV', 'visa_free'],
-      ['LC', 'visa_on_arrival'],
-      ['BO', 'visa_on_arrival'],
-      ['ZA', 'evisa'],
-      ['CI', 'eta'],
-    ] as const) {
+    // Remaining conflicting or source-unavailable entries MUST stay Grey (unknown)
+    for (const code of ['BO', 'BI', 'GM', 'PS'] as const) {
       const res = summary.results.get(code);
       expect(res?.category).toBe('unknown');
-      expect(res?.confidenceStatus).toBe('partially_verified');
-      expect(res?.researchRecord?.proposedCategory).toBe(proposed);
+      expect(res?.confidenceStatus).toBe('conflicting');
+    }
+    expect(summary.results.get('PS')?.unknownReason).toBe('jurisdiction_mismatch');
+    for (const code of ['LS', 'LY', 'SY'] as const) {
+      const res = summary.results.get(code);
+      expect(res?.category).toBe('unknown');
+      expect(res?.confidenceStatus).toBe('unverified');
+      expect(res?.unknownReason).toBe('source_unavailable');
     }
 
     // Conditional vs unconditional separation: AE/SA/TR require advance visa and OM/GE/AM require e-Visa

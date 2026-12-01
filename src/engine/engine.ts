@@ -28,6 +28,7 @@ import type {
 } from './types';
 import { CountryCodeSchema, isValidIsoDate } from './validation';
 import { evaluatePassportValidityRequirements } from './validity';
+import { classifyRecordFreshness } from './freshness';
 
 function createEmptyCounts(): Record<VisaCategory, number> {
   return {
@@ -81,6 +82,8 @@ export function evaluateDestination(
       lastVerifiedAt: null,
       warnings: ['No citizenship passport selected.'],
       ruleId: null,
+      unknownReason: 'no_citizenship_selected',
+      unknownExplanation: 'Select a citizenship passport to evaluate official entry rules.',
     };
   }
 
@@ -99,6 +102,9 @@ export function evaluateDestination(
         `No visa rule record found for passport ${passportCode} to ${destinationCode}.`,
       ],
       ruleId: null,
+      unknownReason: 'no_rule_available',
+      unknownExplanation:
+        'No verified entry rule record is published for this territory or special jurisdiction.',
     };
   }
 
@@ -118,6 +124,8 @@ export function evaluateDestination(
         `Rule ${rule.ruleId} is not yet effective (effective from ${rule.effectiveFrom}).`,
       ],
       ruleId: rule.ruleId,
+      unknownReason: 'other_technical_error',
+      unknownExplanation: `Rule ${rule.ruleId} is not yet effective on ${evaluationDate} (effective from ${rule.effectiveFrom}).`,
     };
   }
 
@@ -141,11 +149,16 @@ export function evaluateDestination(
           : 'Visa rule is marked expired and requires re-verification.',
       ],
       ruleId: rule.ruleId,
+      unknownReason: 'expired_rule',
+      unknownExplanation: rule.effectiveUntil
+        ? `Official rule expired on ${rule.effectiveUntil} and requires re-verification.`
+        : 'Rule is marked expired pending re-verification.',
     };
   }
 
   // 2. Enforce Critical Data Confidence Policy
   if (rule.confidenceStatus === 'conflicting') {
+    const isJurisdictionConflict = /jurisdiction|border-control/i.test(rule.notes ?? '');
     return {
       destinationCode,
       category: 'unknown',
@@ -157,9 +170,14 @@ export function evaluateDestination(
       sources: rule.sources,
       lastVerifiedAt: rule.lastVerifiedAt,
       warnings: [
-        'Conflicting source information detected; marked Unknown until resolved against an official authority.',
+        rule.notes ??
+          'Conflicting source information detected; marked Unknown until resolved against an official authority.',
       ],
       ruleId: rule.ruleId,
+      unknownReason: isJurisdictionConflict ? 'jurisdiction_mismatch' : 'conflicting_rules',
+      unknownExplanation:
+        rule.notes ??
+        'Conflicting source information detected; marked Unknown until resolved against an official authority.',
     };
   }
 
@@ -179,6 +197,9 @@ export function evaluateDestination(
         'Baseline dataset record is partially verified (no official government source confirmation yet). Displayed as Unknown / Grey.',
       ],
       ruleId: rule.ruleId,
+      unknownReason: 'rule_exists_unverified',
+      unknownExplanation:
+        'A preliminary baseline record exists, but it has not yet been confirmed against an official government immigration authority.',
       researchRecord: {
         rawRequirement: rule.rawRequirement,
         proposedCategory: rule.proposedCategory,
@@ -190,6 +211,7 @@ export function evaluateDestination(
   }
 
   if (rule.confidenceStatus !== 'verified_official') {
+    const isSourceUnavailable = /source unavailable/i.test(rule.notes ?? '');
     return {
       destinationCode,
       category: 'unknown',
@@ -201,9 +223,12 @@ export function evaluateDestination(
       sources: rule.sources,
       lastVerifiedAt: rule.lastVerifiedAt,
       warnings: [
-        'Entry rule has not been verified against an official government source.',
+        rule.notes ?? 'Entry rule has not been verified against an official government source.',
       ],
       ruleId: rule.ruleId,
+      unknownReason: isSourceUnavailable ? 'source_unavailable' : 'rule_exists_unverified',
+      unknownExplanation:
+        rule.notes ?? 'Entry rule has not been verified against an official government source.',
     };
   }
 
@@ -327,6 +352,7 @@ export function evaluateEligibility({
   const results = new Map<string, EligibilityResult>();
   const counts = createEmptyCounts();
   const confidenceDistribution = createEmptyConfidenceDistribution();
+  let confirmedOfficialCount = 0;
   let residenceModifiedCount = 0;
   let documentModifiedCount = 0;
   let visaHeldCount = 0;
@@ -366,8 +392,11 @@ export function evaluateEligibility({
     }
   }
 
-  for (const destCode of destinationCodes) {
-    if (destCode === 'AQ') continue;
+  const seenDestinations = new Set<string>();
+  for (const rawDestCode of destinationCodes) {
+    const destCode = rawDestCode.trim().toUpperCase();
+    if (!destCode || destCode === 'AQ' || seenDestinations.has(destCode)) continue;
+    seenDestinations.add(destCode);
     const rule = rulesByDestination.get(destCode);
     const citizenshipResult = evaluateDestination(
       rule,
@@ -407,6 +436,15 @@ export function evaluateEligibility({
       documentResult
     );
 
+    finalResult.freshnessStatus = classifyRecordFreshness({
+      rule,
+      evaluationDate,
+    });
+    finalResult.lastChangedAt = rule?.lastChangedAt ?? rule?.effectiveFrom ?? null;
+    finalResult.provenanceTier =
+      rule?.provenance?.tier ??
+      (finalResult.confidenceStatus === 'verified_official' ? 1 : rule ? 3 : null);
+
     if (
       (citResOnly.eligibilityBasis === 'residence_only' ||
         citResOnly.eligibilityBasis === 'both' ||
@@ -441,6 +479,14 @@ export function evaluateEligibility({
     counts[finalResult.category] += 1;
 
     if (
+      finalResult.confidenceStatus === 'verified_official' &&
+      finalResult.category !== 'more_information_required' &&
+      finalResult.category !== 'unknown'
+    ) {
+      confirmedOfficialCount += 1;
+    }
+
+    if (
       !rule &&
       finalResult.confidenceStatus === 'unverified' &&
       finalResult.eligibilityBasis === 'unknown'
@@ -473,6 +519,7 @@ export function evaluateEligibility({
     results,
     counts,
     confidenceDistribution,
+    confirmedOfficialCount,
     residenceModifiedCount,
     documentModifiedCount,
     visaHeldCount,
@@ -500,6 +547,19 @@ export class EligibilityEngine {
 
   public clearCache(): void {
     this.evaluationCache.clear();
+  }
+
+  public invalidatePassport(passportCode?: string): void {
+    if (passportCode && this.repository.invalidatePassport) {
+      this.repository.invalidatePassport(passportCode);
+    } else if (!passportCode) {
+      this.repository.clearCache();
+    }
+    this.evaluationCache.clear();
+  }
+
+  public async getPassportBundle(passportCode: string): Promise<PassportRuleBundle | null> {
+    return this.repository.getPassportBundle(passportCode);
   }
 
   public async evaluateProfile(

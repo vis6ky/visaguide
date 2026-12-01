@@ -56,10 +56,19 @@ export const ConfidenceStatusSchema = z.enum([
   'conflicting',
 ]);
 
+export const SourceTierSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+
 export const RuleSourceRefSchema = z.object({
   sourceId: z.string().min(1, 'sourceId is required'),
   authorityName: z.string().min(1, 'authorityName is required'),
-  sourceType: z.enum(['official_gov', 'official_embassy', 'mit_open_dataset']),
+  sourceType: z.enum([
+    'official_gov',
+    'official_embassy',
+    'intergovernmental',
+    'gov_advisory',
+    'designated_provider',
+    'mit_open_dataset',
+  ]),
   url: z
     .string()
     .url('Source URL must be a valid URL')
@@ -67,6 +76,13 @@ export const RuleSourceRefSchema = z.object({
       message: 'Source URL must use HTTPS',
     }),
   retrievedAt: IsoDateSchema,
+});
+
+export const RuleProvenanceSchema = z.object({
+  tier: SourceTierSchema,
+  provider: z.string().min(1),
+  methodology: z.string().min(1),
+  license: z.string().nullable().optional(),
 });
 
 export const PassportRuleRecordSchema = z
@@ -85,6 +101,11 @@ export const PassportRuleRecordSchema = z
     effectiveFrom: IsoDateSchema,
     effectiveUntil: IsoDateSchema.nullable(),
     lastVerifiedAt: IsoDateSchema.nullable(),
+    lastChangedAt: IsoDateSchema.nullable().optional(),
+    provenance: RuleProvenanceSchema.nullable().optional(),
+    verificationCycleDays: z.number().int().positive().nullable().optional(),
+    recognizedThirdCountryBenefits: z.array(z.string()).optional(),
+    residenceExemptions: z.array(z.string()).optional(),
     notes: z.string().nullable(),
   })
   .superRefine((rule, ctx) => {
@@ -98,13 +119,18 @@ export const PassportRuleRecordSchema = z
     if (
       rule.confidenceStatus === 'verified_official' &&
       !rule.sources.some(
-        (s) => s.sourceType === 'official_gov' || s.sourceType === 'official_embassy'
+        (s) =>
+          s.sourceType === 'official_gov' ||
+          s.sourceType === 'official_embassy' ||
+          s.sourceType === 'intergovernmental' ||
+          s.sourceType === 'gov_advisory' ||
+          s.sourceType === 'designated_provider'
       )
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['sources'],
-        message: 'verified_official rules require at least one official government or embassy source',
+        message: 'verified_official rules require at least one Tier 1 or Tier 2 authoritative source',
       });
     }
     if (rule.confidenceStatus === 'verified_official' && rule.lastVerifiedAt === null) {
@@ -121,6 +147,7 @@ export const PassportRuleBundleSchema = z
     schemaVersion: z.literal('1.0'),
     passportCode: CountryCodeSchema,
     generatedAt: z.string().min(1),
+    datasetVersion: z.string().min(1).optional(),
     upstreamDataset: z.object({
       name: z.string().min(1),
       repositoryUrl: z.string().url(),

@@ -4,6 +4,7 @@ import { CountryCodeSchema, validatePassportBundle } from './validation';
 export interface RuleRepository {
   getPassportBundle(passportCode: string): Promise<PassportRuleBundle | null>;
   hasCachedBundle(passportCode: string): boolean;
+  invalidatePassport?(passportCode: string): void;
   clearCache(): void;
 }
 
@@ -30,6 +31,11 @@ export class PassportRuleRepository implements RuleRepository {
 
   public hasCachedBundle(passportCode: string): boolean {
     return this.cache.has(passportCode.trim().toUpperCase());
+  }
+
+  public invalidatePassport(passportCode: string): void {
+    const normalized = passportCode.trim().toUpperCase();
+    this.cache.delete(normalized);
   }
 
   public clearCache(): void {
@@ -72,21 +78,38 @@ export class PassportRuleRepository implements RuleRepository {
   private async loadAndValidate(
     passportCode: string
   ): Promise<PassportRuleBundle | null> {
-    let rawPayload: unknown | null;
+    let rawPayload: unknown | null = null;
 
     if (this.customLoader) {
       rawPayload = await this.customLoader(passportCode);
     } else {
-      const response = await fetch(`${this.basePath}/${passportCode}.json`);
-      if (response.status === 404) {
-        return null;
+      // Try live governance API first when using default basePath; seamlessly fall back to static shard JSON
+      if (this.basePath === '/data/rules/passports') {
+        try {
+          const apiRes = await fetch(`/api/passports/${passportCode}`);
+          if (apiRes.ok) {
+            const contentType = apiRes.headers.get('content-type') ?? '';
+            if (contentType.includes('application/json')) {
+              rawPayload = await apiRes.json();
+            }
+          }
+        } catch {
+          // Static hosting / offline fallback below
+        }
       }
-      if (!response.ok) {
-        throw new Error(
-          `Failed to load visa rules for passport ${passportCode} (HTTP ${response.status})`
-        );
+
+      if (rawPayload === null) {
+        const response = await fetch(`${this.basePath}/${passportCode}.json`);
+        if (response.status === 404) {
+          return null;
+        }
+        if (!response.ok) {
+          throw new Error(
+            `Failed to load visa rules for passport ${passportCode} (HTTP ${response.status})`
+          );
+        }
+        rawPayload = await response.json();
       }
-      rawPayload = await response.json();
     }
 
     if (rawPayload === null) {

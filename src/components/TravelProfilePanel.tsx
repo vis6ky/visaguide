@@ -11,7 +11,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import type { AdditionalTravelDocument } from '../engine';
+import type { AdditionalTravelDocument, PassportValidityProfile } from '../engine';
 import type { NormalizedCountryProperties } from '../lib/geo/normalizeCountry';
 import { searchCountries } from '../lib/geo/countrySearch';
 import {
@@ -33,7 +33,9 @@ interface TravelProfilePanelProps {
   onSetMobileOpen: (open: boolean) => void;
   onChangeCitizenship: (iso2: string | null) => void;
   onChangeResidence: (iso2: string | null) => void;
+  onChangePassportValidity?: (validity: PassportValidityProfile | null) => void;
   onAddAdditionalDocument: (doc: AdditionalTravelDocument) => void;
+  onUpdateAdditionalDocument?: (doc: AdditionalTravelDocument) => void;
   onRemoveAdditionalDocument: (documentId: string) => void;
   onClearAdditionalDocuments?: () => void;
   onChangeOverlayMode: (mode: VisualOverlayMode) => void;
@@ -50,7 +52,9 @@ export function TravelProfilePanel({
   onSetMobileOpen,
   onChangeCitizenship,
   onChangeResidence,
+  onChangePassportValidity,
   onAddAdditionalDocument,
+  onUpdateAdditionalDocument,
   onRemoveAdditionalDocument,
   onClearAdditionalDocuments,
   onChangeOverlayMode,
@@ -64,6 +68,7 @@ export function TravelProfilePanel({
   const [visaQuery, setVisaQuery] = useState('');
   const [visaMenuOpen, setVisaMenuOpen] = useState(false);
   const [visaHighlightIndex, setVisaHighlightIndex] = useState(-1);
+  const [showCustomExpiryFields, setShowCustomExpiryFields] = useState(false);
   const passportAnchorRef = useRef<HTMLDivElement>(null);
   const residenceAnchorRef = useRef<HTMLDivElement>(null);
   const visaAnchorRef = useRef<HTMLDivElement>(null);
@@ -573,17 +578,147 @@ export function TravelProfilePanel({
         </PortalDropdown>
       </div>
 
-      {/* Default Validity Assumption Reminder Banner */}
-      <div
-        role="note"
-        aria-label="Travel document validity reminder"
-        className="rounded-lg border border-slate-200/90 bg-slate-50/80 p-2.5 text-[11px] leading-relaxed text-slate-600"
-      >
-        <div className="flex items-start gap-1.5">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-          <p>
-            <strong className="text-slate-800">Travel document reminder:</strong> This map initially assumes your passport and selected visas have at least 6 months of validity remaining. Always verify the specific validity requirements of your destination before travelling.
-          </p>
+      {/* 4. Travel Profile → Document Validity */}
+      <div className="relative border-t border-slate-200/80 pt-3">
+        <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-800">
+          <span className="flex items-center gap-1.5">
+            Document Validity
+          </span>
+          <span className="text-[11px] font-normal text-slate-500">
+            {(profile.passportValidity?.documentValidityMode ?? 'assume_6_months') === 'assume_6_months'
+              ? 'Assumed 6m'
+              : 'Custom Expiry'}
+          </span>
+        </div>
+
+        {/* Mode Selector */}
+        <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              onChangePassportValidity?.({
+                ...(profile.passportValidity ?? {}),
+                documentValidityMode: 'assume_6_months',
+              });
+            }}
+            className={`rounded-md py-1.5 px-2 text-center font-medium transition-colors ${
+              (profile.passportValidity?.documentValidityMode ?? 'assume_6_months') === 'assume_6_months'
+                ? 'bg-white text-blue-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Assume 6 Months
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onChangePassportValidity?.({
+                ...(profile.passportValidity ?? {}),
+                documentValidityMode: 'custom_expiry',
+              });
+              setShowCustomExpiryFields(true);
+            }}
+            className={`rounded-md py-1.5 px-2 text-center font-medium transition-colors ${
+              profile.passportValidity?.documentValidityMode === 'custom_expiry'
+                ? 'bg-white text-blue-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Custom Expiry
+          </button>
+        </div>
+
+        {/* Transparency Disclosure */}
+        <div
+          role="note"
+          aria-label="Document validity assumption disclosure"
+          className="mt-2 rounded-lg border border-slate-200/90 bg-slate-50/80 p-2.5 text-[11px] leading-relaxed text-slate-600"
+        >
+          <div className="flex items-start gap-1.5">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+            <p>
+              {(profile.passportValidity?.documentValidityMode ?? 'assume_6_months') === 'assume_6_months' ? (
+                <>
+                  <strong className="text-slate-800">Travel document reminder:</strong> Document validity assumed to be at least six months beyond your planned return date. This map initially assumes your passport and selected visas have at least 6 months of validity remaining. Actual document expiry has not been verified.
+                </>
+              ) : (
+                <>
+                  <strong className="text-slate-800">Custom mode:</strong> Destinations will evaluate validity against your specific document expiry dates below. Unspecified dates will require destination confirmation.
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+
+        {/* Optional Expiry Date Inputs (available in both modes, non-blocking) */}
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={() => setShowCustomExpiryFields((prev) => !prev)}
+            className="flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:underline"
+          >
+            <span>{showCustomExpiryFields ? 'Hide document expiry dates' : 'Provide actual expiry dates (Optional)'}</span>
+            {showCustomExpiryFields ? (
+              <ChevronUp className="h-3 w-3" />
+            ) : (
+              <ChevronDown className="h-3 w-3" />
+            )}
+          </button>
+
+          {showCustomExpiryFields && (
+            <div className="mt-2 space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-2.5 text-xs">
+              <div>
+                <label
+                  htmlFor="passport-expiry-date-input"
+                  className="mb-1 block text-[11px] font-medium text-slate-700"
+                >
+                  Passport Expiry Date {(profile.passportValidity?.documentValidityMode ?? 'assume_6_months') === 'assume_6_months' && '(Optional)'}
+                </label>
+                <input
+                  id="passport-expiry-date-input"
+                  type="date"
+                  value={profile.passportValidity?.expiryDate ?? ''}
+                  onChange={(e) => {
+                    onChangePassportValidity?.({
+                      ...(profile.passportValidity ?? {}),
+                      expiryDate: e.target.value ? e.target.value : null,
+                    });
+                  }}
+                  className="min-h-[34px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+
+              {attachedDocs.length > 0 && (
+                <div className="space-y-2 border-t border-slate-200 pt-2">
+                  <span className="block text-[11px] font-medium text-slate-700">
+                    Additional Visa Expiry Dates (Optional)
+                  </span>
+                  {attachedDocs.map((doc) => (
+                    <div key={doc.documentId} className="space-y-1">
+                      <label
+                        htmlFor={`visa-expiry-${doc.documentId}`}
+                        className="block text-[10px] text-slate-500"
+                      >
+                        {doc.documentType} ({doc.issuingJurisdiction})
+                      </label>
+                      <input
+                        id={`visa-expiry-${doc.documentId}`}
+                        type="date"
+                        value={doc.expiryDate ?? ''}
+                        onChange={(e) => {
+                          onUpdateAdditionalDocument?.({
+                            ...doc,
+                            expiryDate: e.target.value ? e.target.value : null,
+                          });
+                        }}
+                        className="min-h-[32px] w-full rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

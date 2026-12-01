@@ -12,6 +12,8 @@ interface CategoryLegendProps {
   visaHeldCount?: number;
   moreInfoRequiredCount?: number;
   verifiedCount?: number;
+  datasetVersion?: string | null;
+  lastUpdatedAt?: string | null;
   activeFilterCategory: EligibilityCategory | null;
   onToggleFilterCategory: (category: EligibilityCategory) => void;
 }
@@ -26,6 +28,8 @@ export function CategoryLegend({
   visaHeldCount = 0,
   moreInfoRequiredCount = 0,
   verifiedCount = 0,
+  datasetVersion = null,
+  lastUpdatedAt = null,
   activeFilterCategory,
   onToggleFilterCategory,
 }: CategoryLegendProps) {
@@ -36,9 +40,17 @@ export function CategoryLegend({
     >
       <div className="mb-2 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-xs font-semibold tracking-tight text-slate-800">
-            Eligibility Legend
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-xs font-semibold tracking-tight text-slate-800">
+              Eligibility Legend
+            </h2>
+            {overlayMode !== 'visual_test_sample' && citizenshipIso2 && (lastUpdatedAt || datasetVersion) && (
+              <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                {datasetVersion ? `${datasetVersion} · ` : ''}
+                {lastUpdatedAt ? `Updated ${lastUpdatedAt.slice(0, 10)}` : ''}
+              </span>
+            )}
+          </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[11px] text-slate-500 tabular-nums">
             <span>
               {overlayMode === 'visual_test_sample'
@@ -74,6 +86,13 @@ export function CategoryLegend({
               moreInfoRequiredCount > 0 && (
                 <span className="font-semibold text-amber-700">
                   {moreInfoRequiredCount} need info
+                </span>
+              )}
+            {overlayMode !== 'visual_test_sample' &&
+              citizenshipIso2 &&
+              counts.unknown > 0 && (
+                <span className="text-slate-600">
+                  {counts.unknown} unknown
                 </span>
               )}
           </div>
@@ -131,6 +150,14 @@ export function CategoryLegend({
           );
         })}
       </div>
+
+      {overlayMode !== 'visual_test_sample' && citizenshipIso2 && counts.unknown > 0 && (
+        <p className="mt-2 max-w-[340px] text-[10px] leading-snug text-slate-500">
+          {verifiedCount + moreInfoRequiredCount < 100
+            ? `Partial Tier 1/2 official verification (${verifiedCount + moreInfoRequiredCount} rules covered): ${counts.unknown} destinations remain Grey until verified — never treated as visa refusals.`
+            : `${counts.unknown} Grey destinations reflect unverified, conflicting, or unavailable official rules — not visa refusals.`}
+        </p>
+      )}
     </section>
   );
 }

@@ -199,14 +199,14 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       evaluationDate: EVAL_DATE,
     });
     expect(phase2Baseline.counts).toEqual({
-      visa_free: 25,
+      visa_free: 28,
       visa_held: 0,
-      visa_on_arrival: 12,
-      evisa: 10,
-      eta: 4,
+      visa_on_arrival: 19,
+      evisa: 53,
+      eta: 5,
       more_information_required: 0,
-      visa_required: 43,
-      unknown: 147,
+      visa_required: 120,
+      unknown: 16,
     });
     expect(phase2Baseline.documentModifiedCount).toBe(0);
     expect(phase2Baseline.visaHeldCount).toBe(0);
@@ -233,14 +233,14 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       evaluationDate: EVAL_DATE,
     });
     expect(phase3Baseline.counts).toEqual({
-      visa_free: 30,
+      visa_free: 33,
       visa_held: 0,
-      visa_on_arrival: 14,
-      evisa: 6,
-      eta: 4,
+      visa_on_arrival: 21,
+      evisa: 49,
+      eta: 5,
       more_information_required: 0,
-      visa_required: 41,
-      unknown: 146,
+      visa_required: 117,
+      unknown: 16,
     });
     expect(phase3Baseline.residenceModifiedCount).toBe(8);
     expect(phase3Baseline.documentModifiedCount).toBe(0);
@@ -252,6 +252,10 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     const withUsVisa = evaluateEligibility({
       profile: {
         citizenshipCode: 'IN',
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
         additionalDocuments: [makeDoc()],
       },
       destinationCodes: destCodes,
@@ -260,7 +264,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       documentBundle: docBundle,
       evaluationDate: EVAL_DATE,
     });
-    expect(withUsVisa.documentModifiedCount).toBe(41);
+    expect(withUsVisa.documentModifiedCount).toBe(39);
     expect(withUsVisa.visaHeldCount).toBe(5);
     expect(withUsVisa.results.get('US')?.category).toBe('visa_held');
     expect(withUsVisa.results.get('US')?.eligibilityBasis).toBe('visa_held');
@@ -283,7 +287,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(withUsVisa.results.get('TR')?.category).toBe('evisa');
     expect(withUsVisa.results.get('TW')?.category).toBe('eta');
     // US visa does NOT unlock Kosovo (Schengen only) or visa-free UK/Canada/Schengen
-    expect(withUsVisa.results.get('XK')?.category).toBe('unknown');
+    expect(withUsVisa.results.get('XK')?.category).toBe('visa_required');
     expect(withUsVisa.results.get('GB')?.category).toBe('visa_required');
     expect(withUsVisa.results.get('CA')?.category).toBe('visa_required');
     expect(withUsVisa.results.get('FR')?.category).toBe('visa_required');
@@ -319,9 +323,9 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(withUkVisa.results.get('SA')?.category).toBe('visa_on_arrival');
     expect(withUkVisa.results.get('TR')?.category).toBe('evisa');
     expect(withUkVisa.results.get('AE')?.category).toBe('visa_on_arrival');
-    expect(withUkVisa.results.get('XK')?.category).toBe('unknown');
-    expect(withUkVisa.results.get('CR')?.category).toBe('unknown');
-    expect(withUkVisa.results.get('CO')?.category).toBe('unknown');
+    expect(withUkVisa.results.get('XK')?.category).toBe('visa_required');
+    expect(withUkVisa.results.get('CR')?.category).toBe('visa_required');
+    expect(withUkVisa.results.get('CO')?.category).toBe('evisa');
     expect(withUkVisa.results.get('AM')?.category).toBe('evisa'); // passport eVisa unchanged
 
     // 3. Schengen Visa (issued by DE) -> unlocks Kosovo (XK) in addition to MX/CR/CO/AL/SA/TR
@@ -374,9 +378,9 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(withCanada.results.get('AE')?.category).toBe('visa_on_arrival');
     expect(withCanada.results.get('TW')?.category).toBe('eta');
     expect(withCanada.results.get('SA')?.category).toBe('visa_required');
-    expect(withCanada.results.get('AL')?.category).toBe('unknown');
+    expect(withCanada.results.get('AL')?.category).toBe('evisa');
     expect(withCanada.results.get('TR')?.category).toBe('visa_required');
-    expect(withCanada.results.get('XK')?.category).toBe('unknown');
+    expect(withCanada.results.get('XK')?.category).toBe('visa_required');
 
     // 5. Australian Visa -> unlocks PA, GE, ME, AE, OM, TW; NOT MX or SA
     const withAustralia = evaluateEligibility({
@@ -400,7 +404,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(withAustralia.results.get('PA')?.category).toBe('visa_free');
     expect(withAustralia.results.get('AE')?.category).toBe('visa_on_arrival');
     expect(withAustralia.results.get('TW')?.category).toBe('eta');
-    expect(withAustralia.results.get('MX')?.category).toBe('unknown');
+    expect(withAustralia.results.get('MX')?.category).toBe('visa_required');
     expect(withAustralia.results.get('SA')?.category).toBe('visa_required');
 
     // 6. National Visa (Japan JP) -> unlocks MX, PA, CR, GE, ME, AE, OM, TW
@@ -425,7 +429,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(withJapan.results.get('MX')?.category).toBe('visa_free');
     expect(withJapan.results.get('CR')?.category).toBe('visa_free');
     expect(withJapan.results.get('AE')?.category).toBe('visa_on_arrival');
-    expect(withJapan.results.get('XK')?.category).toBe('unknown');
+    expect(withJapan.results.get('XK')?.category).toBe('visa_required');
     expect(withJapan.results.get('SA')?.category).toBe('visa_required');
 
     // 7. Additional Residence Permit (US Green Card) -> unlocks AL without requiring previouslyUsed, SA as eVisa, MX, PA, CO, AM
@@ -600,7 +604,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       evaluationDate: EVAL_DATE,
     });
     expect(expiredByDate.documentModifiedCount).toBe(0);
-    expect(expiredByDate.results.get('MX')?.category).toBe('unknown');
+    expect(expiredByDate.results.get('MX')?.category).toBe('visa_required');
     expect(expiredByDate.results.get('MX')?.documentResult?.status).toBe('expired');
     expect(expiredByDate.results.get('TW')?.category).toBe('visa_required');
     expect(expiredByDate.results.get('AE')?.category).toBe('visa_required');
@@ -620,7 +624,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       documentBundle: docBundle,
       evaluationDate: EVAL_DATE,
     });
-    expect(expiredByStatus.results.get('MX')?.category).toBe('unknown');
+    expect(expiredByStatus.results.get('MX')?.category).toBe('visa_required');
     expect(expiredByStatus.results.get('MX')?.documentResult?.status).toBe('expired');
     expect(expiredByStatus.results.get('TW')?.category).toBe('visa_required');
 
@@ -636,7 +640,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       documentBundle: docBundle,
       evaluationDate: EVAL_DATE,
     });
-    expect(revoked.results.get('MX')?.category).toBe('unknown');
+    expect(revoked.results.get('MX')?.category).toBe('visa_required');
     expect(revoked.results.get('MX')?.documentResult?.status).toBe('not_qualified');
 
     // 4. 120 days remaining validity (2027-03-27): passes MX/GE/OM (>=90d), fails PA/CO/AE/AM (>=180d)
@@ -654,8 +658,8 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(shortValidity.results.get('MX')?.category).toBe('visa_free');
     expect(shortValidity.results.get('GE')?.category).toBe('visa_free');
     expect(shortValidity.results.get('OM')?.category).toBe('visa_free');
-    expect(shortValidity.results.get('PA')?.category).toBe('unknown');
-    expect(shortValidity.results.get('CO')?.category).toBe('unknown');
+    expect(shortValidity.results.get('PA')?.category).toBe('visa_required');
+    expect(shortValidity.results.get('CO')?.category).toBe('evisa');
     expect(shortValidity.results.get('AE')?.category).toBe('visa_required');
     expect(shortValidity.results.get('AM')?.category).toBe('evisa');
   });
@@ -678,10 +682,10 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       documentBundle: docBundle,
       evaluationDate: EVAL_DATE,
     });
-    expect(unusedSingle.results.get('MX')?.category).toBe('unknown');
-    expect(unusedSingle.results.get('PA')?.category).toBe('unknown');
-    expect(unusedSingle.results.get('CR')?.category).toBe('unknown');
-    expect(unusedSingle.results.get('AL')?.category).toBe('unknown');
+    expect(unusedSingle.results.get('MX')?.category).toBe('visa_required');
+    expect(unusedSingle.results.get('PA')?.category).toBe('visa_required');
+    expect(unusedSingle.results.get('CR')?.category).toBe('visa_required');
+    expect(unusedSingle.results.get('AL')?.category).toBe('evisa');
     expect(unusedSingle.results.get('SA')?.category).toBe('visa_required');
     expect(unusedSingle.results.get('SA')?.documentResult?.reason).toMatch(/previously used/i);
     expect(unusedSingle.results.get('GE')?.category).toBe('visa_free');
@@ -702,7 +706,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       documentBundle: docBundle,
       evaluationDate: EVAL_DATE,
     });
-    expect(transitOnly.results.get('MX')?.category).toBe('unknown');
+    expect(transitOnly.results.get('MX')?.category).toBe('visa_required');
     expect(transitOnly.results.get('SA')?.category).toBe('visa_required');
     expect(transitOnly.results.get('AE')?.category).toBe('visa_required');
     expect(transitOnly.results.get('TR')?.category).toBe('visa_required');
@@ -859,7 +863,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       EVAL_DATE
     );
     expect(step1.fromCache).toBe(false);
-    expect(step1.results.get('MX')?.category).toBe('unknown');
+    expect(step1.results.get('MX')?.category).toBe('visa_required');
     expect(step1.results.get('GE')?.category).toBe('visa_free');
 
     // Step 2: Identical call hits cache & document repository loads once
@@ -899,7 +903,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(step3.results.get('MX')?.category).toBe('visa_free');
     expect(step3.results.get('SA')?.category).toBe('visa_on_arrival');
 
-    // Step 4: Remove all documents -> reverts cleanly to baseline 25/12/10/4/43/147
+    // Step 4: Remove all documents -> reverts cleanly to Phase 2.2 baseline
     const step4 = await engine.evaluateProfile(
       {
         citizenshipCode: 'IN',
@@ -913,16 +917,16 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       EVAL_DATE
     );
     expect(step4.counts).toEqual({
-      visa_free: 25,
+      visa_free: 28,
       visa_held: 0,
-      visa_on_arrival: 12,
-      evisa: 10,
-      eta: 4,
+      visa_on_arrival: 19,
+      evisa: 53,
+      eta: 5,
       more_information_required: 0,
-      visa_required: 43,
-      unknown: 147,
+      visa_required: 120,
+      unknown: 16,
     });
-    expect(step4.results.get('MX')?.category).toBe('unknown');
+    expect(step4.results.get('MX')?.category).toBe('visa_required');
   });
 
   it('passes complete Phase I 10-profile regression suite, territory coverage, and zero double-counting checks', () => {
@@ -935,6 +939,10 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     const inUsUnused = evaluateEligibility({
       profile: {
         citizenshipCode: 'IN',
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
         additionalDocuments: [makeDoc({ previouslyUsed: false })],
       },
       destinationCodes: destCodes,
@@ -944,7 +952,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       evaluationDate: EVAL_DATE,
     });
     expect(inUsUnused.visaHeldCount).toBe(5);
-    expect(inUsUnused.documentModifiedCount).toBe(37);
+    expect(inUsUnused.documentModifiedCount).toBe(35);
     for (const usTerr of ['US', 'PR', 'VI', 'GU', 'MP']) {
       expect(inUsUnused.results.get(usTerr)?.category).toBe('visa_held');
     }
@@ -957,13 +965,17 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(inUsUnused.results.get('CW')?.category).toBe('visa_free');
     expect(inUsUnused.results.get('SX')?.category).toBe('visa_free');
     expect(inUsUnused.results.get('MA')?.category).toBe('evisa');
-    expect(inUsUnused.results.get('AL')?.category).toBe('unknown'); // requires previouslyUsed
+    expect(inUsUnused.results.get('AL')?.category).toBe('evisa'); // requires previouslyUsed; baseline eVisa remains
     expect(inUsUnused.results.get('EG')?.category).toBe('evisa'); // VoA requires previouslyUsed; falls back to IN passport eVisa
     expect(inUsUnused.results.get('BH')?.category).toBe('evisa'); // VoA requires previouslyUsed; falls back to IN passport eVisa
 
     const inUsUsed = evaluateEligibility({
       profile: {
         citizenshipCode: 'IN',
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
         additionalDocuments: [makeDoc({ previouslyUsed: true })],
       },
       destinationCodes: destCodes,
@@ -973,7 +985,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       evaluationDate: EVAL_DATE,
     });
     expect(inUsUsed.visaHeldCount).toBe(5);
-    expect(inUsUsed.documentModifiedCount).toBe(40);
+    expect(inUsUsed.documentModifiedCount).toBe(39);
     expect(inUsUsed.results.get('AL')?.category).toBe('visa_free');
     expect(inUsUsed.results.get('EG')?.category).toBe('visa_on_arrival');
     expect(inUsUsed.results.get('BH')?.category).toBe('visa_on_arrival');
@@ -1013,6 +1025,10 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     const inSchengenUsed = evaluateEligibility({
       profile: {
         citizenshipCode: 'IN',
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
         additionalDocuments: [
           makeDoc({
             documentId: 'sch_v',
@@ -1030,7 +1046,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       evaluationDate: EVAL_DATE,
     });
     expect(inSchengenUsed.visaHeldCount).toBe(29);
-    expect(inSchengenUsed.documentModifiedCount).toBe(36);
+    expect(inSchengenUsed.documentModifiedCount).toBe(35);
     expect(inSchengenUsed.results.get('DE')?.category).toBe('visa_held');
     expect(inSchengenUsed.results.get('FR')?.category).toBe('visa_held');
     expect(inSchengenUsed.results.get('CY')?.category).toBe('visa_free');
@@ -1064,11 +1080,15 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(inCa.results.get('CA')?.category).toBe('visa_held');
     expect(inCa.results.get('MX')?.category).toBe('visa_free');
     expect(inCa.results.get('PE')?.category).toBe('visa_free');
-    expect(inCa.results.get('CL')?.category).toBe('unknown'); // Chile exempts IN on US visa only, not CA visa
+    expect(inCa.results.get('CL')?.category).toBe('visa_required'); // Chile exempts IN on US visa only, not CA visa
 
     const inAu = evaluateEligibility({
       profile: {
         citizenshipCode: 'IN',
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
         additionalDocuments: [
           makeDoc({
             documentId: 'au_v',
@@ -1087,12 +1107,16 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     });
     expect(inAu.visaHeldCount).toBe(1);
     expect(inAu.results.get('AU')?.category).toBe('visa_held');
-    expect(inAu.documentModifiedCount).toBe(8);
+    expect(inAu.documentModifiedCount).toBe(7);
 
     // Profile 7 & 9: Combined IN + AE residence + US + Schengen
     const inAeUsSchengen = evaluateEligibility({
       profile: {
         citizenshipCode: 'IN',
+        passportValidity: {
+          confirmedBeyondDeparture6m: true,
+          confirmedBeyondDeparture3m: true,
+        },
         residenceCode: 'AE',
         residencePermit: {
           issuingJurisdiction: 'AE',
@@ -1125,7 +1149,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     });
     expect(inAeUsSchengen.visaHeldCount).toBe(34);
     expect(inAeUsSchengen.residenceModifiedCount).toBe(8);
-    expect(inAeUsSchengen.documentModifiedCount).toBe(39);
+    expect(inAeUsSchengen.documentModifiedCount).toBe(38);
 
     // Profile 10: Brazil + US visa -> Canada eTA (NOT available for IN) + US held
     const brWithUs = evaluateEligibility({
@@ -1242,20 +1266,22 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(tr?.eligibilityState).toBe('more_information_required');
     expect(tr?.pendingQuestions?.map((q) => q.field)).toEqual(['doc_physical_sticker']);
 
+    // AE requires 180d visa validity -> covered by default 6-month assumption!
     const ae = progressiveUs.results.get('AE');
-    expect(ae?.category).toBe('more_information_required');
-    expect(ae?.eligibilityState).toBe('more_information_required');
-    expect(ae?.pendingQuestions?.map((q) => q.field)).toEqual(['doc_min_validity']);
+    expect(ae?.category).toBe('visa_on_arrival');
+    expect(ae?.eligibilityState).toBe('conditional_eligibility');
+    expect(ae?.applicableValidityRequirements?.some((r) => r.isSatisfiedByAssumption)).toBe(true);
 
     // 5. Visa required (no US visa exemption for JP)
     expect(progressiveUs.results.get('JP')?.category).toBe('visa_required');
     expect(progressiveUs.results.get('JP')?.eligibilityState).toBe('visa_required');
     expect(progressiveUs.results.get('JP')?.pendingQuestions).toBeUndefined();
 
-    // 6. Unknown / unverified (no US visa exemption for ZA)
-    expect(progressiveUs.results.get('ZA')?.category).toBe('unknown');
-    expect(progressiveUs.results.get('ZA')?.eligibilityState).toBe('unknown_unverified');
-    expect(progressiveUs.results.get('ZA')?.pendingQuestions).toBeUndefined();
+    // 6. Unknown / unverified (conflicting / source-unavailable baseline entry e.g. BO)
+    expect(progressiveUs.results.get('ZA')?.category).toBe('eta');
+    expect(progressiveUs.results.get('BO')?.category).toBe('unknown');
+    expect(progressiveUs.results.get('BO')?.eligibilityState).toBe('unknown_unverified');
+    expect(progressiveUs.results.get('BO')?.pendingQuestions).toBeUndefined();
 
     // Lower-rank document question is suppressed when passport already gives higher verified rank (QA VoA > eTA)
     expect(progressiveUs.results.get('QA')?.category).toBe('visa_on_arrival');
@@ -1291,7 +1317,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(answeredEntries.results.get('MX')?.category).toBe('visa_free');
     expect(answeredEntries.results.get('MX')?.eligibilityState).toBe('conditional_eligibility');
     expect(answeredEntries.results.get('CR')?.category).toBe('visa_free');
-    expect(answeredEntries.results.get('SA')?.category).toBe('visa_required');
+    expect(answeredEntries.results.get('SA')?.category).toBe('more_information_required');
     expect(answeredEntries.results.get('SA')?.eligibilityState).toBe('more_information_required');
 
     // Answering 'below' minimum validity days disqualifies cleanly without re-asking
@@ -1324,7 +1350,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
     expect(shortConfirmed.results.get('AE')?.category).toBe('visa_required');
     expect(shortConfirmed.results.get('AE')?.eligibilityState).toBe('visa_required');
     expect(shortConfirmed.results.get('AE')?.pendingQuestions).toBeUndefined();
-    expect(shortConfirmed.results.get('PA')?.category).toBe('unknown');
-    expect(shortConfirmed.results.get('PA')?.eligibilityState).toBe('unknown_unverified');
+    expect(shortConfirmed.results.get('PA')?.category).toBe('visa_required');
+    expect(shortConfirmed.results.get('PA')?.eligibilityState).toBe('visa_required');
   });
 });

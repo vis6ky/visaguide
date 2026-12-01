@@ -1,14 +1,32 @@
 import { useMemo, useRef, useState } from 'react';
-import { Compass, Globe, Map as MapIcon, Minus, Plus, Search, X } from 'lucide-react';
+import {
+  Compass,
+  Globe,
+  Map as MapIcon,
+  Minus,
+  Plus,
+  Search,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
+import {
+  searchGlobalVisaRecords,
+  type EligibilityResult,
+  type GlobalSearchMatch,
+  type SourceRegistryRecord,
+} from '../engine';
 import type { NormalizedCountryProperties } from '../lib/geo/normalizeCountry';
-import { searchCountries } from '../lib/geo/countrySearch';
 import type { ProjectionMode } from '../types/map';
 
 interface MapToolbarProps {
   catalog: NormalizedCountryProperties[];
   projection: ProjectionMode;
+  eligibilityResults?: ReadonlyMap<string, EligibilityResult> | null;
+  sources?: readonly SourceRegistryRecord[];
   onChangeProjection: (projection: ProjectionMode) => void;
   onSelectSearchCountry: (country: NormalizedCountryProperties) => void;
+  onSelectPassportFromSearch?: (iso2: string) => void;
+  onOpenGovernance?: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetView: () => void;
@@ -17,8 +35,12 @@ interface MapToolbarProps {
 export function MapToolbar({
   catalog,
   projection,
+  eligibilityResults = null,
+  sources = [],
   onChangeProjection,
   onSelectSearchCountry,
+  onSelectPassportFromSearch,
+  onOpenGovernance,
   onZoomIn,
   onZoomOut,
   onResetView,
@@ -28,13 +50,29 @@ export function MapToolbar({
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const results = useMemo(() => {
-    if (!query.trim()) return [];
-    return searchCountries(catalog, query, { limit: 10 });
-  }, [catalog, query]);
+  const catalogByCode = useMemo(
+    () => new Map(catalog.map((c) => [c.countryCode, c])),
+    [catalog]
+  );
 
-  const handlePick = (country: NormalizedCountryProperties) => {
-    onSelectSearchCountry(country);
+  const matches: GlobalSearchMatch[] = useMemo(() => {
+    if (!query.trim()) return [];
+    return searchGlobalVisaRecords({
+      query,
+      catalog,
+      resultsByDestination: eligibilityResults,
+      sources,
+      limitPerGroup: 6,
+    });
+  }, [catalog, query, eligibilityResults, sources]);
+
+  const handlePick = (match: GlobalSearchMatch) => {
+    if (match.kind === 'passport' && match.passportCode && onSelectPassportFromSearch) {
+      onSelectPassportFromSearch(match.passportCode);
+    } else if (match.countryCode) {
+      const country = catalogByCode.get(match.countryCode);
+      if (country) onSelectSearchCountry(country);
+    }
     setQuery('');
     setIsOpen(false);
     setHighlightedIndex(0);
@@ -43,8 +81,8 @@ export function MapToolbar({
 
   return (
     <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
-      {/* Destination Search Box */}
-      <div className="relative w-full min-w-[200px] sm:w-[260px]">
+      {/* Global Search Box (Destinations, Passports, Eligibility & Sources) */}
+      <div className="relative w-full min-w-[200px] sm:w-[290px]">
         <div className="relative flex items-center">
           <Search
             className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400"
@@ -54,7 +92,7 @@ export function MapToolbar({
             ref={inputRef}
             type="search"
             aria-label="Search destination country"
-            placeholder="Search country or ISO..."
+            placeholder="Search country, passport, visa or source..."
             value={query}
             onFocus={() => setIsOpen(true)}
             onBlur={() => {
@@ -66,17 +104,19 @@ export function MapToolbar({
               setHighlightedIndex(0);
             }}
             onKeyDown={(e) => {
-              if (!results.length) return;
+              if (!matches.length) return;
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
-                setHighlightedIndex((i) => Math.min(i + 1, results.length - 1));
+                setHighlightedIndex((i) => Math.min(i + 1, matches.length - 1));
               } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
                 setHighlightedIndex((i) => Math.max(i - 1, 0));
               } else if (e.key === 'Enter') {
                 e.preventDefault();
-                const picked = results[highlightedIndex];
-                if (picked) handlePick(picked);
+                const picked = matches[highlightedIndex];
+                if (picked && picked.kind !== 'source') {
+                  handlePick(picked);
+                }
               } else if (e.key === 'Escape') {
                 setIsOpen(false);
               }
@@ -102,35 +142,64 @@ export function MapToolbar({
           <ul
             role="listbox"
             aria-label="Destination search results"
-            className="absolute z-50 mt-1.5 max-h-72 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
+            className="absolute z-50 mt-1.5 max-h-80 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
           >
-            {results.length === 0 ? (
+            {matches.length === 0 ? (
               <li className="px-3 py-2.5 text-xs text-slate-500">
-                No matching country or territory found.
+                No matching country, passport, visa category, or source found.
               </li>
             ) : (
-              results.map((country, idx) => (
-                <li key={country.countryCode}>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      handlePick(country);
-                    }}
-                    className={`flex min-h-[42px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm ${
-                      idx === highlightedIndex
-                        ? 'bg-blue-50 text-blue-900'
-                        : 'text-slate-800 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span aria-hidden="true">{country.flag}</span>
-                      <span className="truncate font-medium">{country.name}</span>
-                    </span>
-                    <span className="font-mono text-xs text-slate-400 tabular-nums">
-                      {country.countryCode}
-                    </span>
-                  </button>
+              matches.map((match, idx) => (
+                <li key={match.id}>
+                  {match.kind === 'source' && match.sourceUrl?.startsWith('https://') ? (
+                    <a
+                      href={match.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        setQuery('');
+                        setIsOpen(false);
+                      }}
+                      className={`flex min-h-[42px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm ${
+                        idx === highlightedIndex
+                          ? 'bg-blue-50 text-blue-900'
+                          : 'text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-medium">{match.title}</div>
+                        <div className="truncate text-[11px] text-slate-500">
+                          {match.subtitle}
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-600">
+                        {match.kind}
+                      </span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        handlePick(match);
+                      }}
+                      className={`flex min-h-[42px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm ${
+                        idx === highlightedIndex
+                          ? 'bg-blue-50 text-blue-900'
+                          : 'text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-medium">{match.title}</div>
+                        <div className="truncate text-[11px] text-slate-500">
+                          {match.subtitle}
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-600">
+                        {match.kind}
+                      </span>
+                    </button>
+                  )}
                 </li>
               ))
             )}
@@ -171,6 +240,19 @@ export function MapToolbar({
           Globe
         </button>
       </div>
+
+      {/* Data Governance / Admin Review Entry */}
+      {onOpenGovernance && (
+        <button
+          type="button"
+          onClick={onOpenGovernance}
+          aria-label="Open data governance and admin review"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-md shadow-slate-950/15 backdrop-blur-md hover:bg-slate-50 hover:text-slate-950"
+        >
+          <ShieldCheck className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+          <span className="hidden lg:inline">Governance</span>
+        </button>
+      )}
 
       {/* Zoom & Reset Controls */}
       <div

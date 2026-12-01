@@ -6,18 +6,23 @@ import {
   Globe2,
   HelpCircle,
   Info,
+  Loader2,
   MapPin,
+  RefreshCw,
   ShieldAlert,
   X,
 } from 'lucide-react';
 import {
   computeEligibilityStatusState,
   formatEligibilityStateLabel,
+  formatFreshnessLabel,
   formatPermitTypeLabel,
   formatStatusCategoryLabel,
+  getFreshnessBadgeClasses,
   getSupportedPermitTypesForJurisdiction,
   type AdditionalTravelDocument,
   type ConfidenceStatus,
+  type DataFreshnessStatus,
   type DocumentEligibilityResult,
   type DocumentEntryAllowance,
   type DocumentRestrictionScope,
@@ -27,10 +32,12 @@ import {
   type EligibilityStatusState,
   type PassportValidityProfile,
   type PendingConditionQuestion,
+  type RefreshResult,
   type ResidenceEligibilityResult,
   type ResidencePermitProfile,
   type ResidencePermitType,
   type ResidenceStatusCategory,
+  type UnknownReasonCategory,
 } from '../engine';
 import type { NormalizedCountryProperties } from '../lib/geo/normalizeCountry';
 import type { CountryVisualState } from '../types/map';
@@ -45,6 +52,9 @@ interface CountryDetailPanelProps {
   residencePermit?: ResidencePermitProfile | null;
   passportValidity?: PassportValidityProfile | null;
   additionalDocuments?: readonly AdditionalTravelDocument[];
+  isRefreshingDestination?: boolean;
+  lastRefreshOutcome?: RefreshResult | null;
+  onRefreshDestination?: () => void;
   onChangeResidencePermit?: (permit: ResidencePermitProfile | null) => void;
   onChangePassportValidity?: (validity: PassportValidityProfile | null) => void;
   onUpdateAdditionalDocument?: (doc: AdditionalTravelDocument) => void;
@@ -178,6 +188,71 @@ function formatDocumentOutcomeLabel(docRes: DocumentEligibilityResult): string {
   }
 }
 
+function getUnknownStatusDetails(
+  reason: UnknownReasonCategory | undefined,
+  country: NormalizedCountryProperties
+): {
+  statusLabel: string;
+  summary: string;
+  researchStatus: string;
+} {
+  switch (reason) {
+    case 'no_rule_available':
+      return {
+        statusLabel: 'No verified rule available',
+        summary:
+          country.entityType === 'disputed' || country.isDisputed
+            ? 'No unambiguous sovereign visa rule exists for this disputed or indeterminate boundary.'
+            : 'No verified entry rule is published for this territory or restricted zone.',
+        researchStatus:
+          country.entityType === 'disputed' || country.isDisputed
+            ? 'Jurisdictional governance monitoring is ongoing; direct consular confirmation is required before travel.'
+            : 'Territory rule coverage research is ongoing where civilian tourist entry is permitted.',
+      };
+    case 'conflicting_rules':
+      return {
+        statusLabel: 'Conflicting rules detected',
+        summary:
+          'Official immigration guidance conflicts with baseline or diplomatic reports and cannot be assigned a confirmed category.',
+        researchStatus:
+          'Research is in progress to reconcile conflicting immigration notices with official port-of-entry authorities.',
+      };
+    case 'jurisdiction_mismatch':
+      return {
+        statusLabel: 'Jurisdiction / border control conflict',
+        summary:
+          'Physical entry requires clearing external border controls managed by an authority separate from local jurisdiction baselines.',
+        researchStatus:
+          'Border-control verification is ongoing; confirm entry rules directly with all controlling crossing authorities.',
+      };
+    case 'source_unavailable':
+      return {
+        statusLabel: 'Official source currently unavailable',
+        summary:
+          'The official immigration portal or public fee/policy source is suspended, unavailable, or sponsor-gated.',
+        researchStatus:
+          'Verification is in progress and awaits restoration or authoritative publication from the destination immigration portal.',
+      };
+    case 'expired_rule':
+      return {
+        statusLabel: 'Previously verified rule expired',
+        summary:
+          'The previously verified rule period has ended and requires re-verification before being shown as confirmed.',
+        researchStatus:
+          'Re-verification against current official government sources is in progress.',
+      };
+    case 'rule_exists_unverified':
+    default:
+      return {
+        statusLabel: 'Unverified baseline record (needs official confirmation)',
+        summary:
+          'A preliminary open-dataset baseline record exists, but it has not yet been confirmed against an official government immigration source.',
+        researchStatus:
+          'Official government source verification is in progress before displaying an actionable eligibility result.',
+      };
+  }
+}
+
 export function CountryDetailPanel({
   country,
   visualState,
@@ -187,6 +262,9 @@ export function CountryDetailPanel({
   residencePermit = null,
   passportValidity = null,
   additionalDocuments = [],
+  isRefreshingDestination = false,
+  lastRefreshOutcome = null,
+  onRefreshDestination,
   onChangeResidencePermit,
   onChangePassportValidity,
   onUpdateAdditionalDocument,
@@ -574,6 +652,67 @@ export function CountryDetailPanel({
                   )}
                 </div>
               )}
+
+              {eligibilityResult.category === 'unknown' && (() => {
+                const unknownInfo = getUnknownStatusDetails(
+                  eligibilityResult.unknownReason,
+                  country
+                );
+                const candidateMeta = eligibilityResult.researchRecord
+                  ? CATEGORY_META_MAP[eligibilityResult.researchRecord.proposedCategory]
+                  : null;
+                return (
+                  <div className="space-y-2">
+                    <div
+                      aria-label="Unknown eligibility explanation"
+                      className="rounded-md border border-slate-300 bg-white p-2.5 text-xs text-slate-800"
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                        <HelpCircle
+                          className="h-4 w-4 shrink-0 text-slate-600"
+                          aria-hidden="true"
+                        />
+                        <span>Eligibility Not Yet Officially Verified</span>
+                      </div>
+                      <p className="mt-1 font-medium text-slate-800">
+                        Status: {unknownInfo.statusLabel}
+                      </p>
+                      <p className="mt-1 leading-relaxed text-slate-600">
+                        {eligibilityResult.unknownExplanation ?? unknownInfo.summary}
+                      </p>
+                      <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
+                        <strong>Research status:</strong> {unknownInfo.researchStatus}
+                      </p>
+                      <p className="mt-2 rounded border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-medium text-slate-800">
+                        Unknown does NOT mean visa required — verify directly with an official embassy or immigration authority rather than assuming either entry exemption or visa refusal.
+                      </p>
+                    </div>
+
+                    {eligibilityResult.researchRecord && (
+                      <div
+                        aria-label="Unverified Tier 3 research candidate"
+                        className="rounded-md border border-dashed border-slate-300 bg-slate-50/80 p-2.5 text-[11px] text-slate-700"
+                      >
+                        <div className="font-semibold text-slate-800">
+                          Unverified Tier 3 Research Baseline Candidate (Not Official — Cannot Authorize Entry)
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-2 text-slate-600">
+                          <span>Candidate classification</span>
+                          <span className="font-medium text-slate-800">
+                            {candidateMeta?.label ?? eligibilityResult.researchRecord.rawRequirement}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex items-center justify-between gap-2 text-slate-500">
+                          <span>Source</span>
+                          <span className="truncate text-right">
+                            {eligibilityResult.researchRecord.sourceName}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {eligibilityResult.category === 'visa_held' &&
                 eligibilityResult.basisExplanation && (
@@ -1273,6 +1412,90 @@ export function CountryDetailPanel({
           </div>
         )}
 
+        {/* Validity Requirements & Assumptions */}
+        {!isTestSample &&
+          eligibilityResult &&
+          eligibilityResult.applicableValidityRequirements &&
+          eligibilityResult.applicableValidityRequirements.length > 0 && (
+            <section
+              aria-label="Validity requirements and assumptions"
+              className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-xs"
+            >
+              <h3 className="text-xs font-semibold text-slate-800">
+                Document Validity Requirements
+              </h3>
+
+              {eligibilityResult.applicableValidityRequirements.some(
+                (r) => r.isSatisfiedByAssumption
+              ) && (
+                <div
+                  role="note"
+                  aria-label="Document validity assumption disclosure"
+                  className="rounded-md border border-sky-200 bg-sky-50/90 p-2.5 text-[11px] leading-relaxed text-sky-950"
+                >
+                  <div className="flex items-start gap-1.5">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+                    <p>
+                      <strong>Validity Assumption:</strong> Document validity assumed to be at least six months beyond your planned return date. Actual document expiry has not been verified.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <ul className="space-y-2">
+                {eligibilityResult.applicableValidityRequirements.map(
+                  (req, idx) => {
+                    const badgeLabel = req.isDisqualified
+                      ? 'Not met'
+                      : req.isConfirmedByUser
+                        ? 'Confirmed by user'
+                        : req.isSatisfiedByAssumption
+                          ? 'Assumed (6 months)'
+                          : 'Verification required';
+                    const badgeClasses = req.isDisqualified
+                      ? 'border-rose-200 bg-rose-50 text-rose-800'
+                      : req.isConfirmedByUser
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : req.isSatisfiedByAssumption
+                          ? 'border-sky-200 bg-sky-50 text-sky-800'
+                          : 'border-amber-300 bg-amber-50 text-amber-900';
+
+                    return (
+                      <li
+                        key={`${req.targetId}-${idx}`}
+                        className="rounded-md border border-slate-100 bg-slate-50/80 p-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-medium text-slate-900">
+                            {req.targetLabel}
+                          </span>
+                          <span
+                            className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold ${badgeClasses}`}
+                          >
+                            {badgeLabel}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                          {req.requirementText}
+                        </p>
+                        {req.assumptionDescription && (
+                          <p className="mt-0.5 text-[10px] text-sky-700">
+                            {req.assumptionDescription}
+                          </p>
+                        )}
+                        {req.disqualificationReason && (
+                          <p className="mt-0.5 text-[10px] text-rose-700">
+                            {req.disqualificationReason}
+                          </p>
+                        )}
+                      </li>
+                    );
+                  }
+                )}
+              </ul>
+            </section>
+          )}
+
         {/* Warnings for partially verified / unverified / expired / conflicting */}
         {eligibilityResult && eligibilityResult.warnings.length > 0 && (
           <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700">
@@ -1309,57 +1532,124 @@ export function CountryDetailPanel({
           </div>
         )}
 
-        {/* Official Sources & Provenance */}
-        {eligibilityResult && eligibilityResult.sources.length > 0 && (
-          <div className="space-y-2 border-t border-slate-200/80 pt-3">
-            <div className="flex items-center justify-between">
+        {/* Official Sources, Data Freshness & Manual Refresh */}
+        {eligibilityResult && (
+          <div className="space-y-2.5 border-t border-slate-200/80 pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-semibold text-slate-800">
-                Sources & Verification
+                Sources & Freshness
               </h3>
-              {eligibilityResult.lastVerifiedAt && (
-                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                  Verified {eligibilityResult.lastVerifiedAt}
+              {(() => {
+                const freshness: DataFreshnessStatus =
+                  lastRefreshOutcome?.freshnessStatus ??
+                  eligibilityResult.freshnessStatus ??
+                  (eligibilityResult.confidenceStatus === 'verified_official'
+                    ? 'recently_verified'
+                    : 'unverified');
+                return (
+                  <span
+                    aria-label="Data freshness status"
+                    className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${getFreshnessBadgeClasses(freshness)}`}
+                  >
+                    {formatFreshnessLabel(freshness)}
+                  </span>
+                );
+              })()}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono tabular-nums">
+                <span>
+                  Verified: {eligibilityResult.lastVerifiedAt ?? 'Not yet verified'}
                 </span>
+                {eligibilityResult.lastChangedAt && (
+                  <span>Changed: {eligibilityResult.lastChangedAt}</span>
+                )}
+                {eligibilityResult.provenanceTier && (
+                  <span>Tier {eligibilityResult.provenanceTier}</span>
+                )}
+              </div>
+              {onRefreshDestination && (
+                <button
+                  type="button"
+                  onClick={onRefreshDestination}
+                  disabled={isRefreshingDestination}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isRefreshingDestination ? (
+                    <>
+                      <Loader2 className="h-3 w-3 animate-spin text-blue-600" aria-hidden="true" />
+                      Checking official source...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-3 w-3 text-slate-600" aria-hidden="true" />
+                      Check latest information
+                    </>
+                  )}
+                </button>
               )}
             </div>
-            <ul className="space-y-1.5">
-              {eligibilityResult.sources.map((src) => {
-                const isSafeHttps = src.url.startsWith('https://');
-                return (
-                  <li
-                    key={src.sourceId}
-                    className="rounded-md border border-slate-200/80 bg-slate-50/70 px-2.5 py-2 text-xs"
-                  >
-                    <div className="font-medium text-slate-800">
-                      {src.authorityName}
-                    </div>
-                    <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                      <span>
-                        {src.sourceType === 'official_gov'
-                          ? 'Official government portal'
-                          : src.sourceType === 'official_embassy'
-                            ? 'Official diplomatic mission'
-                            : 'Research baseline (MIT)'}
-                      </span>
-                      {isSafeHttps && (
-                        <a
-                          href={src.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline"
-                        >
-                          Open source
-                          <ExternalLink
-                            className="h-3 w-3"
-                            aria-hidden="true"
-                          />
-                        </a>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+
+            {lastRefreshOutcome && (
+              <div
+                role="status"
+                className={`rounded-md border px-2.5 py-2 text-[11px] leading-relaxed ${
+                  lastRefreshOutcome.status === 'update_detected_pending_validation'
+                    ? 'border-blue-200 bg-blue-50 text-blue-900'
+                    : lastRefreshOutcome.status === 'source_unavailable'
+                      ? 'border-rose-200 bg-rose-50 text-rose-900'
+                      : 'border-slate-200 bg-slate-50 text-slate-700'
+                }`}
+              >
+                {lastRefreshOutcome.message}
+              </div>
+            )}
+
+            {eligibilityResult.sources.length > 0 && (
+              <ul className="space-y-1.5">
+                {eligibilityResult.sources.map((src) => {
+                  const isSafeHttps = src.url.startsWith('https://');
+                  return (
+                    <li
+                      key={src.sourceId}
+                      className="rounded-md border border-slate-200/80 bg-slate-50/70 px-2.5 py-2 text-xs"
+                    >
+                      <div className="font-medium text-slate-800">
+                        {src.authorityName}
+                      </div>
+                      <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <span>
+                          {src.sourceType === 'official_gov'
+                            ? 'Tier 1 · Official government portal'
+                            : src.sourceType === 'official_embassy'
+                              ? 'Tier 1 · Official diplomatic mission'
+                              : src.sourceType === 'intergovernmental' ||
+                                  src.sourceType === 'gov_advisory' ||
+                                  src.sourceType === 'designated_provider'
+                                ? 'Tier 2 · Authoritative advisory / treaty'
+                                : 'Tier 3 · Research baseline (MIT)'}
+                        </span>
+                        {isSafeHttps && (
+                          <a
+                            href={src.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline"
+                          >
+                            Open source
+                            <ExternalLink
+                              className="h-3 w-3"
+                              aria-hidden="true"
+                            />
+                          </a>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
         )}
 

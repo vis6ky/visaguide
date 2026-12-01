@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --port=3000 --host=0.0.0.0",
+    "dev": "tsx server.ts",
+    "start": "node server.ts",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
@@ -13,7 +14,8 @@
     "normalize:geo": "tsx scripts/normalize-boundaries.ts",
     "ingest:passports": "tsx scripts/ingest-passport-rules.ts",
     "ingest:residence": "tsx scripts/ingest-residence-rules.ts",
-    "ingest:documents": "tsx scripts/ingest-document-rules.ts"
+    "ingest:documents": "tsx scripts/ingest-document-rules.ts",
+    "verify:sources": "tsx scripts/verify-sources.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

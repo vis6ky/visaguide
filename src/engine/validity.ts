@@ -30,13 +30,71 @@ export interface PassportValidityCheckOutcome {
   pendingQuestions?: PendingConditionQuestion[];
 }
 
+export function parsePassportValidityRequirement(cond: string): {
+  minDays: number;
+  anchor: ValidityAnchor;
+  isBeyondDeparture: boolean;
+  isBeyondStay: boolean;
+} | null {
+  const isPassportRelated = /passport|travel\s*doc(?:ument)?/i.test(cond);
+  if (!isPassportRelated) {
+    return null;
+  }
+
+  const isDeparture =
+    /beyond\s*(?:the\s*(?:date\s*of\s*|period\s*of\s*)?)?(?:intended\s*|planned\s*)?departure/i.test(
+      cond
+    );
+  const isStay =
+    /beyond\s*(?:the\s*(?:period\s*of\s*)?)?(?:intended\s*|planned\s*)?stay/i.test(
+      cond
+    ) || /beyond\s*visa\s*expiration/i.test(cond);
+  const isArrival =
+    /from\s*arrival/i.test(cond) ||
+    /beyond\s*arrival/i.test(cond) ||
+    /on\s*arrival/i.test(cond);
+
+  const yearMatch = cond.match(/(\d+)\s*years?/i);
+  const monthMatch = cond.match(/(\d+)\s*months?/i);
+  const dayMatch = cond.match(/(\d+)\s*days?/i);
+
+  if (!isDeparture && !isStay && !isArrival && !yearMatch && !monthMatch && !dayMatch) {
+    return null;
+  }
+
+  let anchor: ValidityAnchor = 'from_arrival';
+  if (isDeparture) {
+    anchor = 'beyond_departure';
+  } else if (isStay) {
+    anchor = 'beyond_stay';
+  }
+
+  let minDays = 180;
+  if (yearMatch) {
+    minDays = parseInt(yearMatch[1], 10) * 365;
+  } else if (monthMatch) {
+    minDays = parseInt(monthMatch[1], 10) * 30;
+  } else if (dayMatch) {
+    minDays = parseInt(dayMatch[1], 10);
+  }
+
+  return {
+    minDays,
+    anchor,
+    isBeyondDeparture: isDeparture,
+    isBeyondStay: isStay,
+  };
+}
+
 /**
  * Pure evaluator for passport validity requirements against the travel profile.
- * - Assumes passport has >= 180 days (6 months) validity remaining from arrival.
- * - If destination requires validity beyond departure or stay, triggers needs_more_info (Orange)
- *   unless confirmed by the user.
- * - If user confirms, condition is satisfied.
- * - If user reports < required days or expired, resolves to disqualified (fallback to visa_required).
+ * - By default (ASSUME_6_MONTHS), assumes passport and selected visas remain valid
+ *   for at least six months beyond planned return date.
+ * - Requirements <= 180 days (e.g. 3 months beyond stay like Germany, 6 months beyond departure, 120 days)
+ *   are satisfied by the assumption without prompting the user.
+ * - Discloses the assumption transparently in UI and outcome metadata.
+ * - If user provides custom expiry date or switches to custom_expiry mode, strictly evaluates.
+ * - Prompts only if destination requires > 6 months or user has unconfirmed custom_expiry mode.
  */
 export function evaluatePassportValidityRequirements(
   conditions: readonly string[],
@@ -45,6 +103,17 @@ export function evaluatePassportValidityRequirements(
   passportValidity: PassportValidityProfile | null | undefined,
   evaluationDate: string
 ): PassportValidityCheckOutcome {
+  if (potentialCategory === 'visa_required') {
+    return {
+      status: 'satisfied',
+      applicableRequirements: [],
+      satisfiedConditions: [],
+      missingConditions: [],
+      assumptionDisclosures: [],
+    };
+  }
+
+  const mode = passportValidity?.documentValidityMode ?? 'assume_6_months';
   const applicableRequirements: ApplicableValidityRequirement[] = [];
   const satisfiedConditions: string[] = [];
   const missingConditions: string[] = [];
@@ -83,269 +152,193 @@ export function evaluatePassportValidityRequirements(
     }
   }
 
-  // 2. Inspect each condition for passport validity anchors
   for (const cond of conditions) {
-    // Condition A: 6 months beyond departure (PH, WS, KI, CK, etc.)
-    if (/6\s*months?\s*beyond\s*(intended\s*)?departure/i.test(cond)) {
-      const isConfirmed = passportValidity?.confirmedBeyondDeparture6m === true;
-      const isRejected = passportValidity?.confirmedBeyondDeparture6m === false;
+    const parsed = parsePassportValidityRequirement(cond);
+    if (!parsed) continue;
 
-      // If user entered expiry date, check if remaining days is >= 180 + 30 days buffer
-      const meetsByDate = remainingDays !== null && remainingDays >= 210;
-      const failsByDate = remainingDays !== null && remainingDays < 180;
+    const { minDays, anchor, isBeyondDeparture, isBeyondStay } = parsed;
 
-      if (isRejected || failsByDate) {
+    // A. Actual expiry date provided by user
+    if (remainingDays !== null) {
+      if (remainingDays < minDays) {
         isDisqualified = true;
-        disqualificationReason = `${destinationCode} requires passport validity of at least six months beyond your planned departure date.`;
+        disqualificationReason = `${destinationCode} requires passport validity of at least ${minDays} days (${cond}). Your passport expires on ${passportValidity?.expiryDate} (${remainingDays} days remaining).`;
         applicableRequirements.push({
           layer: 'passport',
           targetId: 'passport',
           targetLabel: 'Passport',
-          requirementText: 'Valid at least 6 months beyond intended departure',
-          minDays: 180,
-          anchor: 'beyond_departure',
+          requirementText: cond,
+          minDays,
+          anchor,
           isSatisfiedByAssumption: false,
           isConfirmedByUser: true,
           isDisqualified: true,
           disqualificationReason,
         });
-        missingConditions.push('Passport valid at least 6 months beyond departure');
+        missingConditions.push(`Passport valid for at least ${minDays} days`);
         break;
       }
 
-      if (isConfirmed || meetsByDate) {
-        satisfiedConditions.push(
-          'Passport validity confirmed for at least 6 months beyond planned departure'
-        );
-        applicableRequirements.push({
-          layer: 'passport',
-          targetId: 'passport',
-          targetLabel: 'Passport',
-          requirementText: 'Valid at least 6 months beyond intended departure',
-          minDays: 180,
-          anchor: 'beyond_departure',
-          isSatisfiedByAssumption: false,
-          isConfirmedByUser: true,
-          isDisqualified: false,
-        });
-      } else {
-        // Needs user confirmation — NOT satisfied by default 6-month from arrival assumption!
-        missingConditions.push('Passport valid at least 6 months beyond intended departure');
-        applicableRequirements.push({
-          layer: 'passport',
-          targetId: 'passport',
-          targetLabel: 'Passport',
-          requirementText: 'Valid at least 6 months beyond intended departure',
-          minDays: 180,
-          anchor: 'beyond_departure',
-          isSatisfiedByAssumption: false,
-          isConfirmedByUser: false,
-          isDisqualified: false,
-        });
-        pendingQuestions.push({
-          questionId: `pass_beyond_departure_6m:${destinationCode}`,
-          targetLayer: 'passport',
-          targetId: 'passport',
-          targetLabel: 'Passport',
-          field: 'pass_beyond_departure_6m',
-          prompt: 'Does your passport remain valid for at least six months beyond your planned departure date?',
-          explanation: `${destinationCode} immigration rules strictly require passport validity of at least six months beyond your planned departure, not merely six months from arrival.`,
-          potentialCategory,
-          allowExpiryDateInput: true,
-          options: [
-            {
-              value: 'true',
-              label: 'Yes, at least 6 months beyond departure',
-            },
-            {
-              value: 'false',
-              label: 'No, less than 6 months beyond departure',
-            },
-          ],
-        });
-      }
-      continue;
-    }
-
-    // Condition B: 3 months beyond stay or visa expiration (NU, UZ, etc.)
-    if (
-      /3\s*months?\s*beyond\s*(intended\s*)?stay/i.test(cond) ||
-      /3\s*months?\s*beyond\s*visa\s*expiration/i.test(cond)
-    ) {
-      const isConfirmed =
-        passportValidity?.confirmedBeyondStay3m === true ||
-        passportValidity?.confirmedBeyondDeparture3m === true;
-      const isRejected =
-        passportValidity?.confirmedBeyondStay3m === false ||
-        passportValidity?.confirmedBeyondDeparture3m === false;
-
-      const meetsByDate = remainingDays !== null && remainingDays >= 120;
-      const failsByDate = remainingDays !== null && remainingDays < 90;
-
-      if (isRejected || failsByDate) {
-        isDisqualified = true;
-        disqualificationReason = `${destinationCode} requires passport validity of at least three months beyond your stay or visa expiration.`;
-        applicableRequirements.push({
-          layer: 'passport',
-          targetId: 'passport',
-          targetLabel: 'Passport',
-          requirementText: 'Valid at least 3 months beyond stay / visa expiration',
-          minDays: 90,
-          anchor: 'beyond_stay',
-          isSatisfiedByAssumption: false,
-          isConfirmedByUser: true,
-          isDisqualified: true,
-          disqualificationReason,
-        });
-        missingConditions.push('Passport valid at least 3 months beyond stay / visa expiration');
-        break;
-      }
-
-      if (isConfirmed || meetsByDate) {
-        satisfiedConditions.push(
-          'Passport validity confirmed for at least 3 months beyond stay / visa expiration'
-        );
-        applicableRequirements.push({
-          layer: 'passport',
-          targetId: 'passport',
-          targetLabel: 'Passport',
-          requirementText: 'Valid at least 3 months beyond stay / visa expiration',
-          minDays: 90,
-          anchor: 'beyond_stay',
-          isSatisfiedByAssumption: false,
-          isConfirmedByUser: true,
-          isDisqualified: false,
-        });
-      } else {
-        missingConditions.push('Passport valid at least 3 months beyond stay / visa expiration');
-        applicableRequirements.push({
-          layer: 'passport',
-          targetId: 'passport',
-          targetLabel: 'Passport',
-          requirementText: 'Valid at least 3 months beyond stay / visa expiration',
-          minDays: 90,
-          anchor: 'beyond_stay',
-          isSatisfiedByAssumption: false,
-          isConfirmedByUser: false,
-          isDisqualified: false,
-        });
-        pendingQuestions.push({
-          questionId: `pass_beyond_stay_3m:${destinationCode}`,
-          targetLayer: 'passport',
-          targetId: 'passport',
-          targetLabel: 'Passport',
-          field: 'pass_beyond_stay_3m',
-          prompt: 'Does your passport remain valid for at least three months beyond your planned stay / visa expiration?',
-          explanation: `${destinationCode} requires passport validity extending at least three months beyond the date of your stay or visa expiration.`,
-          potentialCategory,
-          allowExpiryDateInput: true,
-          options: [
-            {
-              value: 'true',
-              label: 'Yes, at least 3 months beyond stay',
-            },
-            {
-              value: 'false',
-              label: 'No, less than 3 months',
-            },
-          ],
-        });
-      }
-      continue;
-    }
-
-    // Condition C: Standard 6 months from arrival or minimum 6 months validity
-    if (
-      /6\s*months?\s*(from\s*arrival|passport\s*validity)/i.test(cond) ||
-      /passport\s*valid\s*(for\s*)?(at\s*least\s*)?6\s*months/i.test(cond) ||
-      /minimum\s*6\s*months\s*passport\s*validity/i.test(cond)
-    ) {
-      if (
-        (remainingDays !== null && remainingDays < 180) ||
-        (passportValidity?.maxRemainingValidityDays !== null &&
-          passportValidity?.maxRemainingValidityDays !== undefined &&
-          passportValidity.maxRemainingValidityDays < 180)
-      ) {
-        isDisqualified = true;
-        disqualificationReason = `${destinationCode} requires at least 6 months of passport validity on arrival.`;
-        applicableRequirements.push({
-          layer: 'passport',
-          targetId: 'passport',
-          targetLabel: 'Passport',
-          requirementText: 'Minimum 6 months validity from arrival',
-          minDays: 180,
-          anchor: 'from_arrival',
-          isSatisfiedByAssumption: false,
-          isConfirmedByUser: true,
-          isDisqualified: true,
-          disqualificationReason,
-        });
-        missingConditions.push('Minimum 6 months passport validity from arrival');
-        break;
-      }
-
-      // Satisfied by default initial 6-month from arrival assumption!
-      satisfiedConditions.push('6-month validity on arrival (profile baseline assumption)');
-      assumptionDisclosures.push(
-        'Passport validity initially assumed to be at least 6 months (180 days) from arrival (not officially verified).'
+      satisfiedConditions.push(
+        `Passport validity confirmed (${remainingDays} days remaining, satisfies ${minDays}-day requirement)`
       );
       applicableRequirements.push({
         layer: 'passport',
         targetId: 'passport',
         targetLabel: 'Passport',
-        requirementText: 'Minimum 6 months validity from arrival',
-        minDays: 180,
-        anchor: 'from_arrival',
-        isSatisfiedByAssumption: true,
-        assumptionDescription:
-          'Initially assumed based on 6-month passport validity baseline (not officially verified). Always verify before travel.',
-        isConfirmedByUser: Boolean(passportValidity?.expiryDate || passportValidity?.confirmedValidityDays),
+        requirementText: cond,
+        minDays,
+        anchor,
+        isSatisfiedByAssumption: false,
+        isConfirmedByUser: true,
         isDisqualified: false,
       });
       continue;
     }
 
-    // Condition D: 120 days from arrival (FM)
-    if (/120\s*days\s*beyond\s*arrival/i.test(cond)) {
-      if (remainingDays !== null && remainingDays < 120) {
-        isDisqualified = true;
-        disqualificationReason = `${destinationCode} requires at least 120 days of passport validity on arrival.`;
-        applicableRequirements.push({
-          layer: 'passport',
-          targetId: 'passport',
-          targetLabel: 'Passport',
-          requirementText: 'Valid at least 120 days beyond arrival date',
-          minDays: 120,
-          anchor: 'from_arrival',
-          isSatisfiedByAssumption: false,
-          isConfirmedByUser: true,
-          isDisqualified: true,
-          disqualificationReason,
-        });
-        missingConditions.push('Passport valid at least 120 days beyond arrival');
-        break;
-      }
+    // B. Check explicit user rejection or confirmation
+    const isConfirmed =
+      (isBeyondDeparture && passportValidity?.confirmedBeyondDeparture6m === true) ||
+      (isBeyondStay &&
+        (passportValidity?.confirmedBeyondStay3m === true ||
+          passportValidity?.confirmedBeyondDeparture3m === true)) ||
+      (passportValidity?.confirmedValidityDays !== null &&
+        passportValidity?.confirmedValidityDays !== undefined &&
+        passportValidity.confirmedValidityDays >= minDays);
 
-      // Satisfied by 180d assumption (120 <= 180)
-      satisfiedConditions.push('120-day validity on arrival (covered by 6-month assumption)');
+    const isRejected =
+      (isBeyondDeparture && passportValidity?.confirmedBeyondDeparture6m === false) ||
+      (isBeyondStay &&
+        (passportValidity?.confirmedBeyondStay3m === false ||
+          passportValidity?.confirmedBeyondDeparture3m === false)) ||
+      (passportValidity?.maxRemainingValidityDays !== null &&
+        passportValidity?.maxRemainingValidityDays !== undefined &&
+        passportValidity.maxRemainingValidityDays < minDays);
+
+    if (isRejected) {
+      isDisqualified = true;
+      disqualificationReason = `${destinationCode} requires passport validity of at least ${minDays} days (${cond}).`;
+      applicableRequirements.push({
+        layer: 'passport',
+        targetId: 'passport',
+        targetLabel: 'Passport',
+        requirementText: cond,
+        minDays,
+        anchor,
+        isSatisfiedByAssumption: false,
+        isConfirmedByUser: true,
+        isDisqualified: true,
+        disqualificationReason,
+      });
+      missingConditions.push(`Passport valid for at least ${minDays} days`);
+      break;
+    }
+
+    if (isConfirmed) {
+      satisfiedConditions.push(`Passport validity confirmed for at least ${minDays} days`);
+      applicableRequirements.push({
+        layer: 'passport',
+        targetId: 'passport',
+        targetLabel: 'Passport',
+        requirementText: cond,
+        minDays,
+        anchor,
+        isSatisfiedByAssumption: false,
+        isConfirmedByUser: true,
+        isDisqualified: false,
+      });
+      continue;
+    }
+
+    // C. Default assumption: ASSUME_6_MONTHS satisfies requirements <= 180 days without prompting
+    if (mode === 'assume_6_months' && minDays <= 180) {
+      satisfiedConditions.push('Document validity satisfied by 6-month global profile assumption');
       assumptionDisclosures.push(
-        'Passport validity initially assumed to be at least 6 months (180 days) from arrival, covering the 120-day requirement (not officially verified).'
+        'Document validity assumed to be at least six months beyond your planned return date. Actual document expiry has not been verified.'
       );
       applicableRequirements.push({
         layer: 'passport',
         targetId: 'passport',
         targetLabel: 'Passport',
-        requirementText: 'Valid at least 120 days beyond arrival date',
-        minDays: 120,
-        anchor: 'from_arrival',
+        requirementText: cond,
+        minDays,
+        anchor,
         isSatisfiedByAssumption: true,
         assumptionDescription:
-          '120 days is covered by the 6-month passport baseline assumption.',
-        isConfirmedByUser: Boolean(passportValidity?.expiryDate),
+          'Document validity assumed to be at least six months beyond your planned return date. Actual document expiry has not been verified.',
+        isConfirmedByUser: false,
         isDisqualified: false,
       });
       continue;
     }
+
+    // In custom_expiry mode without date, standard arrival validity <= 180 days is satisfied;
+    // only beyond-departure, beyond-stay, or requirements > 180 days require specific confirmation.
+    const needsSpecificConfirmation = isBeyondDeparture || isBeyondStay || minDays > 180;
+    if (mode === 'custom_expiry' && !needsSpecificConfirmation) {
+      satisfiedConditions.push(`Passport validity condition met (${cond})`);
+      applicableRequirements.push({
+        layer: 'passport',
+        targetId: 'passport',
+        targetLabel: 'Passport',
+        requirementText: cond,
+        minDays,
+        anchor,
+        isSatisfiedByAssumption: false,
+        isConfirmedByUser: false,
+        isDisqualified: false,
+      });
+      continue;
+    }
+
+    // D. Requirement exceeds 6 months (> 180 days) OR special validity requirement in custom_expiry mode: prompt user
+    missingConditions.push(`Passport valid for at least ${minDays} days`);
+    applicableRequirements.push({
+      layer: 'passport',
+      targetId: 'passport',
+      targetLabel: 'Passport',
+      requirementText: cond,
+      minDays,
+      anchor,
+      isSatisfiedByAssumption: false,
+      isConfirmedByUser: false,
+      isDisqualified: false,
+    });
+
+    const questionField = isBeyondDeparture
+      ? 'pass_beyond_departure_6m'
+      : isBeyondStay
+        ? 'pass_beyond_stay_3m'
+        : 'pass_min_validity';
+
+    const questionPrompt = isBeyondDeparture
+      ? 'Does your passport remain valid for at least six months beyond your planned departure date?'
+      : isBeyondStay
+        ? 'Does your passport remain valid for at least three months beyond your planned stay / visa expiration?'
+        : `Does your passport have at least ${minDays > 300 ? '1 year' : Math.round(minDays / 30) + ' months'} of validity remaining?`;
+
+    pendingQuestions.push({
+      questionId: `${questionField}:${destinationCode}`,
+      targetLayer: 'passport',
+      targetId: 'passport',
+      targetLabel: 'Passport',
+      field: questionField,
+      prompt: questionPrompt,
+      explanation: `${destinationCode} immigration rules require ${cond}.`,
+      potentialCategory,
+      minValidityDays: minDays,
+      allowExpiryDateInput: true,
+      options: [
+        {
+          value: 'true',
+          label: `Yes, meets requirement`,
+        },
+        {
+          value: 'false',
+          label: `No, does not meet requirement`,
+        },
+      ],
+    });
   }
 
   if (isDisqualified) {

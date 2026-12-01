@@ -126,7 +126,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     ).toThrow(/Duplicate residence ruleId/);
   });
 
-  it('preserves exact Indian passport baseline without residence (25/12/10/4/43/147)', () => {
+  it('preserves exact Indian passport baseline without residence (28/19/53/5/120/16)', () => {
     const baseline = evaluateEligibility({
       profile: {
         citizenshipCode: 'IN',
@@ -143,19 +143,19 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     });
 
     expect(baseline.counts).toEqual({
-      visa_free: 25,
+      visa_free: 28,
       visa_held: 0,
-      visa_on_arrival: 12,
-      evisa: 10,
-      eta: 4,
+      visa_on_arrival: 19,
+      evisa: 53,
+      eta: 5,
       more_information_required: 0,
-      visa_required: 43,
-      unknown: 147,
+      visa_required: 120,
+      unknown: 16,
     });
     expect(baseline.residenceModifiedCount).toBe(0);
     expect(baseline.results.get('AE')?.category).toBe('visa_required');
     expect(baseline.results.get('GE')?.category).toBe('evisa');
-    expect(baseline.results.get('KW')?.category).toBe('unknown');
+    expect(baseline.results.get('KW')?.category).toBe('visa_required');
   });
 
   it('upgrades Indian passport with UAE (AE) standard GCC residence accurately and obeys precedence', () => {
@@ -182,14 +182,14 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
 
     expect(inWithUae.residenceModifiedCount).toBe(8);
     expect(inWithUae.counts).toEqual({
-      visa_free: 30,
+      visa_free: 33,
       visa_held: 0,
-      visa_on_arrival: 14,
-      evisa: 6,
-      eta: 4,
+      visa_on_arrival: 21,
+      evisa: 49,
+      eta: 5,
       more_information_required: 0,
-      visa_required: 41,
-      unknown: 146,
+      visa_required: 117,
+      unknown: 16,
     });
 
     // Upgraded corridors
@@ -226,9 +226,9 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     expect(qa?.residenceResult?.category).toBe('evisa');
     expect(qa?.basisExplanation).toMatch(/more permissive/i);
 
-    // Non-qualifying on standard UAE permit: Albania requires 10-year Golden Visa
+    // Non-qualifying on standard UAE permit: Albania requires 10-year Golden Visa (falls back to eVisa)
     const al = inWithUae.results.get('AL');
-    expect(al?.category).toBe('unknown');
+    expect(al?.category).toBe('evisa');
     expect(al?.residenceResult?.status).toBe('not_qualified');
     expect(al?.residenceResult?.reason).toMatch(/Golden Visa/i);
 
@@ -256,7 +256,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     });
     expect(uaeSkilled.results.get('BH')?.category).toBe('visa_on_arrival');
     expect(uaeSkilled.results.get('BH')?.eligibilityBasis).toBe('residence_only');
-    expect(uaeSkilled.results.get('AL')?.category).toBe('unknown');
+    expect(uaeSkilled.results.get('AL')?.category).toBe('evisa');
 
     // 2. UAE Golden Visa (specific_qualifying + golden_long_term) unlocks Albania
     const uaeGolden = evaluateEligibility({
@@ -298,7 +298,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     });
     expect(usOrdinary.results.get('CA')?.category).toBe('visa_required');
     expect(usOrdinary.results.get('CA')?.residenceResult?.status).toBe('not_qualified');
-    expect(usOrdinary.results.get('MX')?.category).toBe('unknown');
+    expect(usOrdinary.results.get('MX')?.category).toBe('visa_required');
     expect(usOrdinary.results.get('AE')?.category).toBe('visa_on_arrival');
     expect(usOrdinary.results.get('GE')?.category).toBe('visa_free');
     expect(usOrdinary.results.get('TR')?.category).toBe('evisa');
@@ -377,7 +377,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     expect(withDe.results.get('TR')?.category).toBe('evisa');
     expect(withDe.results.get('TW')?.category).toBe('eta');
     // Ordinary EU permit does NOT unlock Mexico; permanent_residence does
-    expect(withDe.results.get('MX')?.category).toBe('unknown');
+    expect(withDe.results.get('MX')?.category).toBe('visa_required');
 
     const withDePerm = await engine.evaluateProfile(
       {
@@ -410,7 +410,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
       destCodes,
       EVAL_DATE
     );
-    expect(resetNull.counts.visa_free).toBe(25);
+    expect(resetNull.counts.visa_free).toBe(28);
     expect(resetNull.results.get('FR')?.category).toBe('visa_required');
   });
 
@@ -461,7 +461,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
     expect(shortValidity.results.get('AZ')?.category).toBe('evisa'); // falls back to passport eVisa
     expect(shortValidity.results.get('AZ')?.residenceResult?.status).toBe('not_qualified');
     expect(shortValidity.results.get('AM')?.category).toBe('evisa'); // falls back to passport eVisa
-    expect(shortValidity.results.get('KW')?.category).toBe('unknown'); // does not qualify for VoA
+    expect(shortValidity.results.get('KW')?.category).toBe('visa_required'); // does not qualify for VoA
   });
 
   it('enforces strict confidence policy for conflicting, partially_verified, and unverified residence rules', () => {
