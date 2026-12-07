@@ -43,11 +43,12 @@ describe('Map Style, Recoloring & Performance Benchmarking', () => {
     const layerIds = style.layers.map((l) => l.id);
     expect(layerIds).toContain(COUNTRIES_FILL_LAYER_ID);
     expect(layerIds).toContain(MICROSTATES_CIRCLE_LAYER_ID);
-    expect(ELIGIBILITY_CATEGORIES).toHaveLength(8);
+    expect(ELIGIBILITY_CATEGORIES).toHaveLength(9);
     const fillLayer = style.layers.find((l) => l.id === COUNTRIES_FILL_LAYER_ID) as {
       paint?: { 'fill-color'?: unknown };
     };
     expect(JSON.stringify(fillLayer?.paint?.['fill-color'])).toContain('visa_held');
+    expect(JSON.stringify(fillLayer?.paint?.['fill-color'])).toContain('no_admission');
   });
 
   it('starts in neutral Grey state where unknown/unselected counts match renderable jurisdictions', () => {
@@ -60,6 +61,7 @@ describe('Map Style, Recoloring & Performance Benchmarking', () => {
     expect(counts.evisa).toBe(0);
     expect(counts.eta).toBe(0);
     expect(counts.visa_required).toBe(0);
+    expect(counts.no_admission).toBe(0);
     // All non-Antarctica jurisdictions count under unknown/neutral initially
     expect(counts.unknown).toBe(geoData.catalog.filter((c) => c.countryCode !== 'AQ').length);
   });

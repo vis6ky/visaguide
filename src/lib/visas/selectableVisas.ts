@@ -1,16 +1,21 @@
-import type { AdditionalDocumentCategory } from '../../engine';
+import type {
+  AdditionalDocumentCategory,
+  ThirdCountryVisaSubcategory,
+} from '../../engine';
 
 export interface SelectableVisaOption {
   id: string;
   label: string;
   shortLabel: string;
   category: AdditionalDocumentCategory;
+  visaSubcategory?: ThirdCountryVisaSubcategory | null;
   issuingJurisdiction: string;
 }
 
 /**
- * Extensible registry of selectable valid visas shown in the "Other Valid Visas (Optional)" dropdown.
- * Adding new visa types here automatically exposes them in search, multi-select, and engine evaluation.
+ * Extensible registry of selectable valid visas and residence permits shown in
+ * "Other valid visas or residence permits".
+ * Adding new document types here automatically exposes them in search, multi-select, and engine evaluation.
  */
 export const SELECTABLE_VISA_OPTIONS: readonly SelectableVisaOption[] = [
   {
@@ -82,6 +87,38 @@ export const SELECTABLE_VISA_OPTIONS: readonly SelectableVisaOption[] = [
     shortLabel: 'Ireland',
     category: 'national_visa',
     issuingJurisdiction: 'IE',
+  },
+  {
+    id: 'permit_us_pr',
+    label: 'US Residence Permit / Green Card',
+    shortLabel: 'US PR',
+    category: 'additional_residence_permit',
+    visaSubcategory: 'residence_permit',
+    issuingJurisdiction: 'US',
+  },
+  {
+    id: 'permit_uk_residence',
+    label: 'UK Residence Permit / ILR',
+    shortLabel: 'UK PR',
+    category: 'additional_residence_permit',
+    visaSubcategory: 'residence_permit',
+    issuingJurisdiction: 'GB',
+  },
+  {
+    id: 'permit_schengen_pr',
+    label: 'Schengen / EU Residence Permit',
+    shortLabel: 'EU PR',
+    category: 'additional_residence_permit',
+    visaSubcategory: 'residence_permit',
+    issuingJurisdiction: 'EU',
+  },
+  {
+    id: 'permit_ca_pr',
+    label: 'Canada Permanent Resident Card',
+    shortLabel: 'CA PR',
+    category: 'additional_residence_permit',
+    visaSubcategory: 'residence_permit',
+    issuingJurisdiction: 'CA',
   },
 ];
 

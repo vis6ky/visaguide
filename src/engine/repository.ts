@@ -99,16 +99,37 @@ export class PassportRuleRepository implements RuleRepository {
       }
 
       if (rawPayload === null) {
-        const response = await fetch(`${this.basePath}/${passportCode}.json`);
-        if (response.status === 404) {
-          return null;
+        let urlOrPath = `${this.basePath}/${passportCode}.json`;
+        try {
+          const fs = await import('fs');
+          const path = await import('path');
+          const candidates = [
+            urlOrPath,
+            path.resolve(process.cwd(), 'public', urlOrPath.replace(/^\//, '')),
+            path.resolve(process.cwd(), urlOrPath.replace(/^\//, '')),
+          ];
+          for (const candidate of candidates) {
+            if (fs.existsSync(candidate)) {
+              rawPayload = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+              break;
+            }
+          }
+        } catch {
+          // ignore
         }
-        if (!response.ok) {
-          throw new Error(
-            `Failed to load visa rules for passport ${passportCode} (HTTP ${response.status})`
-          );
+
+        if (rawPayload === null && !urlOrPath.startsWith('/')) {
+          const response = await fetch(urlOrPath);
+          if (response.status === 404) {
+            return null;
+          }
+          if (!response.ok) {
+            throw new Error(
+              `Failed to load visa rules for passport ${passportCode} (HTTP ${response.status})`
+            );
+          }
+          rawPayload = await response.json();
         }
-        rawPayload = await response.json();
       }
     }
 

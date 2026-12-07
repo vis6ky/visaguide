@@ -5,6 +5,7 @@ import type {
   EligibilityResult,
   PassportValidityProfile,
   ResidencePermitProfile,
+  TravelPurposeScope,
   VisaCategory as EngineVisaCategory,
 } from '../engine/types';
 
@@ -20,6 +21,8 @@ export interface TravelProfileSelection {
   residenceIso2: string | null;
   residencePermit?: ResidencePermitProfile | null;
   additionalDocuments?: AdditionalTravelDocument[];
+  purposeOfTravel?: TravelPurposeScope;
+  plannedStayDays?: number | null;
 }
 
 export interface CountryVisualState {

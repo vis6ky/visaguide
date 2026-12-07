@@ -206,6 +206,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       eta: 5,
       more_information_required: 0,
       visa_required: 120,
+      no_admission: 0,
       unknown: 16,
     });
     expect(phase2Baseline.documentModifiedCount).toBe(0);
@@ -240,6 +241,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       eta: 5,
       more_information_required: 0,
       visa_required: 117,
+      no_admission: 0,
       unknown: 16,
     });
     expect(phase3Baseline.residenceModifiedCount).toBe(8);
@@ -924,6 +926,7 @@ describe('Phase 4 Additional Travel Documents Engine — Pure Architecture & Rul
       eta: 5,
       more_information_required: 0,
       visa_required: 120,
+      no_admission: 0,
       unknown: 16,
     });
     expect(step4.results.get('MX')?.category).toBe('visa_required');

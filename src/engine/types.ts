@@ -6,11 +6,13 @@ export type VisaCategory =
   | 'eta'
   | 'more_information_required'
   | 'visa_required'
+  | 'no_admission'
   | 'unknown';
 
 export type ConfidenceStatus =
   | 'verified_official'
   | 'partially_verified'
+  | 'secondary_source_only'
   | 'unverified'
   | 'expired'
   | 'conflicting';
@@ -26,9 +28,44 @@ export type EligibilityBasis =
   | 'combined'
   | 'unknown';
 
+export type AppliedBenefitLayer =
+  | 'passport'
+  | 'residence'
+  | 'third_country_visa'
+  | 'multiple'
+  | 'none';
+
+export type CombinedReasonCode =
+  | 'PASSPORT_VERIFIED_BASELINE'
+  | 'PASSPORT_VISA_REQUIRED'
+  | 'PASSPORT_NO_ADMISSION'
+  | 'PASSPORT_PLANNED_STAY_EXCEEDED'
+  | 'PASSPORT_MORE_INFO_REQUIRED'
+  | 'PASSPORT_UNKNOWN_PRESERVED'
+  | 'RESIDENCE_UPGRADE_APPLIED'
+  | 'RESIDENCE_CO_EQUAL_PATHWAY'
+  | 'RESIDENCE_REJECTED_EXPIRED_OR_INVALID'
+  | 'RESIDENCE_REJECTED_UNVERIFIED_OR_SECONDARY'
+  | 'RESIDENCE_NEEDS_MORE_INFO'
+  | 'RESIDENCE_PLANNED_STAY_EXCEEDED'
+  | 'THIRD_COUNTRY_VISA_UPGRADE_APPLIED'
+  | 'THIRD_COUNTRY_VISA_HELD_DIRECT'
+  | 'THIRD_COUNTRY_VISA_CO_EQUAL_PATHWAY'
+  | 'THIRD_COUNTRY_VISA_REJECTED_EXPIRED_OR_INVALID'
+  | 'THIRD_COUNTRY_VISA_REJECTED_UNVERIFIED_OR_SECONDARY'
+  | 'THIRD_COUNTRY_VISA_NEEDS_MORE_INFO'
+  | 'THIRD_COUNTRY_VISA_PLANNED_STAY_EXCEEDED'
+  | 'MULTIPLE_INDEPENDENT_PATHWAYS'
+  | 'CONFLICTING_RULE_UNKNOWN'
+  | 'CONFLICTING_SECONDARY_LAYER_PASSPORT_PRESERVED'
+  | 'ASSUMED_SIX_MONTH_VALIDITY'
+  | 'USER_PROVIDED_EXPIRY';
+
 export type UnknownReasonCategory =
   | 'no_citizenship_selected'
   | 'no_rule_available'
+  | 'destination_not_covered_by_source'
+  | 'secondary_source_only'
   | 'rule_exists_unverified'
   | 'source_unavailable'
   | 'expired_rule'
@@ -59,7 +96,25 @@ export type RuleSourceType =
   | 'intergovernmental'
   | 'gov_advisory'
   | 'designated_provider'
+  | 'secondary_source'
   | 'mit_open_dataset';
+
+export type StayDurationUnit = 'days' | 'months' | 'unlimited' | 'unspecified';
+
+export type TravelPurposeScope = 'short_term_tourism_visitor';
+
+export type EligibilityPhaseMode =
+  | 'phase1_passport_only'
+  | 'phase2_passport_and_residence'
+  | 'phase3_third_country_visas'
+  | 'combined';
+
+export interface RuleEntryConditions {
+  passportValidity?: string | null;
+  returnOnwardTicket?: boolean | null;
+  accommodationOrFunds?: boolean | null;
+  priorAuthorizationRequired?: boolean | null;
+}
 
 export interface RuleSourceRef {
   sourceId: string;
@@ -67,6 +122,7 @@ export interface RuleSourceRef {
   sourceType: RuleSourceType;
   url: string;
   retrievedAt: string;
+  publishedAt?: string | null;
 }
 
 export interface RuleProvenance {
@@ -84,14 +140,18 @@ export interface PassportRuleRecord {
   proposedCategory: VisaCategory;
   category: VisaCategory;
   maxStayDays: number | null;
+  stayUnit?: StayDurationUnit;
   stayPeriodNotes: string | null;
+  purposeOfTravel?: TravelPurposeScope;
   confidenceStatus: ConfidenceStatus;
   conditions: string[];
+  entryConditions?: RuleEntryConditions | null;
   sources: RuleSourceRef[];
   effectiveFrom: string;
   effectiveUntil: string | null;
   lastVerifiedAt: string | null;
   lastChangedAt?: string | null;
+  datasetVersion?: string | null;
   provenance?: RuleProvenance | null;
   verificationCycleDays?: number | null;
   recognizedThirdCountryBenefits?: string[];
@@ -116,6 +176,35 @@ export interface PassportRuleBundle {
   rules: PassportRuleRecord[];
 }
 
+export type GovernanceLayer = 'passport' | 'residence' | 'third_country_visa';
+
+export type OfficialSourceCategory =
+  | 'immigration_authority'
+  | 'foreign_ministry'
+  | 'embassy_consulate'
+  | 'border_authority'
+  | 'intergovernmental'
+  | 'designated_portal'
+  | 'reference_dataset';
+
+export type SourceRetrievalMethod =
+  | 'http_get_normalized_html'
+  | 'http_get_json'
+  | 'manual_review_required'
+  | 'git_release_sync';
+
+export type SourceReliabilityClassification =
+  | 'tier1_authoritative_gov'
+  | 'tier2_official_advisory_or_designated'
+  | 'tier3_secondary_or_seed';
+
+export type SourceMonitoringStatus =
+  | 'scheduled_active'
+  | 'paused_manual_review'
+  | 'unavailable_backoff'
+  | 'rate_limited_backoff'
+  | 'robots_restricted';
+
 export interface SourceRegistryRecord {
   sourceId: string;
   authorityName: string;
@@ -132,12 +221,110 @@ export interface SourceRegistryRecord {
   failureCount: number;
   lastError?: string | null;
   notes?: string | null;
+  /** Phase 5 expanded official source registry metadata */
+  countryOrJurisdiction?: string;
+  sourceCategory?: OfficialSourceCategory;
+  sourceLanguage?: string;
+  supportedLayers?: GovernanceLayer[];
+  associatedDestinations?: string[];
+  lastSuccessfulRetrieval?: string | null;
+  normalizedContentHash?: string | null;
+  lastNormalizedSnapshot?: string | null;
+  previousNormalizedSnapshot?: string | null;
+  retrievalMethod?: SourceRetrievalMethod;
+  reliabilityClassification?: SourceReliabilityClassification;
+  monitoringStatus?: SourceMonitoringStatus;
+  knownAccessRestrictions?: string | null;
+  verificationNotes?: string | null;
+  robotsDisallowedPaths?: string[];
+  nextEligibleCheckAt?: string | null;
 }
 
 export interface SourceRegistryBundle {
   schemaVersion: '1.0';
   generatedAt: string;
   sources: SourceRegistryRecord[];
+}
+
+export type ChangeClassification =
+  | 'no_meaningful_change'
+  | 'possible_eligibility_change'
+  | 'stay_duration_change'
+  | 'visa_category_change'
+  | 'document_validity_change'
+  | 'residence_condition_change'
+  | 'third_country_visa_recognition_change'
+  | 'source_unavailable'
+  | 'source_superseded'
+  | 'potential_contradiction';
+
+export interface SourceChangeDetectionRecord {
+  detectionId: string;
+  sourceId: string;
+  sourceUrl: string;
+  authorityName: string;
+  detectedAt: string;
+  classification: ChangeClassification;
+  previousRawHash: string | null;
+  newRawHash: string | null;
+  previousNormalizedHash: string | null;
+  newNormalizedHash: string | null;
+  previousSnapshotExcerpt?: string | null;
+  newSnapshotExcerpt?: string | null;
+  affectedDestinations: string[];
+  affectedRuleIds: string[];
+  affectedLayers: GovernanceLayer[];
+  httpStatus: number | null;
+  summary: string;
+  linkedUpdateId?: string | null;
+}
+
+export type RuleApprovalWorkflowStatus =
+  | 'detected'
+  | 'pending_validation'
+  | 'pending_review'
+  | 'under_verification'
+  | 'approved'
+  | 'rejected'
+  | 'deferred'
+  | 'published'
+  | 'superseded';
+
+export interface ImmutableRuleVersionRecord {
+  ruleVersionId: string;
+  ruleId: string;
+  layer: GovernanceLayer;
+  passportCode?: string | null;
+  issuingJurisdiction?: string | null;
+  destinationCode: string;
+  versionNumber: number;
+  previousVersionRef: string | null;
+  newVersionRef: string | null;
+  datasetVersionId: string;
+  sourceEvidence: RuleSourceRef[];
+  effectiveDate: string;
+  retrievalDate: string;
+  verificationDate: string | null;
+  changeDescription: string;
+  approvalStatus: 'approved' | 'published' | 'superseded' | 'rejected' | 'rolled_back';
+  approvingAuthority: string;
+  reasonForModification: string;
+  createdAt: string;
+  ruleSnapshot: PassportRuleRecord | ResidenceRuleRecord | DocumentRuleRecord;
+}
+
+export interface RuleVersionDiffField {
+  field: string;
+  before: string;
+  after: string;
+  changed: boolean;
+}
+
+export interface RuleVersionComparison {
+  ruleId: string;
+  fromVersion: ImmutableRuleVersionRecord;
+  toVersion: ImmutableRuleVersionRecord;
+  fields: RuleVersionDiffField[];
 }
 
 export interface RuleVersionSnapshot {
@@ -149,15 +336,42 @@ export interface RuleVersionSnapshot {
   verifiedCount: number;
   passportCodesUpdated: string[];
   ruleOverrides?: Record<string, PassportRuleRecord>;
+  residenceOverrides?: Record<string, ResidenceRuleRecord>;
+  documentOverrides?: Record<string, DocumentRuleRecord>;
+}
+
+export interface UpdateImpactAnalysis {
+  updateId?: string | null;
+  layer: GovernanceLayer;
+  destinationCode: string;
+  affectedPassports: string[];
+  affectedPassportCount: number;
+  affectedResidenceProfiles: string[];
+  affectedThirdCountryVisaProfiles: string[];
+  affectedEligibilityPathways: GovernanceLayer[];
+  oldClassification: VisaCategory | 'none';
+  proposedClassification: VisaCategory;
+  oldMaxStayDays: number | null;
+  proposedMaxStayDays: number | null;
+  oldConfidenceStatus: ConfidenceStatus | 'missing';
+  proposedConfidenceStatus: ConfidenceStatus;
+  estimatedCounterDeltas: Partial<Record<VisaCategory, number>>;
+  requiresCacheInvalidation: boolean;
+  calculatedAt: string;
+  notes: string[];
 }
 
 export interface PendingRuleUpdate {
   updateId: string;
-  passportCode: string;
+  layer?: GovernanceLayer;
+  ruleId?: string | null;
+  passportCode: string | null;
+  issuingJurisdiction?: string | null;
   destinationCode: string;
   detectedAt: string;
   sourceId: string;
   sourceUrl: string;
+  classification?: ChangeClassification;
   previousCategory: VisaCategory;
   proposedCategory: Exclude<VisaCategory, 'more_information_required' | 'visa_held'>;
   proposedMaxStayDays: number | null;
@@ -165,21 +379,58 @@ export interface PendingRuleUpdate {
   proposedNotes: string | null;
   evidenceSummary: string;
   contentHash: string | null;
-  status: 'pending_validation' | 'approved' | 'rejected';
+  normalizedContentHash?: string | null;
+  detectionId?: string | null;
+  status: RuleApprovalWorkflowStatus;
   reviewedBy?: string | null;
   reviewedAt?: string | null;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  publishedBy?: string | null;
+  publishedAt?: string | null;
+  publishedVersionId?: string | null;
   reviewNotes?: string | null;
+  deferReason?: string | null;
+  impactSummary?: UpdateImpactAnalysis | null;
+  /** Optional Layer 2 (Residence) structured fields */
+  acceptedPermitTypes?: ResidencePermitType[];
+  requiredStatusCategories?: ResidenceStatusCategory[] | null;
+  recognizedResidenceCategory?: string | null;
+  minPermitValidityDays?: number | null;
+  minPermitValidityNotes?: string | null;
+  /** Optional Layer 3 (Third-Country Visa / Document) structured fields */
+  acceptedDocumentCategories?: AdditionalDocumentCategory[];
+  acceptedIssuingJurisdictions?: string[];
+  recognizedDocumentCategory?: string | null;
+  requiredEntryAllowances?: DocumentEntryAllowance[] | null;
+  requiresPreviouslyUsed?: boolean;
+  disallowsTransitOnly?: boolean;
+  requiresPhysicalDocument?: boolean;
+  minDocumentValidityDays?: number | null;
+  minDocumentValidityNotes?: string | null;
+  requiredResidenceJurisdictions?: string[] | null;
+  /** Shared Layer 2 / Layer 3 citizenship scope overrides */
+  citizenshipScope?: 'all_except_excluded' | 'listed_only';
+  applicableCitizenships?: string[] | null;
+  excludedCitizenships?: string[] | null;
 }
 
 export type GovernanceAuditAction =
   | 'create'
   | 'update'
+  | 'transition'
   | 'approve'
+  | 'publish'
   | 'reject'
+  | 'defer'
+  | 'supersede'
   | 'rollback'
+  | 'source_register'
   | 'source_status'
   | 'reverify_request'
-  | 'scheduled_check';
+  | 'scheduled_check'
+  | 'monitor_failure'
+  | 'publication_failure';
 
 export interface RuleChangeAuditEntry {
   auditId: string;
@@ -191,16 +442,126 @@ export interface RuleChangeAuditEntry {
   sourceId?: string | null;
   previousVersionId?: string | null;
   newVersionId?: string | null;
+  ruleId?: string | null;
   summary: string;
 }
+
+export type SchedulerRuntimeStatus =
+  | 'manual_or_external_cron_required'
+  | 'external_cron_attached'
+  | 'in_process_scheduler_active';
 
 export interface DatasetGovernanceManifest {
   schemaVersion: '1.0';
   currentVersion: string;
   lastScheduledCheckAt: string | null;
+  nextScheduledCheckAt?: string | null;
+  schedulerIntervalMs?: number | null;
+  lastSuccessfulRefreshAt?: string | null;
+  schedulerRuntimeStatus?: SchedulerRuntimeStatus;
+  lastMonitorReport?: ScheduledMonitoringJobReport | null;
   snapshots: RuleVersionSnapshot[];
   pendingUpdates: PendingRuleUpdate[];
   auditHistory: RuleChangeAuditEntry[];
+  ruleVersionHistory?: ImmutableRuleVersionRecord[];
+  changeDetections?: SourceChangeDetectionRecord[];
+  failedRefreshCount?: number;
+  failedPublicationCount?: number;
+}
+
+export interface LayerCoverageMetrics {
+  layer: GovernanceLayer;
+  layerLabel: string;
+  totalRules: number;
+  officiallyVerifiedRules: number;
+  secondarySourceOnlyRules: number;
+  partiallyVerifiedRules: number;
+  unknownRules: number;
+  conditionalRules: number;
+  conflictingRules: number;
+  expiredRules: number;
+  unverifiedRules: number;
+  jurisdictionsCovered: number;
+  destinationsCovered: number;
+  denominatorCount: number;
+  denominatorExplanation: string;
+}
+
+export interface GlobalCoverageDashboard {
+  generatedAt: string;
+  datasetVersion: string;
+  totalSupportedPassports: number;
+  totalDestinations: number;
+  destinationRegistryNote: string;
+  passportLayer: LayerCoverageMetrics;
+  residenceLayer: LayerCoverageMetrics;
+  thirdCountryVisaLayer: LayerCoverageMetrics;
+  rulesPendingReview: number;
+  sourcesTotal: number;
+  sourcesSuccessfullyMonitored: number;
+  sourcesBaselined?: number;
+  sourcesRequiringAttention: number;
+  lastSuccessfulDataRefresh: string | null;
+  lastScheduledCheckAt: string | null;
+  nextScheduledCheckAt?: string | null;
+  schedulerRuntimeStatus: SchedulerRuntimeStatus;
+}
+
+export type AlertPriority = 'critical' | 'high' | 'medium' | 'low';
+
+export type MonitoringAlertType =
+  | 'official_source_changed'
+  | 'source_unavailable_repeated'
+  | 'rule_approaching_expiry'
+  | 'rule_expired'
+  | 'conflicting_official_sources'
+  | 'rule_missing_evidence'
+  | 'failed_scheduled_refresh'
+  | 'failed_publication'
+  | 'significant_coverage_change';
+
+export interface MonitoringAlert {
+  alertId: string;
+  type: MonitoringAlertType;
+  priority: AlertPriority;
+  title: string;
+  message: string;
+  layer?: GovernanceLayer;
+  sourceId?: string | null;
+  destinationCode?: string | null;
+  passportCode?: string | null;
+  ruleId?: string | null;
+  detectedAt: string;
+  actionRequired: string;
+}
+
+export interface AlertPriorityConfig {
+  repeatedFailureThreshold: number;
+  expiryWarningDays: number;
+  significantCoverageDeltaRules: number;
+}
+
+export interface ScheduledMonitoringJobReport {
+  jobId: string;
+  cadence: UpdateCadence | 'all' | 'baseline';
+  startedAt: string;
+  completedAt: string;
+  runtimeStatus: SchedulerRuntimeStatus;
+  lockAcquired: boolean;
+  checkedCount: number;
+  baselinedCount?: number;
+  unchangedCount: number;
+  formattingOnlyCount: number;
+  meaningfulChangeCount: number;
+  unavailableCount: number;
+  rateLimitedCount: number;
+  robotsRestrictedCount: number;
+  results: Array<{
+    sourceId: string;
+    status: string;
+    classification?: ChangeClassification;
+    httpStatus: number | null;
+  }>;
 }
 
 export type ResidencePermitType =
@@ -221,6 +582,7 @@ export type EligibilityStatusState =
   | 'conditional_eligibility'
   | 'more_information_required'
   | 'visa_required'
+  | 'no_admission'
   | 'unknown_unverified'
   | 'destination_visa_held';
 
@@ -265,6 +627,8 @@ export interface ResidencePermitProfile {
   statusCategory?: ResidenceStatusCategory | null;
   /** Optional YYYY-MM-DD expiry date. Permit numbers or personal IDs are never collected. */
   expiryDate?: string | null;
+  /** Global 6-month assumption vs explicit user-provided expiry validation. */
+  documentValidityMode?: 'assume_6_months' | 'custom_expiry';
   /** Progressive disclosure: user confirmed at least N days remaining validity. */
   confirmedValidityDays?: number | null;
   /** Progressive disclosure: user indicated permit has fewer than N days remaining. */
@@ -285,8 +649,10 @@ export interface ResidenceRuleRecord {
   excludedCitizenships: string[] | null;
   minPermitValidityDays: number | null;
   minPermitValidityNotes: string | null;
+  purposeOfTravel?: TravelPurposeScope;
   category: VisaCategory;
   maxStayDays: number | null;
+  stayUnit?: StayDurationUnit;
   stayPeriodNotes: string | null;
   confidenceStatus: ConfidenceStatus;
   conditions: string[];
@@ -294,12 +660,16 @@ export interface ResidenceRuleRecord {
   effectiveFrom: string;
   effectiveUntil: string | null;
   lastVerifiedAt: string | null;
+  lastChangedAt?: string | null;
+  datasetVersion?: string | null;
+  provenance?: RuleProvenance | null;
   notes: string | null;
 }
 
 export interface ResidenceRuleBundle {
   schemaVersion: '1.0';
   generatedAt: string;
+  datasetVersion?: string;
   rules: ResidenceRuleRecord[];
 }
 
@@ -311,6 +681,7 @@ export type ResidenceEvaluationStatus =
   | 'expired'
   | 'conflicting'
   | 'partially_verified'
+  | 'secondary_source_only'
   | 'unverified'
   | 'missing';
 
@@ -319,18 +690,27 @@ export interface ResidenceEligibilityResult {
   permitType: ResidencePermitType | null;
   statusCategory: ResidenceStatusCategory | null;
   expiryDate: string | null;
+  documentValidityMode?: 'assume_6_months' | 'custom_expiry';
   status: ResidenceEvaluationStatus;
   category: VisaCategory | null;
   confidenceStatus: ConfidenceStatus;
   recognizedResidenceCategory: string | null;
+  purposeOfTravel?: TravelPurposeScope;
   maxStayDays: number | null;
+  stayUnit?: StayDurationUnit;
   stayPeriodNotes: string | null;
   conditions: string[];
   sources: RuleSourceRef[];
   lastVerifiedAt: string | null;
+  provenanceTier?: SourceTier | null;
   ruleId: string | null;
   reason: string;
   pendingQuestions?: PendingConditionQuestion[];
+  applicableValidityRequirements?: ApplicableValidityRequirement[];
+  assumptionDisclosures?: string[];
+  usedGlobalSixMonthAssumption?: boolean;
+  usedUserProvidedValidity?: boolean;
+  exceedsPlannedStay?: boolean;
 }
 
 export type AdditionalDocumentCategory =
@@ -356,14 +736,24 @@ export type DocumentRestrictionScope =
   | 'electronic_evisa_only'
   | 'physical_sticker_or_card_required';
 
+export type ThirdCountryVisaSubcategory =
+  | 'tourist_visa'
+  | 'business_visa'
+  | 'multiple_entry_visa'
+  | 'residence_permit'
+  | 'other_recognized_document';
+
 /** Zero-PII representation of a user's additional visa or secondary residence permit. */
 export interface AdditionalTravelDocument {
   documentId: string;
   category: AdditionalDocumentCategory;
+  visaSubcategory?: ThirdCountryVisaSubcategory | null;
   issuingJurisdiction: string;
   documentType: string;
   validityStatus: DocumentValidityStatus;
   expiryDate?: string | null;
+  /** Global 6-month assumption vs explicit user-provided expiry validation. */
+  documentValidityMode?: 'assume_6_months' | 'custom_expiry';
   entryAllowance?: DocumentEntryAllowance | null;
   previouslyUsed?: boolean | null;
   restrictions?: DocumentRestrictionScope[];
@@ -379,6 +769,7 @@ export interface DocumentRuleRecord {
   ruleId: string;
   destinationCode: string;
   acceptedDocumentCategories: AdditionalDocumentCategory[];
+  recognizedVisaSubcategories?: ThirdCountryVisaSubcategory[] | null;
   acceptedIssuingJurisdictions: string[];
   recognizedDocumentCategory: string;
   citizenshipScope: 'all_except_excluded' | 'listed_only';
@@ -388,11 +779,14 @@ export interface DocumentRuleRecord {
   requiresPreviouslyUsed: boolean;
   disallowsTransitOnly: boolean;
   requiresPhysicalDocument: boolean;
+  requiresValidAtArrival?: boolean;
   minDocumentValidityDays: number | null;
   minDocumentValidityNotes: string | null;
   requiredResidenceJurisdictions: string[] | null;
+  purposeOfTravel?: TravelPurposeScope;
   category: VisaCategory;
   maxStayDays: number | null;
+  stayUnit?: StayDurationUnit;
   stayPeriodNotes: string | null;
   confidenceStatus: ConfidenceStatus;
   conditions: string[];
@@ -400,12 +794,16 @@ export interface DocumentRuleRecord {
   effectiveFrom: string;
   effectiveUntil: string | null;
   lastVerifiedAt: string | null;
+  lastChangedAt?: string | null;
+  datasetVersion?: string | null;
+  provenance?: RuleProvenance | null;
   notes: string | null;
 }
 
 export interface DocumentRuleBundle {
   schemaVersion: '1.0';
   generatedAt: string;
+  datasetVersion?: string;
   rules: DocumentRuleRecord[];
 }
 
@@ -417,6 +815,7 @@ export type DocumentEvaluationStatus =
   | 'expired'
   | 'conflicting'
   | 'partially_verified'
+  | 'secondary_source_only'
   | 'unverified'
   | 'missing';
 
@@ -424,16 +823,21 @@ export interface SingleDocumentEvaluation {
   documentId: string;
   documentLabel: string;
   category: AdditionalDocumentCategory;
+  visaSubcategory?: ThirdCountryVisaSubcategory | null;
   issuingJurisdiction: string;
+  documentValidityMode?: 'assume_6_months' | 'custom_expiry';
   status: DocumentEvaluationStatus;
   visaCategory: VisaCategory | null;
   confidenceStatus: ConfidenceStatus;
   recognizedDocumentCategory: string | null;
+  purposeOfTravel?: TravelPurposeScope;
   maxStayDays: number | null;
+  stayUnit?: StayDurationUnit;
   stayPeriodNotes: string | null;
   conditions: string[];
   sources: RuleSourceRef[];
   lastVerifiedAt: string | null;
+  provenanceTier?: SourceTier | null;
   ruleId: string | null;
   reason: string;
   requiredResidenceJurisdictions?: string[] | null;
@@ -441,6 +845,10 @@ export interface SingleDocumentEvaluation {
   isDirectIssuingMatch?: boolean;
   pendingQuestions?: PendingConditionQuestion[];
   applicableValidityRequirements?: ApplicableValidityRequirement[];
+  assumptionDisclosures?: string[];
+  usedGlobalSixMonthAssumption?: boolean;
+  usedUserProvidedValidity?: boolean;
+  exceedsPlannedStay?: boolean;
 }
 
 export interface DocumentEligibilityResult {
@@ -450,11 +858,14 @@ export interface DocumentEligibilityResult {
   qualifyingDocumentId: string | null;
   qualifyingDocumentLabel: string | null;
   recognizedDocumentCategory: string | null;
+  purposeOfTravel?: TravelPurposeScope;
   maxStayDays: number | null;
+  stayUnit?: StayDurationUnit;
   stayPeriodNotes: string | null;
   conditions: string[];
   sources: RuleSourceRef[];
   lastVerifiedAt: string | null;
+  provenanceTier?: SourceTier | null;
   ruleId: string | null;
   reason: string;
   requiredResidenceJurisdictions?: string[] | null;
@@ -462,6 +873,10 @@ export interface DocumentEligibilityResult {
   isDirectIssuingMatch?: boolean;
   pendingQuestions?: PendingConditionQuestion[];
   applicableValidityRequirements?: ApplicableValidityRequirement[];
+  assumptionDisclosures?: string[];
+  usedGlobalSixMonthAssumption?: boolean;
+  usedUserProvidedValidity?: boolean;
+  exceedsPlannedStay?: boolean;
   evaluatedDocuments: SingleDocumentEvaluation[];
 }
 
@@ -476,12 +891,82 @@ export interface CitizenshipOutcomeSnapshot {
   ruleId: string | null;
 }
 
+export interface QualifyingPathwaySummary {
+  layer: 'passport' | 'residence' | 'third_country_visa';
+  category: VisaCategory;
+  recognizedCategory: string;
+  ruleId: string | null;
+  documentId?: string | null;
+  maxStayDays: number | null;
+  stayUnit?: StayDurationUnit;
+  stayPeriodNotes: string | null;
+  conditions: string[];
+  sources: RuleSourceRef[];
+  lastVerifiedAt: string | null;
+  reason: string;
+}
+
+export interface CombinedRuleVersions {
+  resolverVersion: string;
+  passportDatasetVersion: string | null;
+  residenceDatasetVersion: string | null;
+  documentDatasetVersion: string | null;
+}
+
+export interface CombinedEligibilityResult {
+  passportCode: string | null;
+  residenceCode: string | null;
+  thirdCountryDocuments: AdditionalTravelDocument[];
+  destinationCode: string;
+  passportBaselineResult: CitizenshipOutcomeSnapshot;
+  residenceLayerResult: ResidenceEligibilityResult | null;
+  thirdCountryVisaLayerResult: ThirdCountryVisaLayerSnapshot | null;
+  finalStatus: VisaCategory;
+  eligibilityState: EligibilityStatusState;
+  appliedBenefitLayer: AppliedBenefitLayer;
+  alternativeQualifyingPathways: QualifyingPathwaySummary[];
+  conditions: string[];
+  requiredUserInformation: PendingConditionQuestion[];
+  maxStayDays: number | null;
+  stayUnit: StayDurationUnit;
+  stayPeriodNotes: string | null;
+  purposeOfTravel: TravelPurposeScope;
+  plannedStayDays: number | null;
+  sources: RuleSourceRef[];
+  confidenceStatus: ConfidenceStatus;
+  verificationStatusLabel: string;
+  evaluatedAt: string;
+  evaluationDate: string;
+  ruleVersions: CombinedRuleVersions;
+  explanation: string;
+  differenceFromPassportExplanation: string | null;
+  reasonCodes: CombinedReasonCode[];
+}
+
+export interface ThirdCountryVisaLayerSnapshot {
+  status: DocumentEvaluationStatus;
+  benefitType: VisaCategory | null;
+  recognizedDocument: string | null;
+  confidenceStatus: ConfidenceStatus;
+  maxStayDays: number | null;
+  stayUnit: StayDurationUnit;
+  stayPeriodNotes: string | null;
+  conditions: string[];
+  sources: RuleSourceRef[];
+  lastVerifiedAt: string | null;
+  reason: string;
+  exceedsPlannedStay: boolean;
+  evaluationDetails: DocumentEligibilityResult | null;
+}
+
 export interface TravelProfile {
   citizenshipCode: string | null;
   passportValidity?: PassportValidityProfile | null;
   residenceCode?: string | null;
   residencePermit?: ResidencePermitProfile | null;
   additionalDocuments?: readonly AdditionalTravelDocument[] | null;
+  purposeOfTravel?: TravelPurposeScope;
+  plannedStayDays?: number | null;
 }
 
 export type ValidityAnchor =
@@ -574,17 +1059,33 @@ export interface EligibilityResult {
    * Never rendered as confirmed public eligibility.
    */
   researchRecord?: ResearchBaselineRecord;
+  /** Phase 4 Combined Eligibility Resolver trace fields */
+  appliedBenefitLayer?: AppliedBenefitLayer;
+  alternativeQualifyingPathways?: QualifyingPathwaySummary[];
+  differenceFromPassportExplanation?: string | null;
+  reasonCodes?: CombinedReasonCode[];
+  ruleVersions?: CombinedRuleVersions;
+  evaluatedAt?: string;
+  purposeOfTravel?: TravelPurposeScope;
+  plannedStayDays?: number | null;
+  stayUnit?: StayDurationUnit;
+  combinedResult?: CombinedEligibilityResult;
 }
 
 export type ConfidenceDistribution = Record<ConfidenceStatus | 'missing', number>;
 
 export interface EligibilityEvaluationSummary {
   passportCode: string | null;
+  activePhase?: EligibilityPhaseMode;
   passportValidity?: PassportValidityProfile | null;
   residenceCode?: string | null;
   residencePermit?: ResidencePermitProfile | null;
   additionalDocuments?: AdditionalTravelDocument[];
+  purposeOfTravel?: TravelPurposeScope;
+  plannedStayDays?: number | null;
   evaluationDate: string;
+  evaluatedAt?: string;
+  ruleVersions?: CombinedRuleVersions;
   results: Map<string, EligibilityResult>;
   counts: Record<VisaCategory, number>;
   confidenceDistribution: ConfidenceDistribution;

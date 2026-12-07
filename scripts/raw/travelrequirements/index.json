@@ -1,0 +1,2098 @@
+{
+  "id": "travelrequirements-entry-requirements",
+  "name": "TravelRequirements.info — Entry Requirements Dataset",
+  "description": "An independent reference of entry requirements for international travel — visas, passports, vaccinations, insurance, arrival cards and customs rules — compiled from official government sources, with every fact showing its source and verification date.",
+  "version": "1.3.0",
+  "url": "https://travelrequirements.info/data/",
+  "documentation": "https://travelrequirements.info/en/data/",
+  "methodology": "https://travelrequirements.info/en/methodology/",
+  "repository": "https://github.com/travel-requirements/entry-requirements",
+  "license": {
+    "spdx": "CC-BY-4.0",
+    "name": "Creative Commons Attribution 4.0 International",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": {
+    "required": true,
+    "citation": "TravelRequirements.info — Entry Requirements Dataset v1.3.0, AXG Sp. z o.o., https://travelrequirements.info/data/ (CC BY 4.0)"
+  },
+  "publisher": {
+    "name": "TravelRequirements.info",
+    "legalName": "AXG Sp. z o.o.",
+    "url": "https://travelrequirements.info",
+    "email": "contact@travelrequirements.info",
+    "country": "PL",
+    "identifiers": {
+      "KRS": "0000563458",
+      "NIP": "954-275-61-30",
+      "REGON": "361793430"
+    }
+  },
+  "datePublished": "2026-08-27",
+  "dateModified": "2026-10-22",
+  "temporalCoverage": "2026-08-25/..",
+  "coverage": {
+    "destinations": 199,
+    "passports": 199,
+    "matrixRows": 39601,
+    "sources": 19107,
+    "sourcesArchived": 2779,
+    "sourcesUnreadable": 1108,
+    "sourcesByProvenance": {
+      "third-party-government": 2205,
+      "designated-operator": 2003,
+      "first-party": 12625,
+      "intergovernmental": 2274
+    },
+    "sourceDomains": 851,
+    "changelogEntries": 37013,
+    "oldestVerified": "2026-08-25",
+    "newestVerified": "2026-10-22"
+  },
+  "caveats": [
+    "Every row in visa-matrix.csv carries a source and a verification date, but the source_level column says which kind: 'row' means that cell was cited individually, 'policy' means it rests on the destination's policy-level source. Do not read the matrix as 39,601 independently checked citations.",
+    "Some sources are official but second-hand: one government's page describing another country's rules. The source URL always says which government published the page.",
+    "The provenance column in sources.csv says who is telling us, derived from the source host and the destination: first-party is the country's own government, designated-operator a body it appointed, intergovernmental the WHO or the EU, third-party-government another government describing this one. It is about the teller, not about whether the fact is right.",
+    "Absence of an optional module for a destination means it has not been researched, not that the rule does not apply. Each destination record lists what was researched.",
+    "A verification date is the date a fact was last compared against its source, whether or not it changed. Immigration rules change without notice: the authority is the source, not this dataset.",
+    "Where a source could not be read on our last attempt, sources.csv says so and why: blocked, unreachable, client-rendered, gone, or not-stated. Those facts are not thereby wrong, but they are the ones our own loop cannot currently re-confirm, and the archived snapshot beside them is usually the only readable copy."
+  ],
+  "distributions": [
+    {
+      "id": "schema",
+      "url": "https://travelrequirements.info/data/schema.json",
+      "format": "JSON",
+      "mediaType": "application/schema+json",
+      "bytes": 313725
+    },
+    {
+      "id": "visa-matrix",
+      "url": "https://travelrequirements.info/data/visa-matrix.csv",
+      "format": "CSV",
+      "mediaType": "text/csv",
+      "bytes": 5745742,
+      "rows": 39601
+    },
+    {
+      "id": "sources",
+      "url": "https://travelrequirements.info/data/sources.csv",
+      "format": "CSV",
+      "mediaType": "text/csv",
+      "bytes": 6117107,
+      "rows": 19107
+    },
+    {
+      "id": "passports",
+      "url": "https://travelrequirements.info/data/passports.json",
+      "format": "JSON",
+      "mediaType": "application/json",
+      "bytes": 29848
+    },
+    {
+      "id": "regions",
+      "url": "https://travelrequirements.info/data/regions.json",
+      "format": "JSON",
+      "mediaType": "application/json",
+      "bytes": 4530
+    },
+    {
+      "id": "changelog",
+      "url": "https://travelrequirements.info/data/changelog.json",
+      "format": "JSON",
+      "mediaType": "application/json",
+      "bytes": 21520778
+    }
+  ],
+  "destinations": [
+    {
+      "id": "afghanistan",
+      "iso2": "AF",
+      "name": "Afghanistan",
+      "region": "south-asia",
+      "url": "https://travelrequirements.info/data/destinations/afghanistan.json",
+      "page": "https://travelrequirements.info/en/destination/afghanistan/",
+      "lastUpdated": "2026-10-11",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "albania",
+      "iso2": "AL",
+      "name": "Albania",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/albania.json",
+      "page": "https://travelrequirements.info/en/destination/albania/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "algeria",
+      "iso2": "DZ",
+      "name": "Algeria",
+      "region": "north-africa",
+      "url": "https://travelrequirements.info/data/destinations/algeria.json",
+      "page": "https://travelrequirements.info/en/destination/algeria/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "andorra",
+      "iso2": "AD",
+      "name": "Andorra",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/andorra.json",
+      "page": "https://travelrequirements.info/en/destination/andorra/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "angola",
+      "iso2": "AO",
+      "name": "Angola",
+      "region": "central-africa",
+      "url": "https://travelrequirements.info/data/destinations/angola.json",
+      "page": "https://travelrequirements.info/en/destination/angola/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "antigua-and-barbuda",
+      "iso2": "AG",
+      "name": "Antigua and Barbuda",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/antigua-and-barbuda.json",
+      "page": "https://travelrequirements.info/en/destination/antigua-and-barbuda/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "argentina",
+      "iso2": "AR",
+      "name": "Argentina",
+      "region": "south-america",
+      "url": "https://travelrequirements.info/data/destinations/argentina.json",
+      "page": "https://travelrequirements.info/en/destination/argentina/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-25"
+    },
+    {
+      "id": "armenia",
+      "iso2": "AM",
+      "name": "Armenia",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/armenia.json",
+      "page": "https://travelrequirements.info/en/destination/armenia/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "australia",
+      "iso2": "AU",
+      "name": "Australia",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/australia.json",
+      "page": "https://travelrequirements.info/en/destination/australia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-04"
+    },
+    {
+      "id": "austria",
+      "iso2": "AT",
+      "name": "Austria",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/austria.json",
+      "page": "https://travelrequirements.info/en/destination/austria/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-25"
+    },
+    {
+      "id": "azerbaijan",
+      "iso2": "AZ",
+      "name": "Azerbaijan",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/azerbaijan.json",
+      "page": "https://travelrequirements.info/en/destination/azerbaijan/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "bahamas",
+      "iso2": "BS",
+      "name": "Bahamas",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/bahamas.json",
+      "page": "https://travelrequirements.info/en/destination/bahamas/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "bahrain",
+      "iso2": "BH",
+      "name": "Bahrain",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/bahrain.json",
+      "page": "https://travelrequirements.info/en/destination/bahrain/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "bangladesh",
+      "iso2": "BD",
+      "name": "Bangladesh",
+      "region": "south-asia",
+      "url": "https://travelrequirements.info/data/destinations/bangladesh.json",
+      "page": "https://travelrequirements.info/en/destination/bangladesh/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "barbados",
+      "iso2": "BB",
+      "name": "Barbados",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/barbados.json",
+      "page": "https://travelrequirements.info/en/destination/barbados/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "belarus",
+      "iso2": "BY",
+      "name": "Belarus",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/belarus.json",
+      "page": "https://travelrequirements.info/en/destination/belarus/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "belgium",
+      "iso2": "BE",
+      "name": "Belgium",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/belgium.json",
+      "page": "https://travelrequirements.info/en/destination/belgium/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-06-15"
+    },
+    {
+      "id": "belize",
+      "iso2": "BZ",
+      "name": "Belize",
+      "region": "americas",
+      "url": "https://travelrequirements.info/data/destinations/belize.json",
+      "page": "https://travelrequirements.info/en/destination/belize/",
+      "lastUpdated": "2026-10-15",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "benin",
+      "iso2": "BJ",
+      "name": "Benin",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/benin.json",
+      "page": "https://travelrequirements.info/en/destination/benin/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "bhutan",
+      "iso2": "BT",
+      "name": "Bhutan",
+      "region": "south-asia",
+      "url": "https://travelrequirements.info/data/destinations/bhutan.json",
+      "page": "https://travelrequirements.info/en/destination/bhutan/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "bolivia",
+      "iso2": "BO",
+      "name": "Bolivia",
+      "region": "south-america",
+      "url": "https://travelrequirements.info/data/destinations/bolivia.json",
+      "page": "https://travelrequirements.info/en/destination/bolivia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "bosnia-and-herzegovina",
+      "iso2": "BA",
+      "name": "Bosnia and Herzegovina",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/bosnia-and-herzegovina.json",
+      "page": "https://travelrequirements.info/en/destination/bosnia-and-herzegovina/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "botswana",
+      "iso2": "BW",
+      "name": "Botswana",
+      "region": "southern-africa",
+      "url": "https://travelrequirements.info/data/destinations/botswana.json",
+      "page": "https://travelrequirements.info/en/destination/botswana/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "brazil",
+      "iso2": "BR",
+      "name": "Brazil",
+      "region": "south-america",
+      "url": "https://travelrequirements.info/data/destinations/brazil.json",
+      "page": "https://travelrequirements.info/en/destination/brazil/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "brunei",
+      "iso2": "BN",
+      "name": "Brunei",
+      "region": "southeast-asia",
+      "url": "https://travelrequirements.info/data/destinations/brunei.json",
+      "page": "https://travelrequirements.info/en/destination/brunei/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "bulgaria",
+      "iso2": "BG",
+      "name": "Bulgaria",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/bulgaria.json",
+      "page": "https://travelrequirements.info/en/destination/bulgaria/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "burkina-faso",
+      "iso2": "BF",
+      "name": "Burkina Faso",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/burkina-faso.json",
+      "page": "https://travelrequirements.info/en/destination/burkina-faso/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "burundi",
+      "iso2": "BI",
+      "name": "Burundi",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/burundi.json",
+      "page": "https://travelrequirements.info/en/destination/burundi/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "cabo-verde",
+      "iso2": "CV",
+      "name": "Cabo Verde",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/cabo-verde.json",
+      "page": "https://travelrequirements.info/en/destination/cabo-verde/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "cambodia",
+      "iso2": "KH",
+      "name": "Cambodia",
+      "region": "southeast-asia",
+      "url": "https://travelrequirements.info/data/destinations/cambodia.json",
+      "page": "https://travelrequirements.info/en/destination/cambodia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "cameroon",
+      "iso2": "CM",
+      "name": "Cameroon",
+      "region": "central-africa",
+      "url": "https://travelrequirements.info/data/destinations/cameroon.json",
+      "page": "https://travelrequirements.info/en/destination/cameroon/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "canada",
+      "iso2": "CA",
+      "name": "Canada",
+      "region": "americas",
+      "url": "https://travelrequirements.info/data/destinations/canada.json",
+      "page": "https://travelrequirements.info/en/destination/canada/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "central-african-republic",
+      "iso2": "CF",
+      "name": "Central African Republic",
+      "region": "central-africa",
+      "url": "https://travelrequirements.info/data/destinations/central-african-republic.json",
+      "page": "https://travelrequirements.info/en/destination/central-african-republic/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "chad",
+      "iso2": "TD",
+      "name": "Chad",
+      "region": "central-africa",
+      "url": "https://travelrequirements.info/data/destinations/chad.json",
+      "page": "https://travelrequirements.info/en/destination/chad/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "chile",
+      "iso2": "CL",
+      "name": "Chile",
+      "region": "south-america",
+      "url": "https://travelrequirements.info/data/destinations/chile.json",
+      "page": "https://travelrequirements.info/en/destination/chile/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "china",
+      "iso2": "CN",
+      "name": "China",
+      "region": "east-asia",
+      "url": "https://travelrequirements.info/data/destinations/china.json",
+      "page": "https://travelrequirements.info/en/destination/china/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-04"
+    },
+    {
+      "id": "colombia",
+      "iso2": "CO",
+      "name": "Colombia",
+      "region": "south-america",
+      "url": "https://travelrequirements.info/data/destinations/colombia.json",
+      "page": "https://travelrequirements.info/en/destination/colombia/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "comoros",
+      "iso2": "KM",
+      "name": "Comoros",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/comoros.json",
+      "page": "https://travelrequirements.info/en/destination/comoros/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "costa-rica",
+      "iso2": "CR",
+      "name": "Costa Rica",
+      "region": "americas",
+      "url": "https://travelrequirements.info/data/destinations/costa-rica.json",
+      "page": "https://travelrequirements.info/en/destination/costa-rica/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-25"
+    },
+    {
+      "id": "cote-divoire",
+      "iso2": "CI",
+      "name": "Côte d'Ivoire",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/cote-divoire.json",
+      "page": "https://travelrequirements.info/en/destination/cote-divoire/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "croatia",
+      "iso2": "HR",
+      "name": "Croatia",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/croatia.json",
+      "page": "https://travelrequirements.info/en/destination/croatia/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "cuba",
+      "iso2": "CU",
+      "name": "Cuba",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/cuba.json",
+      "page": "https://travelrequirements.info/en/destination/cuba/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "cyprus",
+      "iso2": "CY",
+      "name": "Cyprus",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/cyprus.json",
+      "page": "https://travelrequirements.info/en/destination/cyprus/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "czechia",
+      "iso2": "CZ",
+      "name": "Czechia",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/czechia.json",
+      "page": "https://travelrequirements.info/en/destination/czechia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "democratic-republic-of-the-congo",
+      "iso2": "CD",
+      "name": "Democratic Republic of the Congo",
+      "region": "central-africa",
+      "url": "https://travelrequirements.info/data/destinations/democratic-republic-of-the-congo.json",
+      "page": "https://travelrequirements.info/en/destination/democratic-republic-of-the-congo/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "denmark",
+      "iso2": "DK",
+      "name": "Denmark",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/denmark.json",
+      "page": "https://travelrequirements.info/en/destination/denmark/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "djibouti",
+      "iso2": "DJ",
+      "name": "Djibouti",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/djibouti.json",
+      "page": "https://travelrequirements.info/en/destination/djibouti/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "dominica",
+      "iso2": "DM",
+      "name": "Dominica",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/dominica.json",
+      "page": "https://travelrequirements.info/en/destination/dominica/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "dominican-republic",
+      "iso2": "DO",
+      "name": "Dominican Republic",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/dominican-republic.json",
+      "page": "https://travelrequirements.info/en/destination/dominican-republic/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-04"
+    },
+    {
+      "id": "ecuador",
+      "iso2": "EC",
+      "name": "Ecuador",
+      "region": "south-america",
+      "url": "https://travelrequirements.info/data/destinations/ecuador.json",
+      "page": "https://travelrequirements.info/en/destination/ecuador/",
+      "lastUpdated": "2026-10-15",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "egypt",
+      "iso2": "EG",
+      "name": "Egypt",
+      "region": "north-africa",
+      "url": "https://travelrequirements.info/data/destinations/egypt.json",
+      "page": "https://travelrequirements.info/en/destination/egypt/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-25"
+    },
+    {
+      "id": "el-salvador",
+      "iso2": "SV",
+      "name": "El Salvador",
+      "region": "americas",
+      "url": "https://travelrequirements.info/data/destinations/el-salvador.json",
+      "page": "https://travelrequirements.info/en/destination/el-salvador/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "equatorial-guinea",
+      "iso2": "GQ",
+      "name": "Equatorial Guinea",
+      "region": "central-africa",
+      "url": "https://travelrequirements.info/data/destinations/equatorial-guinea.json",
+      "page": "https://travelrequirements.info/en/destination/equatorial-guinea/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "eritrea",
+      "iso2": "ER",
+      "name": "Eritrea",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/eritrea.json",
+      "page": "https://travelrequirements.info/en/destination/eritrea/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "estonia",
+      "iso2": "EE",
+      "name": "Estonia",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/estonia.json",
+      "page": "https://travelrequirements.info/en/destination/estonia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "eswatini",
+      "iso2": "SZ",
+      "name": "Eswatini",
+      "region": "southern-africa",
+      "url": "https://travelrequirements.info/data/destinations/eswatini.json",
+      "page": "https://travelrequirements.info/en/destination/eswatini/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "ethiopia",
+      "iso2": "ET",
+      "name": "Ethiopia",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/ethiopia.json",
+      "page": "https://travelrequirements.info/en/destination/ethiopia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "fiji",
+      "iso2": "FJ",
+      "name": "Fiji",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/fiji.json",
+      "page": "https://travelrequirements.info/en/destination/fiji/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "finland",
+      "iso2": "FI",
+      "name": "Finland",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/finland.json",
+      "page": "https://travelrequirements.info/en/destination/finland/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "france",
+      "iso2": "FR",
+      "name": "France",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/france.json",
+      "page": "https://travelrequirements.info/en/destination/france/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "gabon",
+      "iso2": "GA",
+      "name": "Gabon",
+      "region": "central-africa",
+      "url": "https://travelrequirements.info/data/destinations/gabon.json",
+      "page": "https://travelrequirements.info/en/destination/gabon/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "gambia",
+      "iso2": "GM",
+      "name": "Gambia",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/gambia.json",
+      "page": "https://travelrequirements.info/en/destination/gambia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "georgia",
+      "iso2": "GE",
+      "name": "Georgia",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/georgia.json",
+      "page": "https://travelrequirements.info/en/destination/georgia/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "germany",
+      "iso2": "DE",
+      "name": "Germany",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/germany.json",
+      "page": "https://travelrequirements.info/en/destination/germany/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "ghana",
+      "iso2": "GH",
+      "name": "Ghana",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/ghana.json",
+      "page": "https://travelrequirements.info/en/destination/ghana/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "greece",
+      "iso2": "GR",
+      "name": "Greece",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/greece.json",
+      "page": "https://travelrequirements.info/en/destination/greece/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "grenada",
+      "iso2": "GD",
+      "name": "Grenada",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/grenada.json",
+      "page": "https://travelrequirements.info/en/destination/grenada/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "guatemala",
+      "iso2": "GT",
+      "name": "Guatemala",
+      "region": "americas",
+      "url": "https://travelrequirements.info/data/destinations/guatemala.json",
+      "page": "https://travelrequirements.info/en/destination/guatemala/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "guinea",
+      "iso2": "GN",
+      "name": "Guinea",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/guinea.json",
+      "page": "https://travelrequirements.info/en/destination/guinea/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "guinea-bissau",
+      "iso2": "GW",
+      "name": "Guinea-Bissau",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/guinea-bissau.json",
+      "page": "https://travelrequirements.info/en/destination/guinea-bissau/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-08-28"
+    },
+    {
+      "id": "guyana",
+      "iso2": "GY",
+      "name": "Guyana",
+      "region": "south-america",
+      "url": "https://travelrequirements.info/data/destinations/guyana.json",
+      "page": "https://travelrequirements.info/en/destination/guyana/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "haiti",
+      "iso2": "HT",
+      "name": "Haiti",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/haiti.json",
+      "page": "https://travelrequirements.info/en/destination/haiti/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "honduras",
+      "iso2": "HN",
+      "name": "Honduras",
+      "region": "americas",
+      "url": "https://travelrequirements.info/data/destinations/honduras.json",
+      "page": "https://travelrequirements.info/en/destination/honduras/",
+      "lastUpdated": "2026-10-15",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "hong-kong",
+      "iso2": "HK",
+      "name": "Hong Kong",
+      "region": "east-asia",
+      "url": "https://travelrequirements.info/data/destinations/hong-kong.json",
+      "page": "https://travelrequirements.info/en/destination/hong-kong/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "hungary",
+      "iso2": "HU",
+      "name": "Hungary",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/hungary.json",
+      "page": "https://travelrequirements.info/en/destination/hungary/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-04"
+    },
+    {
+      "id": "iceland",
+      "iso2": "IS",
+      "name": "Iceland",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/iceland.json",
+      "page": "https://travelrequirements.info/en/destination/iceland/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "india",
+      "iso2": "IN",
+      "name": "India",
+      "region": "south-asia",
+      "url": "https://travelrequirements.info/data/destinations/india.json",
+      "page": "https://travelrequirements.info/en/destination/india/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-04"
+    },
+    {
+      "id": "indonesia",
+      "iso2": "ID",
+      "name": "Indonesia",
+      "region": "southeast-asia",
+      "url": "https://travelrequirements.info/data/destinations/indonesia.json",
+      "page": "https://travelrequirements.info/en/destination/indonesia/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-07"
+    },
+    {
+      "id": "iran",
+      "iso2": "IR",
+      "name": "Iran",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/iran.json",
+      "page": "https://travelrequirements.info/en/destination/iran/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "iraq",
+      "iso2": "IQ",
+      "name": "Iraq",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/iraq.json",
+      "page": "https://travelrequirements.info/en/destination/iraq/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "ireland",
+      "iso2": "IE",
+      "name": "Ireland",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/ireland.json",
+      "page": "https://travelrequirements.info/en/destination/ireland/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-25"
+    },
+    {
+      "id": "israel",
+      "iso2": "IL",
+      "name": "Israel",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/israel.json",
+      "page": "https://travelrequirements.info/en/destination/israel/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "italy",
+      "iso2": "IT",
+      "name": "Italy",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/italy.json",
+      "page": "https://travelrequirements.info/en/destination/italy/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "jamaica",
+      "iso2": "JM",
+      "name": "Jamaica",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/jamaica.json",
+      "page": "https://travelrequirements.info/en/destination/jamaica/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "japan",
+      "iso2": "JP",
+      "name": "Japan",
+      "region": "east-asia",
+      "url": "https://travelrequirements.info/data/destinations/japan.json",
+      "page": "https://travelrequirements.info/en/destination/japan/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-04"
+    },
+    {
+      "id": "jordan",
+      "iso2": "JO",
+      "name": "Jordan",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/jordan.json",
+      "page": "https://travelrequirements.info/en/destination/jordan/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "kazakhstan",
+      "iso2": "KZ",
+      "name": "Kazakhstan",
+      "region": "central-asia",
+      "url": "https://travelrequirements.info/data/destinations/kazakhstan.json",
+      "page": "https://travelrequirements.info/en/destination/kazakhstan/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "kenya",
+      "iso2": "KE",
+      "name": "Kenya",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/kenya.json",
+      "page": "https://travelrequirements.info/en/destination/kenya/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "kiribati",
+      "iso2": "KI",
+      "name": "Kiribati",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/kiribati.json",
+      "page": "https://travelrequirements.info/en/destination/kiribati/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "kosovo",
+      "iso2": "XK",
+      "name": "Kosovo",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/kosovo.json",
+      "page": "https://travelrequirements.info/en/destination/kosovo/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-29"
+    },
+    {
+      "id": "kuwait",
+      "iso2": "KW",
+      "name": "Kuwait",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/kuwait.json",
+      "page": "https://travelrequirements.info/en/destination/kuwait/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "kyrgyzstan",
+      "iso2": "KG",
+      "name": "Kyrgyzstan",
+      "region": "central-asia",
+      "url": "https://travelrequirements.info/data/destinations/kyrgyzstan.json",
+      "page": "https://travelrequirements.info/en/destination/kyrgyzstan/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "laos",
+      "iso2": "LA",
+      "name": "Laos",
+      "region": "southeast-asia",
+      "url": "https://travelrequirements.info/data/destinations/laos.json",
+      "page": "https://travelrequirements.info/en/destination/laos/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "latvia",
+      "iso2": "LV",
+      "name": "Latvia",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/latvia.json",
+      "page": "https://travelrequirements.info/en/destination/latvia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "lebanon",
+      "iso2": "LB",
+      "name": "Lebanon",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/lebanon.json",
+      "page": "https://travelrequirements.info/en/destination/lebanon/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "lesotho",
+      "iso2": "LS",
+      "name": "Lesotho",
+      "region": "southern-africa",
+      "url": "https://travelrequirements.info/data/destinations/lesotho.json",
+      "page": "https://travelrequirements.info/en/destination/lesotho/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "liberia",
+      "iso2": "LR",
+      "name": "Liberia",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/liberia.json",
+      "page": "https://travelrequirements.info/en/destination/liberia/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "libya",
+      "iso2": "LY",
+      "name": "Libya",
+      "region": "north-africa",
+      "url": "https://travelrequirements.info/data/destinations/libya.json",
+      "page": "https://travelrequirements.info/en/destination/libya/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "liechtenstein",
+      "iso2": "LI",
+      "name": "Liechtenstein",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/liechtenstein.json",
+      "page": "https://travelrequirements.info/en/destination/liechtenstein/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "lithuania",
+      "iso2": "LT",
+      "name": "Lithuania",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/lithuania.json",
+      "page": "https://travelrequirements.info/en/destination/lithuania/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "luxembourg",
+      "iso2": "LU",
+      "name": "Luxembourg",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/luxembourg.json",
+      "page": "https://travelrequirements.info/en/destination/luxembourg/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "macau",
+      "iso2": "MO",
+      "name": "Macau",
+      "region": "east-asia",
+      "url": "https://travelrequirements.info/data/destinations/macau.json",
+      "page": "https://travelrequirements.info/en/destination/macau/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "madagascar",
+      "iso2": "MG",
+      "name": "Madagascar",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/madagascar.json",
+      "page": "https://travelrequirements.info/en/destination/madagascar/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-29"
+    },
+    {
+      "id": "malawi",
+      "iso2": "MW",
+      "name": "Malawi",
+      "region": "southern-africa",
+      "url": "https://travelrequirements.info/data/destinations/malawi.json",
+      "page": "https://travelrequirements.info/en/destination/malawi/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "malaysia",
+      "iso2": "MY",
+      "name": "Malaysia",
+      "region": "southeast-asia",
+      "url": "https://travelrequirements.info/data/destinations/malaysia.json",
+      "page": "https://travelrequirements.info/en/destination/malaysia/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-04"
+    },
+    {
+      "id": "maldives",
+      "iso2": "MV",
+      "name": "Maldives",
+      "region": "south-asia",
+      "url": "https://travelrequirements.info/data/destinations/maldives.json",
+      "page": "https://travelrequirements.info/en/destination/maldives/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-09"
+    },
+    {
+      "id": "mali",
+      "iso2": "ML",
+      "name": "Mali",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/mali.json",
+      "page": "https://travelrequirements.info/en/destination/mali/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "malta",
+      "iso2": "MT",
+      "name": "Malta",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/malta.json",
+      "page": "https://travelrequirements.info/en/destination/malta/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "marshall-islands",
+      "iso2": "MH",
+      "name": "Marshall Islands",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/marshall-islands.json",
+      "page": "https://travelrequirements.info/en/destination/marshall-islands/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "mauritania",
+      "iso2": "MR",
+      "name": "Mauritania",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/mauritania.json",
+      "page": "https://travelrequirements.info/en/destination/mauritania/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "mauritius",
+      "iso2": "MU",
+      "name": "Mauritius",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/mauritius.json",
+      "page": "https://travelrequirements.info/en/destination/mauritius/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "mexico",
+      "iso2": "MX",
+      "name": "Mexico",
+      "region": "americas",
+      "url": "https://travelrequirements.info/data/destinations/mexico.json",
+      "page": "https://travelrequirements.info/en/destination/mexico/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-08-25"
+    },
+    {
+      "id": "micronesia",
+      "iso2": "FM",
+      "name": "Micronesia",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/micronesia.json",
+      "page": "https://travelrequirements.info/en/destination/micronesia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "moldova",
+      "iso2": "MD",
+      "name": "Moldova",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/moldova.json",
+      "page": "https://travelrequirements.info/en/destination/moldova/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "monaco",
+      "iso2": "MC",
+      "name": "Monaco",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/monaco.json",
+      "page": "https://travelrequirements.info/en/destination/monaco/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "mongolia",
+      "iso2": "MN",
+      "name": "Mongolia",
+      "region": "east-asia",
+      "url": "https://travelrequirements.info/data/destinations/mongolia.json",
+      "page": "https://travelrequirements.info/en/destination/mongolia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "montenegro",
+      "iso2": "ME",
+      "name": "Montenegro",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/montenegro.json",
+      "page": "https://travelrequirements.info/en/destination/montenegro/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "morocco",
+      "iso2": "MA",
+      "name": "Morocco",
+      "region": "north-africa",
+      "url": "https://travelrequirements.info/data/destinations/morocco.json",
+      "page": "https://travelrequirements.info/en/destination/morocco/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-12"
+    },
+    {
+      "id": "mozambique",
+      "iso2": "MZ",
+      "name": "Mozambique",
+      "region": "southern-africa",
+      "url": "https://travelrequirements.info/data/destinations/mozambique.json",
+      "page": "https://travelrequirements.info/en/destination/mozambique/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "myanmar",
+      "iso2": "MM",
+      "name": "Myanmar",
+      "region": "southeast-asia",
+      "url": "https://travelrequirements.info/data/destinations/myanmar.json",
+      "page": "https://travelrequirements.info/en/destination/myanmar/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "namibia",
+      "iso2": "NA",
+      "name": "Namibia",
+      "region": "southern-africa",
+      "url": "https://travelrequirements.info/data/destinations/namibia.json",
+      "page": "https://travelrequirements.info/en/destination/namibia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "nauru",
+      "iso2": "NR",
+      "name": "Nauru",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/nauru.json",
+      "page": "https://travelrequirements.info/en/destination/nauru/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "nepal",
+      "iso2": "NP",
+      "name": "Nepal",
+      "region": "south-asia",
+      "url": "https://travelrequirements.info/data/destinations/nepal.json",
+      "page": "https://travelrequirements.info/en/destination/nepal/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "netherlands",
+      "iso2": "NL",
+      "name": "Netherlands",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/netherlands.json",
+      "page": "https://travelrequirements.info/en/destination/netherlands/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-25"
+    },
+    {
+      "id": "new-zealand",
+      "iso2": "NZ",
+      "name": "New Zealand",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/new-zealand.json",
+      "page": "https://travelrequirements.info/en/destination/new-zealand/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-04"
+    },
+    {
+      "id": "nicaragua",
+      "iso2": "NI",
+      "name": "Nicaragua",
+      "region": "americas",
+      "url": "https://travelrequirements.info/data/destinations/nicaragua.json",
+      "page": "https://travelrequirements.info/en/destination/nicaragua/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "niger",
+      "iso2": "NE",
+      "name": "Niger",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/niger.json",
+      "page": "https://travelrequirements.info/en/destination/niger/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "nigeria",
+      "iso2": "NG",
+      "name": "Nigeria",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/nigeria.json",
+      "page": "https://travelrequirements.info/en/destination/nigeria/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "north-korea",
+      "iso2": "KP",
+      "name": "North Korea",
+      "region": "east-asia",
+      "url": "https://travelrequirements.info/data/destinations/north-korea.json",
+      "page": "https://travelrequirements.info/en/destination/north-korea/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "north-macedonia",
+      "iso2": "MK",
+      "name": "North Macedonia",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/north-macedonia.json",
+      "page": "https://travelrequirements.info/en/destination/north-macedonia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "norway",
+      "iso2": "NO",
+      "name": "Norway",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/norway.json",
+      "page": "https://travelrequirements.info/en/destination/norway/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "oman",
+      "iso2": "OM",
+      "name": "Oman",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/oman.json",
+      "page": "https://travelrequirements.info/en/destination/oman/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "pakistan",
+      "iso2": "PK",
+      "name": "Pakistan",
+      "region": "south-asia",
+      "url": "https://travelrequirements.info/data/destinations/pakistan.json",
+      "page": "https://travelrequirements.info/en/destination/pakistan/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "palau",
+      "iso2": "PW",
+      "name": "Palau",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/palau.json",
+      "page": "https://travelrequirements.info/en/destination/palau/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "palestine",
+      "iso2": "PS",
+      "name": "Palestine",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/palestine.json",
+      "page": "https://travelrequirements.info/en/destination/palestine/",
+      "lastUpdated": "2026-10-22",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "panama",
+      "iso2": "PA",
+      "name": "Panama",
+      "region": "americas",
+      "url": "https://travelrequirements.info/data/destinations/panama.json",
+      "page": "https://travelrequirements.info/en/destination/panama/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "papua-new-guinea",
+      "iso2": "PG",
+      "name": "Papua New Guinea",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/papua-new-guinea.json",
+      "page": "https://travelrequirements.info/en/destination/papua-new-guinea/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "paraguay",
+      "iso2": "PY",
+      "name": "Paraguay",
+      "region": "south-america",
+      "url": "https://travelrequirements.info/data/destinations/paraguay.json",
+      "page": "https://travelrequirements.info/en/destination/paraguay/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "peru",
+      "iso2": "PE",
+      "name": "Peru",
+      "region": "south-america",
+      "url": "https://travelrequirements.info/data/destinations/peru.json",
+      "page": "https://travelrequirements.info/en/destination/peru/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-25"
+    },
+    {
+      "id": "philippines",
+      "iso2": "PH",
+      "name": "Philippines",
+      "region": "southeast-asia",
+      "url": "https://travelrequirements.info/data/destinations/philippines.json",
+      "page": "https://travelrequirements.info/en/destination/philippines/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "poland",
+      "iso2": "PL",
+      "name": "Poland",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/poland.json",
+      "page": "https://travelrequirements.info/en/destination/poland/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "portugal",
+      "iso2": "PT",
+      "name": "Portugal",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/portugal.json",
+      "page": "https://travelrequirements.info/en/destination/portugal/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "qatar",
+      "iso2": "QA",
+      "name": "Qatar",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/qatar.json",
+      "page": "https://travelrequirements.info/en/destination/qatar/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "republic-of-the-congo",
+      "iso2": "CG",
+      "name": "Republic of the Congo",
+      "region": "central-africa",
+      "url": "https://travelrequirements.info/data/destinations/republic-of-the-congo.json",
+      "page": "https://travelrequirements.info/en/destination/republic-of-the-congo/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "romania",
+      "iso2": "RO",
+      "name": "Romania",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/romania.json",
+      "page": "https://travelrequirements.info/en/destination/romania/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "russia",
+      "iso2": "RU",
+      "name": "Russia",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/russia.json",
+      "page": "https://travelrequirements.info/en/destination/russia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "rwanda",
+      "iso2": "RW",
+      "name": "Rwanda",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/rwanda.json",
+      "page": "https://travelrequirements.info/en/destination/rwanda/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "saint-kitts-and-nevis",
+      "iso2": "KN",
+      "name": "Saint Kitts and Nevis",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/saint-kitts-and-nevis.json",
+      "page": "https://travelrequirements.info/en/destination/saint-kitts-and-nevis/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "saint-lucia",
+      "iso2": "LC",
+      "name": "Saint Lucia",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/saint-lucia.json",
+      "page": "https://travelrequirements.info/en/destination/saint-lucia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "saint-vincent-and-the-grenadines",
+      "iso2": "VC",
+      "name": "Saint Vincent and the Grenadines",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/saint-vincent-and-the-grenadines.json",
+      "page": "https://travelrequirements.info/en/destination/saint-vincent-and-the-grenadines/",
+      "lastUpdated": "2026-10-15",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "samoa",
+      "iso2": "WS",
+      "name": "Samoa",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/samoa.json",
+      "page": "https://travelrequirements.info/en/destination/samoa/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "san-marino",
+      "iso2": "SM",
+      "name": "San Marino",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/san-marino.json",
+      "page": "https://travelrequirements.info/en/destination/san-marino/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "sao-tome-and-principe",
+      "iso2": "ST",
+      "name": "São Tomé and Príncipe",
+      "region": "central-africa",
+      "url": "https://travelrequirements.info/data/destinations/sao-tome-and-principe.json",
+      "page": "https://travelrequirements.info/en/destination/sao-tome-and-principe/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "saudi-arabia",
+      "iso2": "SA",
+      "name": "Saudi Arabia",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/saudi-arabia.json",
+      "page": "https://travelrequirements.info/en/destination/saudi-arabia/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "senegal",
+      "iso2": "SN",
+      "name": "Senegal",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/senegal.json",
+      "page": "https://travelrequirements.info/en/destination/senegal/",
+      "lastUpdated": "2026-10-11",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "serbia",
+      "iso2": "RS",
+      "name": "Serbia",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/serbia.json",
+      "page": "https://travelrequirements.info/en/destination/serbia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "seychelles",
+      "iso2": "SC",
+      "name": "Seychelles",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/seychelles.json",
+      "page": "https://travelrequirements.info/en/destination/seychelles/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "sierra-leone",
+      "iso2": "SL",
+      "name": "Sierra Leone",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/sierra-leone.json",
+      "page": "https://travelrequirements.info/en/destination/sierra-leone/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "singapore",
+      "iso2": "SG",
+      "name": "Singapore",
+      "region": "southeast-asia",
+      "url": "https://travelrequirements.info/data/destinations/singapore.json",
+      "page": "https://travelrequirements.info/en/destination/singapore/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-04"
+    },
+    {
+      "id": "slovakia",
+      "iso2": "SK",
+      "name": "Slovakia",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/slovakia.json",
+      "page": "https://travelrequirements.info/en/destination/slovakia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "slovenia",
+      "iso2": "SI",
+      "name": "Slovenia",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/slovenia.json",
+      "page": "https://travelrequirements.info/en/destination/slovenia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "solomon-islands",
+      "iso2": "SB",
+      "name": "Solomon Islands",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/solomon-islands.json",
+      "page": "https://travelrequirements.info/en/destination/solomon-islands/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "somalia",
+      "iso2": "SO",
+      "name": "Somalia",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/somalia.json",
+      "page": "https://travelrequirements.info/en/destination/somalia/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "south-africa",
+      "iso2": "ZA",
+      "name": "South Africa",
+      "region": "southern-africa",
+      "url": "https://travelrequirements.info/data/destinations/south-africa.json",
+      "page": "https://travelrequirements.info/en/destination/south-africa/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "south-korea",
+      "iso2": "KR",
+      "name": "South Korea",
+      "region": "east-asia",
+      "url": "https://travelrequirements.info/data/destinations/south-korea.json",
+      "page": "https://travelrequirements.info/en/destination/south-korea/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-25"
+    },
+    {
+      "id": "south-sudan",
+      "iso2": "SS",
+      "name": "South Sudan",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/south-sudan.json",
+      "page": "https://travelrequirements.info/en/destination/south-sudan/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "spain",
+      "iso2": "ES",
+      "name": "Spain",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/spain.json",
+      "page": "https://travelrequirements.info/en/destination/spain/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "sri-lanka",
+      "iso2": "LK",
+      "name": "Sri Lanka",
+      "region": "south-asia",
+      "url": "https://travelrequirements.info/data/destinations/sri-lanka.json",
+      "page": "https://travelrequirements.info/en/destination/sri-lanka/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-08-25"
+    },
+    {
+      "id": "sudan",
+      "iso2": "SD",
+      "name": "Sudan",
+      "region": "north-africa",
+      "url": "https://travelrequirements.info/data/destinations/sudan.json",
+      "page": "https://travelrequirements.info/en/destination/sudan/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "suriname",
+      "iso2": "SR",
+      "name": "Suriname",
+      "region": "south-america",
+      "url": "https://travelrequirements.info/data/destinations/suriname.json",
+      "page": "https://travelrequirements.info/en/destination/suriname/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "sweden",
+      "iso2": "SE",
+      "name": "Sweden",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/sweden.json",
+      "page": "https://travelrequirements.info/en/destination/sweden/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "switzerland",
+      "iso2": "CH",
+      "name": "Switzerland",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/switzerland.json",
+      "page": "https://travelrequirements.info/en/destination/switzerland/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "syria",
+      "iso2": "SY",
+      "name": "Syria",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/syria.json",
+      "page": "https://travelrequirements.info/en/destination/syria/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "taiwan",
+      "iso2": "TW",
+      "name": "Taiwan",
+      "region": "east-asia",
+      "url": "https://travelrequirements.info/data/destinations/taiwan.json",
+      "page": "https://travelrequirements.info/en/destination/taiwan/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "tajikistan",
+      "iso2": "TJ",
+      "name": "Tajikistan",
+      "region": "central-asia",
+      "url": "https://travelrequirements.info/data/destinations/tajikistan.json",
+      "page": "https://travelrequirements.info/en/destination/tajikistan/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "tanzania",
+      "iso2": "TZ",
+      "name": "Tanzania",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/tanzania.json",
+      "page": "https://travelrequirements.info/en/destination/tanzania/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "thailand",
+      "iso2": "TH",
+      "name": "Thailand",
+      "region": "southeast-asia",
+      "url": "https://travelrequirements.info/data/destinations/thailand.json",
+      "page": "https://travelrequirements.info/en/destination/thailand/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-13"
+    },
+    {
+      "id": "timor-leste",
+      "iso2": "TL",
+      "name": "Timor-Leste",
+      "region": "southeast-asia",
+      "url": "https://travelrequirements.info/data/destinations/timor-leste.json",
+      "page": "https://travelrequirements.info/en/destination/timor-leste/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "togo",
+      "iso2": "TG",
+      "name": "Togo",
+      "region": "west-africa",
+      "url": "https://travelrequirements.info/data/destinations/togo.json",
+      "page": "https://travelrequirements.info/en/destination/togo/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "tonga",
+      "iso2": "TO",
+      "name": "Tonga",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/tonga.json",
+      "page": "https://travelrequirements.info/en/destination/tonga/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "trinidad-and-tobago",
+      "iso2": "TT",
+      "name": "Trinidad and Tobago",
+      "region": "caribbean",
+      "url": "https://travelrequirements.info/data/destinations/trinidad-and-tobago.json",
+      "page": "https://travelrequirements.info/en/destination/trinidad-and-tobago/",
+      "lastUpdated": "2026-10-15",
+      "oldestVerified": "2026-08-29"
+    },
+    {
+      "id": "tunisia",
+      "iso2": "TN",
+      "name": "Tunisia",
+      "region": "north-africa",
+      "url": "https://travelrequirements.info/data/destinations/tunisia.json",
+      "page": "https://travelrequirements.info/en/destination/tunisia/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "turkey",
+      "iso2": "TR",
+      "name": "Turkey",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/turkey.json",
+      "page": "https://travelrequirements.info/en/destination/turkey/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-25"
+    },
+    {
+      "id": "turkmenistan",
+      "iso2": "TM",
+      "name": "Turkmenistan",
+      "region": "central-asia",
+      "url": "https://travelrequirements.info/data/destinations/turkmenistan.json",
+      "page": "https://travelrequirements.info/en/destination/turkmenistan/",
+      "lastUpdated": "2026-10-22",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "tuvalu",
+      "iso2": "TV",
+      "name": "Tuvalu",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/tuvalu.json",
+      "page": "https://travelrequirements.info/en/destination/tuvalu/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "uganda",
+      "iso2": "UG",
+      "name": "Uganda",
+      "region": "east-africa",
+      "url": "https://travelrequirements.info/data/destinations/uganda.json",
+      "page": "https://travelrequirements.info/en/destination/uganda/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "ukraine",
+      "iso2": "UA",
+      "name": "Ukraine",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/ukraine.json",
+      "page": "https://travelrequirements.info/en/destination/ukraine/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "united-arab-emirates",
+      "iso2": "AE",
+      "name": "United Arab Emirates",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/united-arab-emirates.json",
+      "page": "https://travelrequirements.info/en/destination/united-arab-emirates/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-08-25"
+    },
+    {
+      "id": "united-kingdom",
+      "iso2": "GB",
+      "name": "United Kingdom",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/united-kingdom.json",
+      "page": "https://travelrequirements.info/en/destination/united-kingdom/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-04"
+    },
+    {
+      "id": "united-states",
+      "iso2": "US",
+      "name": "United States",
+      "region": "americas",
+      "url": "https://travelrequirements.info/data/destinations/united-states.json",
+      "page": "https://travelrequirements.info/en/destination/united-states/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-04"
+    },
+    {
+      "id": "uruguay",
+      "iso2": "UY",
+      "name": "Uruguay",
+      "region": "south-america",
+      "url": "https://travelrequirements.info/data/destinations/uruguay.json",
+      "page": "https://travelrequirements.info/en/destination/uruguay/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "uzbekistan",
+      "iso2": "UZ",
+      "name": "Uzbekistan",
+      "region": "central-asia",
+      "url": "https://travelrequirements.info/data/destinations/uzbekistan.json",
+      "page": "https://travelrequirements.info/en/destination/uzbekistan/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "vanuatu",
+      "iso2": "VU",
+      "name": "Vanuatu",
+      "region": "oceania",
+      "url": "https://travelrequirements.info/data/destinations/vanuatu.json",
+      "page": "https://travelrequirements.info/en/destination/vanuatu/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-02"
+    },
+    {
+      "id": "vatican-city",
+      "iso2": "VA",
+      "name": "Vatican City",
+      "region": "europe",
+      "url": "https://travelrequirements.info/data/destinations/vatican-city.json",
+      "page": "https://travelrequirements.info/en/destination/vatican-city/",
+      "lastUpdated": "2026-10-10",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "venezuela",
+      "iso2": "VE",
+      "name": "Venezuela",
+      "region": "south-america",
+      "url": "https://travelrequirements.info/data/destinations/venezuela.json",
+      "page": "https://travelrequirements.info/en/destination/venezuela/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-09-26"
+    },
+    {
+      "id": "vietnam",
+      "iso2": "VN",
+      "name": "Vietnam",
+      "region": "southeast-asia",
+      "url": "https://travelrequirements.info/data/destinations/vietnam.json",
+      "page": "https://travelrequirements.info/en/destination/vietnam/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-10-07"
+    },
+    {
+      "id": "yemen",
+      "iso2": "YE",
+      "name": "Yemen",
+      "region": "middle-east",
+      "url": "https://travelrequirements.info/data/destinations/yemen.json",
+      "page": "https://travelrequirements.info/en/destination/yemen/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-10-03"
+    },
+    {
+      "id": "zambia",
+      "iso2": "ZM",
+      "name": "Zambia",
+      "region": "southern-africa",
+      "url": "https://travelrequirements.info/data/destinations/zambia.json",
+      "page": "https://travelrequirements.info/en/destination/zambia/",
+      "lastUpdated": "2026-10-13",
+      "oldestVerified": "2026-08-26"
+    },
+    {
+      "id": "zimbabwe",
+      "iso2": "ZW",
+      "name": "Zimbabwe",
+      "region": "southern-africa",
+      "url": "https://travelrequirements.info/data/destinations/zimbabwe.json",
+      "page": "https://travelrequirements.info/en/destination/zimbabwe/",
+      "lastUpdated": "2026-10-12",
+      "oldestVerified": "2026-08-26"
+    }
+  ]
+}

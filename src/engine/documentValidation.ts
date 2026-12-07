@@ -39,6 +39,14 @@ export const DocumentRestrictionScopeSchema = z.enum([
   'physical_sticker_or_card_required',
 ]);
 
+export const ThirdCountryVisaSubcategorySchema = z.enum([
+  'tourist_visa',
+  'business_visa',
+  'multiple_entry_visa',
+  'residence_permit',
+  'other_recognized_document',
+]);
+
 /** 'EU' is allowed alongside normalized ISO-2 catalog codes for generic Schengen visas. */
 export const DocumentJurisdictionCodeSchema = z
   .string()
@@ -47,10 +55,12 @@ export const DocumentJurisdictionCodeSchema = z
 export const AdditionalTravelDocumentSchema = z.object({
   documentId: z.string().min(1),
   category: AdditionalDocumentCategorySchema,
+  visaSubcategory: ThirdCountryVisaSubcategorySchema.nullable().optional(),
   issuingJurisdiction: DocumentJurisdictionCodeSchema,
   documentType: z.string().min(1),
   validityStatus: DocumentValidityStatusSchema,
   expiryDate: IsoDateSchema.nullable().optional(),
+  documentValidityMode: z.enum(['assume_6_months', 'custom_expiry']).optional(),
   entryAllowance: DocumentEntryAllowanceSchema.nullable().optional(),
   previouslyUsed: z.boolean().nullable().optional(),
   restrictions: z.array(DocumentRestrictionScopeSchema).optional(),
@@ -66,6 +76,11 @@ export const DocumentRuleRecordSchema = z
     acceptedDocumentCategories: z
       .array(AdditionalDocumentCategorySchema)
       .min(1, 'acceptedDocumentCategories must include at least one category'),
+    recognizedVisaSubcategories: z
+      .array(ThirdCountryVisaSubcategorySchema)
+      .min(1)
+      .nullable()
+      .optional(),
     acceptedIssuingJurisdictions: z
       .array(DocumentJurisdictionCodeSchema)
       .min(1, 'acceptedIssuingJurisdictions must include at least one jurisdiction'),
@@ -82,14 +97,17 @@ export const DocumentRuleRecordSchema = z
     requiresPreviouslyUsed: z.boolean(),
     disallowsTransitOnly: z.boolean(),
     requiresPhysicalDocument: z.boolean(),
+    requiresValidAtArrival: z.boolean().optional(),
     minDocumentValidityDays: z.number().int().nonnegative().nullable(),
     minDocumentValidityNotes: z.string().nullable(),
     requiredResidenceJurisdictions: z
       .array(DocumentJurisdictionCodeSchema)
       .min(1)
       .nullable(),
+    purposeOfTravel: z.literal('short_term_tourism_visitor').optional(),
     category: VisaCategorySchema,
     maxStayDays: z.number().int().positive().nullable(),
+    stayUnit: z.enum(['days', 'months', 'unlimited', 'unspecified']).optional(),
     stayPeriodNotes: z.string().nullable(),
     confidenceStatus: ConfidenceStatusSchema,
     conditions: z.array(z.string()),
@@ -99,6 +117,17 @@ export const DocumentRuleRecordSchema = z
     effectiveFrom: IsoDateSchema,
     effectiveUntil: IsoDateSchema.nullable(),
     lastVerifiedAt: IsoDateSchema.nullable(),
+    lastChangedAt: IsoDateSchema.nullable().optional(),
+    datasetVersion: z.string().min(1).nullable().optional(),
+    provenance: z
+      .object({
+        tier: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+        provider: z.string().min(1),
+        methodology: z.string().min(1),
+        license: z.string().nullable().optional(),
+      })
+      .nullable()
+      .optional(),
     notes: z.string().nullable(),
   })
   .superRefine((rule, ctx) => {
@@ -146,6 +175,7 @@ export const DocumentRuleBundleSchema = z
   .object({
     schemaVersion: z.literal('1.0'),
     generatedAt: z.string().min(1),
+    datasetVersion: z.string().min(1).optional(),
     rules: z.array(DocumentRuleRecordSchema),
   })
   .superRefine((bundle, ctx) => {

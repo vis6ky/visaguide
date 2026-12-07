@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
 import {
+  CombinedEligibilityResolver,
   EligibilityEngine,
   GlobalVisaDataService,
+  PassportEligibilityEngine,
   PassportRuleRepository,
+  ResidenceEligibilityEngine,
   StaticDocumentRuleRepository,
   StaticResidenceRuleRepository,
+  ThirdCountryVisaEligibilityEngine,
   type AdditionalTravelDocument,
   type EligibilityEvaluationSummary,
   type GlobalDatasetSnapshot,
@@ -14,6 +18,7 @@ import {
   type RefreshResult,
   type ResidencePermitProfile,
   type SourceRegistryRecord,
+  type TravelPurposeScope,
 } from './engine';
 import { loadGeospatialData, type LoadedGeospatialData } from './lib/geo/loadBoundaries';
 import type { NormalizedCountryProperties } from './lib/geo/normalizeCountry';
@@ -42,12 +47,14 @@ import { AdminGovernanceModal } from './components/AdminGovernanceModal';
 export interface AppProps {
   initialGeoData?: LoadedGeospatialData;
   eligibilityEngine?: EligibilityEngine;
+  combinedResolver?: CombinedEligibilityResolver;
   enableVisualTestMode?: boolean;
 }
 
 export default function App({
   initialGeoData,
   eligibilityEngine: injectedEngine,
+  combinedResolver: injectedResolver,
   enableVisualTestMode = false,
 }: AppProps = {}) {
   const mapHandleRef = useRef<WorldMapHandle>(null);
@@ -65,6 +72,8 @@ export default function App({
     residenceIso2: null,
     residencePermit: null,
     additionalDocuments: [],
+    purposeOfTravel: 'short_term_tourism_visitor',
+    plannedStayDays: null,
   });
   const [overlayMode, setOverlayMode] = useState<VisualOverlayMode>('neutral');
   const [activeFilterCategory, setActiveFilterCategory] =
@@ -72,7 +81,6 @@ export default function App({
   const [selectedCountry, setSelectedCountry] =
     useState<NormalizedCountryProperties | null>(null);
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
-  const [mobileProfileOpen, setMobileProfileOpen] = useState(false);
   const [, setLastBenchmark] = useState<MapPerformanceSample | null>(null);
 
   const [evaluationSummary, setEvaluationSummary] =
@@ -90,8 +98,10 @@ export default function App({
   >({});
   const [governanceOpen, setGovernanceOpen] = useState(false);
   const [governanceRevision, setGovernanceRevision] = useState(0);
+  const [isMobileProfileOpen, setIsMobileProfileOpen] = useState(false);
   const citizenshipRef = useRef<string | null>(profile.citizenshipIso2);
   citizenshipRef.current = profile.citizenshipIso2;
+  const evalSeqRef = useRef(0);
 
   const fetchBoundaries = useCallback(async () => {
     setIsLoading(true);
@@ -116,30 +126,43 @@ export default function App({
     }
   }, [initialGeoData, fetchBoundaries]);
 
-  const engine = useMemo(() => {
+  const evaluator = useMemo<CombinedEligibilityResolver | EligibilityEngine>(() => {
+    if (injectedResolver) return injectedResolver;
     if (injectedEngine) return injectedEngine;
     const validCodes = geoData
       ? new Set(geoData.catalog.map((c) => c.countryCode))
       : undefined;
-    return new EligibilityEngine(
+    const passportEngine = new PassportEligibilityEngine(
       new PassportRuleRepository({
         basePath: '/data/rules/passports',
         validCountryCodes: validCodes,
-      }),
-      new StaticResidenceRuleRepository({
+      })
+    );
+    const residenceEngine = new ResidenceEligibilityEngine({
+      repository: new StaticResidenceRuleRepository({
         bundleUrl: '/data/rules/residence/index.json',
         validCountryCodes: validCodes,
       }),
-      new StaticDocumentRuleRepository({
+    });
+    const thirdCountryVisaEngine = new ThirdCountryVisaEligibilityEngine({
+      repository: new StaticDocumentRuleRepository({
         bundleUrl: '/data/rules/documents/index.json',
         validCountryCodes: validCodes,
-      })
-    );
-  }, [injectedEngine, geoData]);
+      }),
+    });
+    return new CombinedEligibilityResolver({
+      passportEngine,
+      residenceEngine,
+      thirdCountryVisaEngine,
+    });
+  }, [injectedResolver, injectedEngine, geoData]);
 
   const dataService = useMemo(
-    () => new GlobalVisaDataService({ engine }),
-    [engine]
+    () =>
+      evaluator instanceof CombinedEligibilityResolver
+        ? new GlobalVisaDataService({ resolver: evaluator })
+        : new GlobalVisaDataService({ engine: evaluator }),
+    [evaluator]
   );
 
   useEffect(() => {
@@ -159,15 +182,18 @@ export default function App({
     [geoData]
   );
 
-  // Recalculate eligibility whenever citizenship, passport validity, residence, permit attributes, or additional documents change
+  // Recalculate eligibility whenever citizenship, passport validity, residence, permit attributes, third-country docs, travel purpose, or planned stay change
   const runEvaluation = useCallback(
     async (
       citizenshipIso2: string | null,
       passportValidity: PassportValidityProfile | null,
       residenceIso2: string | null,
       residencePermit: ResidencePermitProfile | null,
-      additionalDocuments: AdditionalTravelDocument[]
+      additionalDocuments: AdditionalTravelDocument[],
+      purposeOfTravel: TravelPurposeScope = 'short_term_tourism_visitor',
+      plannedStayDays: number | null = null
     ) => {
+      const seq = ++evalSeqRef.current;
       if (!geoData || !citizenshipIso2) {
         setEvaluationSummary(null);
         setDatasetSnapshot(null);
@@ -180,7 +206,7 @@ export default function App({
       setIsEvaluatingRules(true);
       setRuleError(null);
       try {
-        const bundle = await engine.getPassportBundle(citizenshipIso2);
+        const bundle = await evaluator.getPassportBundle(citizenshipIso2);
         const snapshot = await dataService.loadCitizenshipDataset(
           {
             citizenshipCode: citizenshipIso2,
@@ -188,14 +214,18 @@ export default function App({
             residenceCode: residenceIso2,
             residencePermit,
             additionalDocuments,
+            purposeOfTravel,
+            plannedStayDays,
           },
           destinationCodes,
           bundle
         );
+        if (seq !== evalSeqRef.current) return;
         setActiveBundle(bundle);
         setDatasetSnapshot(snapshot);
         setEvaluationSummary(snapshot.summary);
       } catch (err) {
+        if (seq !== evalSeqRef.current) return;
         setEvaluationSummary(null);
         setDatasetSnapshot(null);
         setActiveBundle(null);
@@ -205,14 +235,17 @@ export default function App({
             : 'Failed to load or validate visa rules.'
         );
       } finally {
-        setIsEvaluatingRules(false);
+        if (seq === evalSeqRef.current) {
+          setIsEvaluatingRules(false);
+        }
       }
     },
-    [geoData, engine, dataService, destinationCodes]
+    [geoData, evaluator, dataService, destinationCodes]
   );
 
   useEffect(() => {
     let cancelled = false;
+    const seq = ++evalSeqRef.current;
     const execute = async () => {
       if (!geoData || !profile.citizenshipIso2) {
         setEvaluationSummary(null);
@@ -224,7 +257,7 @@ export default function App({
       setIsEvaluatingRules(true);
       setRuleError(null);
       try {
-        const bundle = await engine.getPassportBundle(profile.citizenshipIso2);
+        const bundle = await evaluator.getPassportBundle(profile.citizenshipIso2);
         const snapshot = await dataService.loadCitizenshipDataset(
           {
             citizenshipCode: profile.citizenshipIso2,
@@ -232,17 +265,20 @@ export default function App({
             residenceCode: profile.residenceIso2,
             residencePermit: profile.residencePermit ?? null,
             additionalDocuments: profile.additionalDocuments ?? [],
+            purposeOfTravel:
+              profile.purposeOfTravel ?? 'short_term_tourism_visitor',
+            plannedStayDays: profile.plannedStayDays ?? null,
           },
           destinationCodes,
           bundle
         );
-        if (!cancelled) {
+        if (!cancelled && seq === evalSeqRef.current) {
           setActiveBundle(bundle);
           setDatasetSnapshot(snapshot);
           setEvaluationSummary(snapshot.summary);
         }
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && seq === evalSeqRef.current) {
           setEvaluationSummary(null);
           setDatasetSnapshot(null);
           setActiveBundle(null);
@@ -253,7 +289,7 @@ export default function App({
           );
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && seq === evalSeqRef.current) {
           setIsEvaluatingRules(false);
         }
       }
@@ -264,7 +300,7 @@ export default function App({
     };
   }, [
     geoData,
-    engine,
+    evaluator,
     dataService,
     destinationCodes,
     governanceRevision,
@@ -273,6 +309,8 @@ export default function App({
     profile.residenceIso2,
     profile.residencePermit,
     profile.additionalDocuments,
+    profile.purposeOfTravel,
+    profile.plannedStayDays,
   ]);
 
   // Compute map visual states independently of projection mode
@@ -324,6 +362,7 @@ export default function App({
         eta: 0,
         more_information_required: 0,
         visa_required: 0,
+        no_admission: 0,
         unknown: 0,
       };
     }
@@ -381,9 +420,21 @@ export default function App({
 
   const handleChangePassportValidity = useCallback(
     (passportValidity: PassportValidityProfile | null) => {
+      const nextValidityMode =
+        passportValidity?.documentValidityMode ?? 'assume_6_months';
       setProfile((prev) => ({
         ...prev,
         passportValidity,
+        residencePermit: prev.residencePermit
+          ? {
+              ...prev.residencePermit,
+              documentValidityMode: nextValidityMode,
+            }
+          : null,
+        additionalDocuments: (prev.additionalDocuments ?? []).map((doc) => ({
+          ...doc,
+          documentValidityMode: nextValidityMode,
+        })),
       }));
     },
     []
@@ -399,6 +450,8 @@ export default function App({
             permitType: null,
             statusCategory: null,
             expiryDate: null,
+            documentValidityMode:
+              prev.passportValidity?.documentValidityMode ?? 'assume_6_months',
             confirmedValidityDays: null,
             maxRemainingValidityDays: null,
             progressiveMode: true,
@@ -422,7 +475,16 @@ export default function App({
     (doc: AdditionalTravelDocument) => {
       setProfile((prev) => ({
         ...prev,
-        additionalDocuments: [...(prev.additionalDocuments ?? []), doc],
+        additionalDocuments: [
+          ...(prev.additionalDocuments ?? []),
+          {
+            ...doc,
+            documentValidityMode:
+              doc.documentValidityMode ??
+              prev.passportValidity?.documentValidityMode ??
+              'assume_6_months',
+          },
+        ],
       }));
     },
     []
@@ -453,6 +515,23 @@ export default function App({
     setProfile((prev) => ({
       ...prev,
       additionalDocuments: [],
+    }));
+  }, []);
+
+  const handleChangePurposeOfTravel = useCallback(
+    (purposeOfTravel: TravelPurposeScope) => {
+      setProfile((prev) => ({
+        ...prev,
+        purposeOfTravel,
+      }));
+    },
+    []
+  );
+
+  const handleChangePlannedStayDays = useCallback((plannedStayDays: number | null) => {
+    setProfile((prev) => ({
+      ...prev,
+      plannedStayDays,
     }));
   }, []);
 
@@ -487,6 +566,9 @@ export default function App({
               residenceCode: profile.residenceIso2,
               residencePermit: profile.residencePermit ?? null,
               additionalDocuments: profile.additionalDocuments ?? [],
+              purposeOfTravel:
+                profile.purposeOfTravel ?? 'short_term_tourism_visitor',
+              plannedStayDays: profile.plannedStayDays ?? null,
             },
             destinationCodes,
             activeBundle
@@ -509,6 +591,8 @@ export default function App({
       profile.residenceIso2,
       profile.residencePermit,
       profile.additionalDocuments,
+      profile.purposeOfTravel,
+      profile.plannedStayDays,
       activeBundle,
       dataService,
       geoData,
@@ -538,11 +622,24 @@ export default function App({
   ]);
 
   const handleGovernanceMutation = useCallback(
-    (mutatedPassportCode?: string) => {
-      engine.invalidatePassport(mutatedPassportCode);
+    (mutatedPassportCode?: string, mutatedLayer?: 'passport' | 'residence' | 'third_country_visa') => {
+      if (evaluator instanceof CombinedEligibilityResolver) {
+        if (!mutatedLayer) {
+          evaluator.clearCache();
+        } else if (mutatedLayer === 'residence') {
+          evaluator.invalidateResidence();
+        } else if (mutatedLayer === 'third_country_visa') {
+          evaluator.invalidateDocuments();
+        } else {
+          evaluator.invalidatePassport(mutatedPassportCode);
+        }
+      } else {
+        evaluator.invalidatePassport(mutatedPassportCode);
+      }
+      dataService.clearCache();
       setGovernanceRevision((v) => v + 1);
     },
-    [engine]
+    [evaluator, dataService]
   );
 
   const handleResetProfile = useCallback(() => {
@@ -552,6 +649,8 @@ export default function App({
       residenceIso2: null,
       residencePermit: null,
       additionalDocuments: [],
+      purposeOfTravel: 'short_term_tourism_visitor',
+      plannedStayDays: null,
     });
     setEvaluationSummary(null);
     setDatasetSnapshot(null);
@@ -642,7 +741,9 @@ export default function App({
                   profile.passportValidity ?? null,
                   profile.residenceIso2,
                   profile.residencePermit ?? null,
-                  profile.additionalDocuments ?? []
+                  profile.additionalDocuments ?? [],
+                  profile.purposeOfTravel ?? 'short_term_tourism_visitor',
+                  profile.plannedStayDays ?? null
                 )
               }
               className="shrink-0 font-semibold text-red-800 hover:underline"
@@ -668,31 +769,10 @@ export default function App({
         </div>
       )}
 
-      {/* Top Overlay HUD */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-3 p-3 md:p-4">
-        <div className="flex items-start gap-2">
-          <TravelProfilePanel
-            catalog={geoData.catalog}
-            profile={profile}
-            overlayMode={overlayMode}
-            isEvaluating={isEvaluatingRules}
-            allowVisualTestMode={enableVisualTestMode}
-            isMobileOpen={mobileProfileOpen}
-            onSetMobileOpen={setMobileProfileOpen}
-            onChangeCitizenship={handleChangeCitizenship}
-            onChangeResidence={handleChangeResidence}
-            onChangePassportValidity={handleChangePassportValidity}
-            onAddAdditionalDocument={handleAddAdditionalDocument}
-            onUpdateAdditionalDocument={handleUpdateAdditionalDocument}
-            onRemoveAdditionalDocument={handleRemoveAdditionalDocument}
-            onClearAdditionalDocuments={handleClearAdditionalDocuments}
-            onChangeOverlayMode={setOverlayMode}
-            onResetProfile={handleResetProfile}
-          />
-        </div>
-
+      {/* Top Map Toolbar */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-end p-3 md:p-4">
         <div
-          className={`flex flex-1 justify-end transition-transform duration-200 ${
+          className={`flex justify-end transition-transform duration-200 ${
             selectedCountry ? 'md:mr-[416px]' : ''
           }`}
         >
@@ -712,10 +792,36 @@ export default function App({
         </div>
       </div>
 
-      {/* Bottom-Left Floating Category Legend */}
+      {/* Travel Profile Sidebar (Left) */}
+      <div className="pointer-events-none fixed top-3 left-3 z-30 flex flex-col gap-3 md:top-4 md:left-4">
+        <TravelProfilePanel
+          catalog={geoData.catalog}
+          profile={profile}
+          activePhase={evaluationSummary?.activePhase ?? evaluator.getPhaseMode()}
+          overlayMode={overlayMode}
+          isEvaluating={isEvaluatingRules}
+          allowVisualTestMode={enableVisualTestMode}
+          isMobileOpen={isMobileProfileOpen}
+          onSetMobileOpen={setIsMobileProfileOpen}
+          onChangeCitizenship={handleChangeCitizenship}
+          onChangeResidence={handleChangeResidence}
+          onChangeResidencePermit={handleChangeResidencePermit}
+          onChangePassportValidity={handleChangePassportValidity}
+          onAddAdditionalDocument={handleAddAdditionalDocument}
+          onUpdateAdditionalDocument={handleUpdateAdditionalDocument}
+          onRemoveAdditionalDocument={handleRemoveAdditionalDocument}
+          onClearAdditionalDocuments={handleClearAdditionalDocuments}
+          onChangePurposeOfTravel={handleChangePurposeOfTravel}
+          onChangePlannedStayDays={handleChangePlannedStayDays}
+          onChangeOverlayMode={setOverlayMode}
+          onResetProfile={handleResetProfile}
+        />
+      </div>
+
+      {/* Eligibility Legend: Bottom Bar */}
       <div
-        className={`pointer-events-none fixed bottom-3 left-3 right-3 z-20 flex justify-start md:right-auto md:bottom-4 md:left-4 ${
-          selectedCountry ? 'hidden md:flex' : 'flex'
+        className={`pointer-events-none fixed bottom-3 inset-x-3 z-20 flex justify-center transition-all duration-200 md:bottom-4 md:left-[364px] md:right-4 ${
+          selectedCountry ? 'hidden md:flex md:mr-[416px]' : 'flex'
         }`}
       >
         <CategoryLegend

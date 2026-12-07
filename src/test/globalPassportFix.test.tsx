@@ -165,7 +165,7 @@ describe('Critical Global Passport Functionality Fix — All 199 Passports', () 
           ['US', 'visa_required'],
           ['GB', 'visa_required'],
           ['FR', 'visa_required'],
-          ['PH', 'more_information_required'],
+          ['PH', 'visa_free'],
         ],
       },
       {
@@ -184,7 +184,9 @@ describe('Critical Global Passport Functionality Fix — All 199 Passports', () 
           ['TW', 'visa_required'],
           ['MX', 'visa_required'],
           ['ZA', 'visa_required'],
-          ['TD', 'unknown'],
+          ['TD', 'visa_free'],
+          ['SS', 'unknown'],
+          ['KP', 'unknown'],
         ],
       },
       {
@@ -200,7 +202,8 @@ describe('Critical Global Passport Functionality Fix — All 199 Passports', () 
           ['IN', 'evisa'],
           ['ID', 'visa_on_arrival'],
           ['FR', 'more_information_required'],
-          ['TD', 'unknown'],
+          ['TD', 'no_admission'],
+          ['KP', 'unknown'],
         ],
       },
       {
@@ -228,8 +231,8 @@ describe('Critical Global Passport Functionality Fix — All 199 Passports', () 
           ['GB', 'eta'],
           ['RU', 'evisa'],
           ['IN', 'evisa'],
-          ['PH', 'more_information_required'],
-          ['MO', 'more_information_required'],
+          ['PH', 'visa_free'],
+          ['MO', 'visa_free'],
         ],
       },
       {
@@ -306,7 +309,9 @@ describe('Critical Global Passport Functionality Fix — All 199 Passports', () 
           ['IL', 'eta'],
           ['US', 'visa_required'],
           ['FR', 'more_information_required'],
-          ['TD', 'unknown'],
+          ['TD', 'evisa'],
+          ['EG', 'unknown'],
+          ['KP', 'unknown'],
         ],
       },
       {
@@ -317,7 +322,9 @@ describe('Critical Global Passport Functionality Fix — All 199 Passports', () 
           ['DE', 'visa_required'],
           ['US', 'visa_required'],
           ['GB', 'visa_required'],
-          ['TD', 'unknown'],
+          ['TD', 'evisa'],
+          ['EG', 'unknown'],
+          ['KP', 'unknown'],
         ],
       },
       {
@@ -327,7 +334,9 @@ describe('Critical Global Passport Functionality Fix — All 199 Passports', () 
           ['MV', 'visa_on_arrival'],
           ['DE', 'visa_required'],
           ['FR', 'visa_required'],
-          ['TD', 'unknown'],
+          ['TD', 'evisa'],
+          ['EG', 'unknown'],
+          ['KP', 'unknown'],
         ],
       },
     ];
@@ -387,7 +396,7 @@ describe('Critical Global Passport Functionality Fix — All 199 Passports', () 
     expect(screen.getByRole('complementary', { name: /Details for France/i })).toHaveTextContent(/Visa required/i);
 
     // Add US Visa on India -> MX asks condition, TW becomes eta
-    const visaInput = screen.getByLabelText(/Other Valid Visas \(Optional\)/i);
+    const visaInput = screen.getByLabelText(/Other valid visas or residence permits/i);
     fireEvent.focus(visaInput);
     fireEvent.click(screen.getByRole('button', { name: /United States visa/i }));
     fireEvent.keyDown(visaInput, { key: 'Escape' });
@@ -410,7 +419,7 @@ describe('Critical Global Passport Functionality Fix — All 199 Passports', () 
       /More information required/i
     );
     expect(screen.getByLabelText('Visa eligibility color legend')).toHaveTextContent(
-      /Partial Tier 1\/2 official verification/i
+      /37 Grey destinations reflect unverified, conflicting, or unavailable official rules/i
     );
 
     // Clear US Visa before remaining switches
@@ -425,21 +434,22 @@ describe('Critical Global Passport Functionality Fix — All 199 Passports', () 
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:US`)?.category).toBe('eta');
     expect(screen.getByRole('complementary', { name: /Details for France/i })).toHaveTextContent(/Visa-free/i);
 
-    // 4. Switch to US -> CA visa_free, BR evisa, CN visa_required; inspect unverified Chad (TD) displays Tier-3 candidate cleanly
+    // 4. Switch to US -> CA visa_free, BR evisa, CN visa_required, TD no_admission; inspect secondary-only North Korea (KP) displays Tier-3 candidate cleanly
     await selectPassport('United States', /United States of America\s*US$/i);
     await waitFor(() => {
       expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:BR`)?.category).toBe('evisa');
     });
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:CA`)?.category).toBe('visa_free');
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:CN`)?.category).toBe('visa_required');
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:TD`)?.category).toBe('no_admission');
 
     mockMapControl.queryRenderedFeatures.mockReturnValueOnce([]);
     mockMapControl.emit(`click:${COUNTRIES_FILL_LAYER_ID}`, {
       point: { x: 260, y: 200 },
-      features: [{ properties: { countryCode: 'TD' }, id: 'TD' }],
+      features: [{ properties: { countryCode: 'KP' }, id: 'KP' }],
     });
     await waitFor(() => {
-      expect(screen.getByRole('complementary', { name: /Details for Chad/i })).toBeInTheDocument();
+      expect(screen.getByRole('complementary', { name: /Details for North Korea/i })).toBeInTheDocument();
     });
     expect(
       screen.getByLabelText('Unverified Tier 3 research candidate')

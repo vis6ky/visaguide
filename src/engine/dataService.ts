@@ -1,3 +1,4 @@
+import type { CombinedEligibilityResolver } from './combinedEligibilityResolver';
 import type { EligibilityEngine } from './engine';
 import { getTodayIsoDate } from './engine';
 import { classifyRecordFreshness } from './freshness';
@@ -63,7 +64,8 @@ export interface GlobalDatasetSnapshot {
 }
 
 export interface GlobalVisaDataServiceOptions {
-  engine: EligibilityEngine;
+  engine?: EligibilityEngine;
+  resolver?: CombinedEligibilityResolver;
   fetchImpl?: typeof fetch;
   sourcesUrl?: string;
   refreshApiUrl?: string;
@@ -76,7 +78,8 @@ export interface GlobalVisaDataServiceOptions {
 const DEFAULT_COOLDOWN_MS = 30_000;
 
 export class GlobalVisaDataService {
-  private readonly engine: EligibilityEngine;
+  private readonly engine?: EligibilityEngine;
+  private readonly resolver?: CombinedEligibilityResolver;
   private readonly fetchImpl?: typeof fetch;
   private readonly sourcesUrl: string;
   private readonly refreshApiUrl: string;
@@ -91,7 +94,11 @@ export class GlobalVisaDataService {
   private inFlightRefreshes = new Map<string, Promise<RefreshResult>>();
 
   constructor(options: GlobalVisaDataServiceOptions) {
+    if (!options.resolver && !options.engine) {
+      throw new Error('GlobalVisaDataService requires either a CombinedEligibilityResolver or EligibilityEngine.');
+    }
     this.engine = options.engine;
+    this.resolver = options.resolver;
     this.fetchImpl =
       options.fetchImpl ??
       (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : undefined);
@@ -108,7 +115,9 @@ export class GlobalVisaDataService {
     this.pendingUpdatesCache.clear();
     this.lastRefreshTimestamp.clear();
     this.inFlightRefreshes.clear();
-    this.engine.clearCache();
+    this.engine?.clearCache();
+    this.resolver?.invalidatePassport();
+    this.resolver?.clearCache();
   }
 
   public seedPendingUpdate(update: PendingRuleUpdate): void {
@@ -147,8 +156,11 @@ export class GlobalVisaDataService {
     bundle: PassportRuleBundle | null,
     evaluationDate: string = getTodayIsoDate()
   ): Promise<GlobalDatasetSnapshot> {
+    const evaluatePromise = this.resolver
+      ? this.resolver.evaluateProfile(profile, destinationCodes, evaluationDate)
+      : this.engine!.evaluateProfile(profile, destinationCodes, evaluationDate);
     const [summary, sourceBundle] = await Promise.all([
-      this.engine.evaluateProfile(profile, destinationCodes, evaluationDate),
+      evaluatePromise,
       this.getSourceRegistry(),
     ]);
 
@@ -212,7 +224,10 @@ export class GlobalVisaDataService {
       pendingByPair: new Map(this.pendingUpdatesCache),
       freshnessCounts,
       latestVerifiedAt,
-      datasetVersion: bundle?.datasetVersion ?? 'v2.3.0',
+      datasetVersion:
+        bundle?.datasetVersion ??
+        summary.ruleVersions?.passportDatasetVersion ??
+        'v2.6.0',
       staleCount: freshnessCounts.stale + freshnessCounts.verification_due,
     };
   }
@@ -405,6 +420,7 @@ const ELIGIBILITY_KEYWORDS: Array<{ category: VisaCategory; keywords: string[]; 
     label: 'More information required',
   },
   { category: 'visa_required', keywords: ['visa required', 'embassy visa', 'consular'], label: 'Visa required' },
+  { category: 'no_admission', keywords: ['no admission', 'banned', 'entry prohibited', 'no entry'], label: 'No admission' },
   { category: 'unknown', keywords: ['unknown', 'unverified', 'grey'], label: 'Unknown / Unverified' },
 ];
 

@@ -156,8 +156,8 @@ describe('Phase 2.3 — Global Visa Database, Sources, Dynamic Retrieval & Gover
       snapshots: Array<{ versionId: string }>;
       auditHistory: Array<{ auditId: string }>;
     };
-    expect(versions.currentVersion).toBe('v2.5.0');
-    expect(versions.snapshots.map((s) => s.versionId)).toContain('v2.5.0');
+    expect(versions.currentVersion).toBe('v2.6.0');
+    expect(versions.snapshots.map((s) => s.versionId)).toContain('v2.6.0');
     expect(versions.auditHistory.length).toBeGreaterThanOrEqual(1);
   });
 
@@ -197,14 +197,16 @@ describe('Phase 2.3 — Global Visa Database, Sources, Dynamic Retrieval & Gover
           snapshot.summary.counts.unknown
       ).toBe(241);
 
-      // Partial-coverage passports (AE, BR, CU) verify multilateral/bilateral Tier-1 rules (self, MV, EU)
-      // while keeping all remaining unverified Tier-3 baseline & missing records strictly grey/unknown
+      // After v2.6.0 global ingestion, AE/BR/CU achieve >=195 verified rules while keeping
+      // secondary-source-only, MIT seed rows, and uncovered territories strictly grey/unknown
       if (['AE', 'BR', 'CU'].includes(passportCode)) {
-        expect(snapshot.summary.confirmedOfficialCount).toBeGreaterThan(0);
-        expect(snapshot.summary.counts.unknown).toBeGreaterThanOrEqual(140);
+        expect(snapshot.summary.confidenceDistribution.verified_official).toBeGreaterThanOrEqual(190);
+        expect(snapshot.summary.confirmedOfficialCount).toBeGreaterThanOrEqual(150);
+        expect(snapshot.summary.counts.unknown).toBeLessThanOrEqual(50);
+        expect(snapshot.summary.counts.unknown).toBeGreaterThanOrEqual(35);
         expect(snapshot.summary.results.get(passportCode)?.category).toBe('visa_free');
         expect(snapshot.summary.results.get('MV')?.category).toBe('visa_on_arrival');
-        expect(snapshot.summary.results.get('TD')?.category).toBe('unknown');
+        expect(snapshot.summary.results.get('KP')?.category).toBe('unknown');
         expect(snapshot.freshnessCounts.unverified).toBeGreaterThan(0);
         expect(snapshot.freshnessCounts.no_data_available).toBeGreaterThan(0);
       }
@@ -550,7 +552,7 @@ describe('Phase 2.3 — Global Visa Database, Sources, Dynamic Retrieval & Gover
         '/api/admin/updates',
         {
           passportCode: 'AE',
-          destinationCode: 'TD',
+          destinationCode: 'SS',
           sourceId: tier3SourceId,
           proposedCategory: 'visa_free',
           proposedMaxStayDays: 30,
@@ -586,7 +588,7 @@ describe('Phase 2.3 — Global Visa Database, Sources, Dynamic Retrieval & Gover
         '/api/admin/updates',
         {
           passportCode: 'AE',
-          destinationCode: 'TD',
+          destinationCode: 'SS',
           sourceId: 'src_in_mea_vffin',
           proposedCategory: 'visa_required',
           proposedMaxStayDays: null,
@@ -606,15 +608,15 @@ describe('Phase 2.3 — Global Visa Database, Sources, Dynamic Retrieval & Gover
         { Authorization: `Bearer ${token}` }
       );
       expect(approveRes.status).toBe(200);
-      expect(approveRes.json.versionId).toBe('v2.5.1');
+      expect(approveRes.json.versionId).toBe('v2.6.1');
 
       // Live /api/passports/AE now includes the approved official rule override
       const aeLive = await sendHttpJson(server, 'GET', '/api/passports/AE');
       expect(aeLive.status).toBe(200);
       const aeRules = aeLive.json.rules as PassportRuleRecord[];
-      const tdOverride = aeRules.find((r) => r.destinationCode === 'TD')!;
-      expect(tdOverride.confidenceStatus).toBe('verified_official');
-      expect(tdOverride.category).toBe('visa_required');
+      const ssOverride = aeRules.find((r) => r.destinationCode === 'SS')!;
+      expect(ssOverride.confidenceStatus).toBe('verified_official');
+      expect(ssOverride.category).toBe('visa_required');
 
       // Source status toggle
       const toggleSrc = await sendHttpJson(
@@ -626,20 +628,20 @@ describe('Phase 2.3 — Global Visa Database, Sources, Dynamic Retrieval & Gover
       );
       expect(toggleSrc.status).toBe(200);
 
-      // Rollback to baseline v2.4.0 restores prior state and bumps version snapshot
+      // Rollback to baseline v2.6.0 restores prior state and bumps version snapshot
       const rollbackRes = await sendHttpJson(
         server,
         'POST',
         '/api/admin/versions/rollback',
-        { versionId: 'v2.5.0' },
+        { versionId: 'v2.6.0' },
         { Authorization: `Bearer ${token}` }
       );
       expect(rollbackRes.status).toBe(200);
-      expect(rollbackRes.json.versionId).toBe('v2.5.2');
+      expect(rollbackRes.json.versionId).toBe('v2.6.2');
 
       const aeRolledBack = await sendHttpJson(server, 'GET', '/api/passports/AE');
       const rolledRules = aeRolledBack.json.rules as PassportRuleRecord[];
-      expect(rolledRules.find((r) => r.destinationCode === 'TD')!.confidenceStatus).toBe(
+      expect(rolledRules.find((r) => r.destinationCode === 'SS')!.confidenceStatus).toBe(
         'partially_verified'
       );
     } finally {
@@ -665,6 +667,7 @@ describe('Phase 2.3 — Global Visa Database, Sources, Dynamic Retrieval & Gover
             eta: 4,
             more_information_required: 0,
             visa_required: 120,
+            no_admission: 0,
             unknown: 16,
           }}
           overlayMode="engine"

@@ -61,16 +61,51 @@ export class StaticDocumentRuleRepository implements DocumentRuleRepository {
     if (this.customLoader) {
       rawPayload = await this.customLoader();
     } else {
-      const response = await fetch(this.bundleUrl);
-      if (response.status === 404) {
-        return null;
+      if (this.bundleUrl === '/data/rules/documents/index.json') {
+        try {
+          const liveResponse = await fetch('/api/visa/documents');
+          const contentType = liveResponse.headers?.get?.('content-type') ?? '';
+          if (liveResponse.ok && contentType.includes('application/json')) {
+            rawPayload = await liveResponse.json();
+            return rawPayload === null
+              ? null
+              : validateDocumentBundle(rawPayload, this.validCountryCodes);
+          }
+        } catch {
+          // Fall back to static bundle when governance server is absent
+        }
       }
-      if (!response.ok) {
-        throw new Error(
-          `Failed to load document eligibility rules (HTTP ${response.status})`
-        );
+
+      try {
+        const fs = await import('fs');
+        const path = await import('path');
+        const candidates = [
+          this.bundleUrl,
+          path.resolve(process.cwd(), 'public', this.bundleUrl.replace(/^\//, '')),
+          path.resolve(process.cwd(), this.bundleUrl.replace(/^\//, '')),
+        ];
+        for (const candidate of candidates) {
+          if (fs.existsSync(candidate)) {
+            rawPayload = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+            break;
+          }
+        }
+      } catch {
+        // ignore
       }
-      rawPayload = await response.json();
+
+      if (rawPayload === null && !this.bundleUrl.startsWith('/')) {
+        const response = await fetch(this.bundleUrl);
+        if (response.status === 404) {
+          return null;
+        }
+        if (!response.ok) {
+          throw new Error(
+            `Failed to load document eligibility rules (HTTP ${response.status})`
+          );
+        }
+        rawPayload = await response.json();
+      }
     }
 
     if (rawPayload === null) {

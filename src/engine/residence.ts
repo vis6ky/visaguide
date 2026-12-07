@@ -1,4 +1,5 @@
 import type {
+  ApplicableValidityRequirement,
   CitizenshipOutcomeSnapshot,
   ConfidenceStatus,
   EligibilityResult,
@@ -10,6 +11,7 @@ import type {
   ResidenceStatusCategory,
   RuleSourceRef,
   TravelProfile,
+  TravelPurposeScope,
   VisaCategory,
 } from './types';
 import {
@@ -89,9 +91,16 @@ export interface NormalizedResidencePermit {
   permitType: ResidencePermitType | null;
   statusCategory: ResidenceStatusCategory | null;
   expiryDate: string | null;
+  documentValidityMode: 'assume_6_months' | 'custom_expiry';
   confirmedValidityDays: number | null;
   maxRemainingValidityDays: number | null;
   progressiveMode: boolean;
+}
+
+export interface ResidenceEvaluationOptions {
+  purposeOfTravel?: TravelPurposeScope;
+  plannedStayDays?: number | null;
+  documentValidityMode?: 'assume_6_months' | 'custom_expiry';
 }
 
 export function normalizeResidenceProfile(
@@ -135,11 +144,17 @@ export function normalizeResidenceProfile(
         ? null
         : 'standard';
 
+  const documentValidityMode =
+    profile.residencePermit?.documentValidityMode ??
+    profile.passportValidity?.documentValidityMode ??
+    'assume_6_months';
+
   return {
     issuingJurisdiction: rawCode,
     permitType,
     statusCategory,
     expiryDate,
+    documentValidityMode,
     confirmedValidityDays: profile.residencePermit?.confirmedValidityDays ?? null,
     maxRemainingValidityDays:
       profile.residencePermit?.maxRemainingValidityDays ?? null,
@@ -164,18 +179,28 @@ interface SingleRuleCheckOutcome {
     | 'expired'
     | 'conflicting'
     | 'partially_verified'
+    | 'secondary_source_only'
     | 'unverified';
   reason: string;
   pendingQuestions?: PendingConditionQuestion[];
+  applicableValidityRequirements?: ApplicableValidityRequirement[];
+  assumptionDisclosures?: string[];
+  usedGlobalSixMonthAssumption?: boolean;
+  usedUserProvidedValidity?: boolean;
+  exceedsPlannedStay?: boolean;
 }
+
+const RESIDENCE_ASSUMPTION_TEXT =
+  'Residence permit validity assumed to be at least six months beyond your planned return date. Actual permit expiry has not been verified.';
 
 function evaluateSingleResidenceRule(
   rule: ResidenceRuleRecord,
   citizenshipCode: string,
   permit: NormalizedResidencePermit,
-  evaluationDate: string
+  evaluationDate: string,
+  options: ResidenceEvaluationOptions = {}
 ): SingleRuleCheckOutcome {
-  // 1. Conflicting or unverified rule checks FIRST (never promote unverified/conflicting)
+  // 1. Conflicting or non-official rule checks FIRST (never promote unverified/secondary/conflicting)
   if (rule.confidenceStatus === 'conflicting') {
     return {
       rule,
@@ -192,6 +217,14 @@ function evaluateSingleResidenceRule(
     };
   }
 
+  if (rule.confidenceStatus === 'secondary_source_only') {
+    return {
+      rule,
+      status: 'secondary_source_only',
+      reason: `Residence rule candidate for ${rule.destinationCode} relies on a secondary reference only and cannot authorize entry without primary official verification.`,
+    };
+  }
+
   if (rule.confidenceStatus === 'unverified') {
     return {
       rule,
@@ -200,7 +233,19 @@ function evaluateSingleResidenceRule(
     };
   }
 
-  // 2. Rule temporal validity
+  // 2. Rule temporal validity & travel purpose scope
+  if (
+    options.purposeOfTravel &&
+    rule.purposeOfTravel &&
+    rule.purposeOfTravel !== options.purposeOfTravel
+  ) {
+    return {
+      rule,
+      status: 'not_qualified',
+      reason: `Residence rule ${rule.ruleId} covers ${String(rule.purposeOfTravel).replace(/_/g, ' ')} only.`,
+    };
+  }
+
   if (rule.effectiveFrom > evaluationDate) {
     return {
       rule,
@@ -222,24 +267,60 @@ function evaluateSingleResidenceRule(
     };
   }
 
-  // 3. Permit expiry & known validity disqualifiers
+  // 3. Permit expiry & known validity disqualifiers (actual expiry takes strict precedence over assumptions)
+  const targetLabel = `${permit.issuingJurisdiction} Residence Permit`;
   if (permit.expiryDate !== null) {
     const remainingDays = diffDaysIso(evaluationDate, permit.expiryDate);
     if (remainingDays < 0) {
+      const reason = `Your residence permit expired on ${permit.expiryDate} and does not qualify for residence-based entry.`;
       return {
         rule,
         status: 'expired',
-        reason: `Your residence permit expired on ${permit.expiryDate} and does not qualify for residence-based entry.`,
+        reason,
+        usedUserProvidedValidity: true,
+        applicableValidityRequirements: [
+          {
+            layer: 'residence',
+            targetId: 'residence',
+            targetLabel,
+            requirementText:
+              rule.minPermitValidityNotes ?? 'Unexpired legal residence permit required',
+            minDays: rule.minPermitValidityDays ?? 0,
+            anchor: 'from_arrival',
+            isSatisfiedByAssumption: false,
+            isConfirmedByUser: true,
+            isDisqualified: true,
+            disqualificationReason: reason,
+          },
+        ],
       };
     }
     if (
       rule.minPermitValidityDays !== null &&
       remainingDays < rule.minPermitValidityDays
     ) {
+      const reason = `Permit expires in ${remainingDays} days, below the minimum ${rule.minPermitValidityDays} days required (${rule.minPermitValidityNotes ?? 'official validity rule'}).`;
       return {
         rule,
         status: 'not_qualified',
-        reason: `Permit expires in ${remainingDays} days, below the minimum ${rule.minPermitValidityDays} days required (${rule.minPermitValidityNotes ?? 'official validity rule'}).`,
+        reason,
+        usedUserProvidedValidity: true,
+        applicableValidityRequirements: [
+          {
+            layer: 'residence',
+            targetId: 'residence',
+            targetLabel,
+            requirementText:
+              rule.minPermitValidityNotes ??
+              `At least ${rule.minPermitValidityDays} days permit validity required`,
+            minDays: rule.minPermitValidityDays,
+            anchor: 'from_arrival',
+            isSatisfiedByAssumption: false,
+            isConfirmedByUser: true,
+            isDisqualified: true,
+            disqualificationReason: reason,
+          },
+        ],
       };
     }
   } else if (
@@ -247,10 +328,28 @@ function evaluateSingleResidenceRule(
     rule.minPermitValidityDays !== null &&
     permit.maxRemainingValidityDays < rule.minPermitValidityDays
   ) {
+    const reason = `Permit has less than ${rule.minPermitValidityDays} days of remaining validity required (${rule.minPermitValidityNotes ?? 'official validity rule'}).`;
     return {
       rule,
       status: 'not_qualified',
-      reason: `Permit has less than ${rule.minPermitValidityDays} days of remaining validity required (${rule.minPermitValidityNotes ?? 'official validity rule'}).`,
+      reason,
+      usedUserProvidedValidity: true,
+      applicableValidityRequirements: [
+        {
+          layer: 'residence',
+          targetId: 'residence',
+          targetLabel,
+          requirementText:
+            rule.minPermitValidityNotes ??
+            `At least ${rule.minPermitValidityDays} days permit validity required`,
+          minDays: rule.minPermitValidityDays,
+          anchor: 'from_arrival',
+          isSatisfiedByAssumption: false,
+          isConfirmedByUser: true,
+          isDisqualified: true,
+          disqualificationReason: reason,
+        },
+      ],
     };
   }
 
@@ -298,6 +397,22 @@ function evaluateSingleResidenceRule(
       rule,
       status: 'not_qualified',
       reason: `Requires ${requiredLabels} (${rule.recognizedResidenceCategory}); selected status "${formatStatusCategoryLabel(permit.statusCategory)}" does not qualify.`,
+    };
+  }
+
+  // 5b. Planned length of stay check (when provided)
+  if (
+    options.plannedStayDays !== null &&
+    options.plannedStayDays !== undefined &&
+    options.plannedStayDays > 0 &&
+    rule.maxStayDays !== null &&
+    options.plannedStayDays > rule.maxStayDays
+  ) {
+    return {
+      rule,
+      status: 'not_qualified',
+      exceedsPlannedStay: true,
+      reason: `Planned stay of ${options.plannedStayDays} days exceeds the ${rule.maxStayDays}-day maximum stay permitted under ${rule.recognizedResidenceCategory}.`,
     };
   }
 
@@ -352,14 +467,17 @@ function evaluateSingleResidenceRule(
     });
   }
 
-  if (
-    permit.progressiveMode &&
-    permit.expiryDate === null &&
+  const effectiveValidityMode =
+    options.documentValidityMode ?? permit.documentValidityMode;
+  const requiresValidityConfirmation =
     rule.minPermitValidityDays !== null &&
-    rule.minPermitValidityDays > 1 &&
+    permit.expiryDate === null &&
     (permit.confirmedValidityDays === null ||
-      permit.confirmedValidityDays < rule.minPermitValidityDays)
-  ) {
+      permit.confirmedValidityDays < rule.minPermitValidityDays) &&
+    ((permit.progressiveMode && rule.minPermitValidityDays > 1) ||
+      (effectiveValidityMode === 'custom_expiry' && rule.minPermitValidityDays >= 1));
+
+  if (requiresValidityConfirmation && rule.minPermitValidityDays !== null) {
     const minDays = rule.minPermitValidityDays;
     pendingQuestions.push({
       questionId: `res_min_validity:${permit.issuingJurisdiction}`,
@@ -385,12 +503,60 @@ function evaluateSingleResidenceRule(
     });
   }
 
+  const applicableValidityRequirements: ApplicableValidityRequirement[] = [];
+  const assumptionDisclosures: string[] = [];
+  let usedGlobalSixMonthAssumption = false;
+  let usedUserProvidedValidity = false;
+
+  if (rule.minPermitValidityDays !== null && rule.minPermitValidityDays > 0) {
+    const confirmedByDate = permit.expiryDate !== null;
+    const confirmedByAnswer =
+      permit.confirmedValidityDays !== null &&
+      permit.confirmedValidityDays >= rule.minPermitValidityDays;
+    const isConfirmedByUser = confirmedByDate || confirmedByAnswer;
+    const isSatisfiedByAssumption =
+      !isConfirmedByUser && !requiresValidityConfirmation;
+
+    if (isConfirmedByUser) {
+      usedUserProvidedValidity = true;
+    }
+    if (isSatisfiedByAssumption) {
+      usedGlobalSixMonthAssumption = true;
+      assumptionDisclosures.push(RESIDENCE_ASSUMPTION_TEXT);
+    }
+
+    applicableValidityRequirements.push({
+      layer: 'residence',
+      targetId: 'residence',
+      targetLabel,
+      requirementText:
+        rule.minPermitValidityNotes ??
+        `${rule.minPermitValidityDays} days remaining validity required`,
+      minDays: rule.minPermitValidityDays,
+      anchor: 'from_arrival',
+      isSatisfiedByAssumption,
+      assumptionDescription: isSatisfiedByAssumption
+        ? RESIDENCE_ASSUMPTION_TEXT
+        : undefined,
+      isConfirmedByUser,
+      isDisqualified: false,
+    });
+  }
+
   if (pendingQuestions.length > 0) {
     return {
       rule,
       status: 'needs_more_info',
       reason: `Additional residence permit details needed to verify ${rule.category.replace(/_/g, ' ')} access via ${rule.recognizedResidenceCategory}.`,
       pendingQuestions,
+      applicableValidityRequirements:
+        applicableValidityRequirements.length > 0
+          ? applicableValidityRequirements
+          : undefined,
+      assumptionDisclosures:
+        assumptionDisclosures.length > 0 ? assumptionDisclosures : undefined,
+      usedGlobalSixMonthAssumption,
+      usedUserProvidedValidity,
     };
   }
 
@@ -398,6 +564,14 @@ function evaluateSingleResidenceRule(
     rule,
     status: 'qualified',
     reason: `Valid ${rule.recognizedResidenceCategory} qualifies for ${rule.category.replace(/_/g, ' ')} entry.`,
+    applicableValidityRequirements:
+      applicableValidityRequirements.length > 0
+        ? applicableValidityRequirements
+        : undefined,
+    assumptionDisclosures:
+      assumptionDisclosures.length > 0 ? assumptionDisclosures : undefined,
+    usedGlobalSixMonthAssumption,
+    usedUserProvidedValidity,
   };
 }
 
@@ -415,13 +589,17 @@ export function evaluateResidenceEligibility(
         expiryDate?: string | null;
       })
     | null,
-  evaluationDate: string
+  evaluationDate: string,
+  options: ResidenceEvaluationOptions = {}
 ): ResidenceEligibilityResult | null {
   if (!rawPermit || !citizenshipCode) {
     return null;
   }
 
   const progressiveMode = Boolean(rawPermit.progressiveMode);
+  const effectiveValidityMode =
+    options.documentValidityMode ?? rawPermit.documentValidityMode ?? 'assume_6_months';
+
   const permit: NormalizedResidencePermit = {
     issuingJurisdiction: rawPermit.issuingJurisdiction,
     permitType:
@@ -437,6 +615,7 @@ export function evaluateResidenceEligibility(
           ? null
           : 'standard',
     expiryDate: rawPermit.expiryDate ?? null,
+    documentValidityMode: effectiveValidityMode,
     confirmedValidityDays: rawPermit.confirmedValidityDays ?? null,
     maxRemainingValidityDays: rawPermit.maxRemainingValidityDays ?? null,
     progressiveMode,
@@ -454,22 +633,25 @@ export function evaluateResidenceEligibility(
       permitType: permit.permitType,
       statusCategory: permit.statusCategory,
       expiryDate: permit.expiryDate,
+      documentValidityMode: permit.documentValidityMode,
       status: 'missing',
       category: null,
       confidenceStatus: 'unverified',
       recognizedResidenceCategory: null,
+      purposeOfTravel: options.purposeOfTravel ?? 'short_term_tourism_visitor',
       maxStayDays: null,
       stayPeriodNotes: null,
       conditions: [],
       sources: [],
       lastVerifiedAt: null,
+      provenanceTier: null,
       ruleId: null,
       reason: `No verified residence-based exemption exists for ${permit.issuingJurisdiction} residents entering ${destinationCode}.`,
     };
   }
 
   const outcomes = matchingRules.map((rule) =>
-    evaluateSingleResidenceRule(rule, citizenshipCode, permit, evaluationDate)
+    evaluateSingleResidenceRule(rule, citizenshipCode, permit, evaluationDate, options)
   );
 
   // Rule 4: Any conflicting rule on this corridor forces conflicting outcome
@@ -521,18 +703,26 @@ export function evaluateResidenceEligibility(
       permitType: permit.permitType,
       statusCategory: permit.statusCategory,
       expiryDate: permit.expiryDate,
+      documentValidityMode: permit.documentValidityMode,
       status: 'qualified',
       category: best.rule.category,
       confidenceStatus: 'verified_official',
       recognizedResidenceCategory: best.rule.recognizedResidenceCategory,
+      purposeOfTravel: best.rule.purposeOfTravel ?? 'short_term_tourism_visitor',
       maxStayDays: best.rule.maxStayDays,
+      stayUnit: best.rule.stayUnit ?? (best.rule.maxStayDays !== null ? 'days' : 'unlimited'),
       stayPeriodNotes: best.rule.stayPeriodNotes,
       conditions: best.rule.conditions,
       sources: best.rule.sources,
       lastVerifiedAt: best.rule.lastVerifiedAt,
+      provenanceTier: best.rule.provenance?.tier ?? 1,
       ruleId: best.rule.ruleId,
       reason: best.reason,
       pendingQuestions: higherPending.length > 0 ? higherPending : undefined,
+      applicableValidityRequirements: best.applicableValidityRequirements,
+      assumptionDisclosures: best.assumptionDisclosures,
+      usedGlobalSixMonthAssumption: best.usedGlobalSixMonthAssumption,
+      usedUserProvidedValidity: best.usedUserProvidedValidity,
     };
   }
 
@@ -547,26 +737,35 @@ export function evaluateResidenceEligibility(
       permitType: permit.permitType,
       statusCategory: permit.statusCategory,
       expiryDate: permit.expiryDate,
+      documentValidityMode: permit.documentValidityMode,
       status: 'needs_more_info',
       category: null,
       confidenceStatus: topPending.rule.confidenceStatus,
       recognizedResidenceCategory: topPending.rule.recognizedResidenceCategory,
+      purposeOfTravel: topPending.rule.purposeOfTravel ?? 'short_term_tourism_visitor',
       maxStayDays: null,
+      stayUnit: topPending.rule.stayUnit,
       stayPeriodNotes: null,
       conditions: topPending.rule.conditions,
       sources: topPending.rule.sources,
       lastVerifiedAt: topPending.rule.lastVerifiedAt,
+      provenanceTier: topPending.rule.provenance?.tier ?? 1,
       ruleId: topPending.rule.ruleId,
       reason: topPending.reason,
       pendingQuestions: dedupedQuestions,
+      applicableValidityRequirements: topPending.applicableValidityRequirements,
+      assumptionDisclosures: topPending.assumptionDisclosures,
+      usedGlobalSixMonthAssumption: topPending.usedGlobalSixMonthAssumption,
+      usedUserProvidedValidity: topPending.usedUserProvidedValidity,
     };
   }
 
-  // Otherwise pick the highest-priority informative rejection (expired > not_qualified > partially_verified > unverified)
+  // Otherwise pick the highest-priority informative rejection
   const priorityOrder: SingleRuleCheckOutcome['status'][] = [
     'expired',
     'not_qualified',
     'partially_verified',
+    'secondary_source_only',
     'unverified',
   ];
   outcomes.sort(
@@ -579,17 +778,27 @@ export function evaluateResidenceEligibility(
     permitType: permit.permitType,
     statusCategory: permit.statusCategory,
     expiryDate: permit.expiryDate,
+    documentValidityMode: permit.documentValidityMode,
     status: topFailure.status,
     category: null,
     confidenceStatus: topFailure.rule.confidenceStatus,
     recognizedResidenceCategory: topFailure.rule.recognizedResidenceCategory,
+    purposeOfTravel: topFailure.rule.purposeOfTravel ?? 'short_term_tourism_visitor',
     maxStayDays: null,
+    stayUnit: topFailure.rule.stayUnit,
     stayPeriodNotes: null,
     conditions: topFailure.rule.conditions,
     sources: topFailure.rule.sources,
     lastVerifiedAt: topFailure.rule.lastVerifiedAt,
+    provenanceTier:
+      topFailure.rule.provenance?.tier ??
+      (topFailure.rule.confidenceStatus === 'verified_official' ? 1 : 3),
     ruleId: topFailure.rule.ruleId,
     reason: topFailure.reason,
+    applicableValidityRequirements: topFailure.applicableValidityRequirements,
+    usedGlobalSixMonthAssumption: topFailure.usedGlobalSixMonthAssumption,
+    usedUserProvidedValidity: topFailure.usedUserProvidedValidity,
+    exceedsPlannedStay: topFailure.exceedsPlannedStay,
   };
 }
 
@@ -713,11 +922,12 @@ export function combineCitizenshipAndResidence(
     });
   }
 
-  // 2. Non-qualifying / needs_more_info / expired / unverified / missing residence rule -> preserve citizenship result
+  // 2. Non-qualifying / needs_more_info / expired / secondary / unverified / missing residence rule -> preserve citizenship result
   if (residence.status !== 'qualified' || !residence.category) {
     const warnings = [...citizenship.warnings];
     if (
       residence.status === 'partially_verified' ||
+      residence.status === 'secondary_source_only' ||
       residence.status === 'unverified'
     ) {
       warnings.push(residence.reason);
@@ -727,6 +937,17 @@ export function combineCitizenshipAndResidence(
       ...(citizenship.pendingQuestions ?? []),
       ...(residence.pendingQuestions ?? []),
     ];
+
+    const combinedValidityReqs = [
+      ...(citizenship.applicableValidityRequirements ?? []),
+      ...(residence.applicableValidityRequirements ?? []),
+    ];
+    const combinedDisclosures = Array.from(
+      new Set([
+        ...(citizenship.assumptionDisclosures ?? []),
+        ...(residence.assumptionDisclosures ?? []),
+      ])
+    );
 
     return finalizeResultState({
       ...citizenship,
@@ -739,6 +960,10 @@ export function combineCitizenshipAndResidence(
       residenceResult: residence,
       recognizedResidenceCategory: residence.recognizedResidenceCategory,
       pendingQuestions: combinedPending.length > 0 ? combinedPending : undefined,
+      applicableValidityRequirements:
+        combinedValidityReqs.length > 0 ? combinedValidityReqs : undefined,
+      assumptionDisclosures:
+        combinedDisclosures.length > 0 ? combinedDisclosures : undefined,
       basisExplanation:
         residence.status === 'missing'
           ? 'No residence-based exemption applies; result reflects citizenship passport rules.'
@@ -753,9 +978,9 @@ export function combineCitizenshipAndResidence(
   // Case 3a: Residence strictly improves eligibility (including upgrading unknown/unverified MIT baseline)
   if (resRank > citRank) {
     const conditions = Array.from(new Set(residence.conditions));
-    const combinedPending = [
-      ...(residence.pendingQuestions ?? []),
-    ];
+    const combinedPending = [...(residence.pendingQuestions ?? [])];
+    const resValidityReqs = residence.applicableValidityRequirements ?? [];
+    const resDisclosures = Array.from(new Set(residence.assumptionDisclosures ?? []));
 
     return finalizeResultState({
       destinationCode: citizenship.destinationCode,
@@ -773,6 +998,9 @@ export function combineCitizenshipAndResidence(
       residenceResult: residence,
       recognizedResidenceCategory: residence.recognizedResidenceCategory,
       pendingQuestions: combinedPending.length > 0 ? combinedPending : undefined,
+      applicableValidityRequirements:
+        resValidityReqs.length > 0 ? resValidityReqs : undefined,
+      assumptionDisclosures: resDisclosures.length > 0 ? resDisclosures : undefined,
       basisExplanation: `Upgraded from citizenship baseline (${citizenship.category.replace(/_/g, ' ')}) to ${residence.category.replace(/_/g, ' ')} based on verified ${residence.recognizedResidenceCategory}.`,
       researchRecord: citizenship.researchRecord,
     });
@@ -790,6 +1018,16 @@ export function combineCitizenshipAndResidence(
       ...(citizenship.pendingQuestions ?? []),
       ...(residence.pendingQuestions ?? []),
     ];
+    const combinedValidityReqs = [
+      ...(citizenship.applicableValidityRequirements ?? []),
+      ...(residence.applicableValidityRequirements ?? []),
+    ];
+    const combinedDisclosures = Array.from(
+      new Set([
+        ...(citizenship.assumptionDisclosures ?? []),
+        ...(residence.assumptionDisclosures ?? []),
+      ])
+    );
 
     return finalizeResultState({
       ...citizenship,
@@ -810,6 +1048,10 @@ export function combineCitizenshipAndResidence(
       residenceResult: residence,
       recognizedResidenceCategory: residence.recognizedResidenceCategory,
       pendingQuestions: combinedPending.length > 0 ? combinedPending : undefined,
+      applicableValidityRequirements:
+        combinedValidityReqs.length > 0 ? combinedValidityReqs : undefined,
+      assumptionDisclosures:
+        combinedDisclosures.length > 0 ? combinedDisclosures : undefined,
       basisExplanation: `Both your citizenship passport and ${residence.recognizedResidenceCategory} independently grant ${citizenship.category.replace(/_/g, ' ')} access.`,
       researchRecord: citizenship.researchRecord,
     });
@@ -820,6 +1062,16 @@ export function combineCitizenshipAndResidence(
     ...(citizenship.pendingQuestions ?? []),
     ...(residence.pendingQuestions ?? []),
   ];
+  const combinedValidityReqs = [
+    ...(citizenship.applicableValidityRequirements ?? []),
+    ...(residence.applicableValidityRequirements ?? []),
+  ];
+  const combinedDisclosures = Array.from(
+    new Set([
+      ...(citizenship.assumptionDisclosures ?? []),
+      ...(residence.assumptionDisclosures ?? []),
+    ])
+  );
   return finalizeResultState({
     ...citizenship,
     sources: mergeSources(citizenship.sources, residence.sources),
@@ -827,6 +1079,10 @@ export function combineCitizenshipAndResidence(
     residenceResult: residence,
     recognizedResidenceCategory: residence.recognizedResidenceCategory,
     pendingQuestions: combinedPending.length > 0 ? combinedPending : undefined,
+    applicableValidityRequirements:
+      combinedValidityReqs.length > 0 ? combinedValidityReqs : undefined,
+    assumptionDisclosures:
+      combinedDisclosures.length > 0 ? combinedDisclosures : undefined,
     basisExplanation: `Citizenship passport already provides ${citizenship.category.replace(/_/g, ' ')}, which is more permissive than the ${residence.category.replace(/_/g, ' ')} option via ${residence.recognizedResidenceCategory}.`,
   });
 }

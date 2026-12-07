@@ -36,11 +36,11 @@ export function parsePassportValidityRequirement(cond: string): {
   isBeyondDeparture: boolean;
   isBeyondStay: boolean;
 } | null {
-  const isPassportRelated = /passport|travel\s*doc(?:ument)?/i.test(cond);
-  if (!isPassportRelated) {
+  if (/from\s*issue|valid\s*\d+\s*(?:years?|months?|days?)\s*from\s*issue/i.test(cond)) {
     return null;
   }
 
+  const isPassportRelated = /passport|travel\s*doc(?:ument)?/i.test(cond);
   const isDeparture =
     /beyond\s*(?:the\s*(?:date\s*of\s*|period\s*of\s*)?)?(?:intended\s*|planned\s*)?departure/i.test(
       cond
@@ -58,7 +58,11 @@ export function parsePassportValidityRequirement(cond: string): {
   const monthMatch = cond.match(/(\d+)\s*months?/i);
   const dayMatch = cond.match(/(\d+)\s*days?/i);
 
-  if (!isDeparture && !isStay && !isArrival && !yearMatch && !monthMatch && !dayMatch) {
+  if (!isDeparture && !isStay && !isArrival && !isPassportRelated) {
+    return null;
+  }
+
+  if (!yearMatch && !monthMatch && !dayMatch) {
     return null;
   }
 
@@ -103,7 +107,7 @@ export function evaluatePassportValidityRequirements(
   passportValidity: PassportValidityProfile | null | undefined,
   evaluationDate: string
 ): PassportValidityCheckOutcome {
-  if (potentialCategory === 'visa_required') {
+  if (potentialCategory === 'visa_required' || potentialCategory === 'no_admission') {
     return {
       status: 'satisfied',
       applicableRequirements: [],

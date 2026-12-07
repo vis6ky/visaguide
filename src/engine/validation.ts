@@ -34,6 +34,7 @@ export const PassportVisaCategorySchema = z.enum([
   'evisa',
   'eta',
   'visa_required',
+  'no_admission',
   'unknown',
 ]);
 
@@ -45,12 +46,14 @@ export const VisaCategorySchema = z.enum([
   'eta',
   'more_information_required',
   'visa_required',
+  'no_admission',
   'unknown',
 ]);
 
 export const ConfidenceStatusSchema = z.enum([
   'verified_official',
   'partially_verified',
+  'secondary_source_only',
   'unverified',
   'expired',
   'conflicting',
@@ -67,6 +70,7 @@ export const RuleSourceRefSchema = z.object({
     'intergovernmental',
     'gov_advisory',
     'designated_provider',
+    'secondary_source',
     'mit_open_dataset',
   ]),
   url: z
@@ -85,6 +89,13 @@ export const RuleProvenanceSchema = z.object({
   license: z.string().nullable().optional(),
 });
 
+export const RuleEntryConditionsSchema = z.object({
+  passportValidity: z.string().nullable().optional(),
+  returnOnwardTicket: z.boolean().nullable().optional(),
+  accommodationOrFunds: z.boolean().nullable().optional(),
+  priorAuthorizationRequired: z.boolean().nullable().optional(),
+});
+
 export const PassportRuleRecordSchema = z
   .object({
     ruleId: z.string().min(1, 'ruleId is required'),
@@ -94,14 +105,18 @@ export const PassportRuleRecordSchema = z
     proposedCategory: PassportVisaCategorySchema,
     category: PassportVisaCategorySchema,
     maxStayDays: z.number().int().positive().nullable(),
+    stayUnit: z.enum(['days', 'months', 'unlimited', 'unspecified']).optional(),
     stayPeriodNotes: z.string().nullable(),
+    purposeOfTravel: z.literal('short_term_tourism_visitor').optional(),
     confidenceStatus: ConfidenceStatusSchema,
     conditions: z.array(z.string()),
+    entryConditions: RuleEntryConditionsSchema.nullable().optional(),
     sources: z.array(RuleSourceRefSchema).min(1, 'Every rule must cite at least one source'),
     effectiveFrom: IsoDateSchema,
     effectiveUntil: IsoDateSchema.nullable(),
     lastVerifiedAt: IsoDateSchema.nullable(),
     lastChangedAt: IsoDateSchema.nullable().optional(),
+    datasetVersion: z.string().nullable().optional(),
     provenance: RuleProvenanceSchema.nullable().optional(),
     verificationCycleDays: z.number().int().positive().nullable().optional(),
     recognizedThirdCountryBenefits: z.array(z.string()).optional(),

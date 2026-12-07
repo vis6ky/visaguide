@@ -14,14 +14,14 @@ import {
   type CuratedUnknownRule,
 } from './data/verified-official-rules.ts';
 import { buildGlobalOfficialRules } from './data/global-official-rules.ts';
-
-const UPSTREAM_DATASET = {
-  name: 'ilyankou/passport-index-dataset',
-  repositoryUrl: 'https://github.com/ilyankou/passport-index-dataset',
-  commitSha: 'e111423a6e7d39823dccfabf0c1801a725b82f6b',
-  commitDate: '2026-02-18T12:25:25Z',
-  license: 'MIT',
-} as const;
+import {
+  VISA_FREELY_MIT_SEED_SOURCE,
+  VISA_FREELY_UPSTREAM_METADATA,
+  mapVisaFreelyRowToRule,
+  parseCsvLine,
+  parseVisaFreelyCsv,
+  type VisaFreelyRawRow,
+} from './adapters/visaFreelyAdapter.ts';
 
 const MIT_BASELINE_SOURCE: RuleSourceRef = {
   sourceId: 'src_mit_passport_index',
@@ -34,6 +34,7 @@ const MIT_BASELINE_SOURCE: RuleSourceRef = {
 interface CatalogEntry {
   countryCode: string;
   name: string;
+  isSelectablePassport?: boolean;
 }
 
 function mapRawRequirement(raw: string): {
@@ -105,7 +106,7 @@ function mapRawRequirement(raw: string): {
       };
     case 'no admission':
       return {
-        proposedCategory: 'visa_required',
+        proposedCategory: 'no_admission',
         maxStayDays: null,
         stayPeriodNotes: 'No admission in baseline dataset',
         notes: 'Upstream value: no admission.',
@@ -116,7 +117,8 @@ function mapRawRequirement(raw: string): {
 }
 
 const catalogPath = path.resolve('public/data/countries.catalog.json');
-const csvPath = path.resolve('scripts/raw/passport-index/passport-index-tidy-iso2.csv');
+const mitCsvPath = path.resolve('scripts/raw/passport-index/passport-index-tidy-iso2.csv');
+const vfCsvPath = path.resolve('scripts/raw/visa-freely/visa-requirements.csv');
 const outPassportsDir = path.resolve('public/data/rules/passports');
 const outIndexPath = path.resolve('public/data/rules/index.json');
 
@@ -125,13 +127,51 @@ fs.mkdirSync(outPassportsDir, { recursive: true });
 const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8')) as CatalogEntry[];
 const validCountryCodes = new Set(catalog.map((c) => c.countryCode));
 
-const csvLines = fs
-  .readFileSync(csvPath, 'utf8')
+const mitCsvLines = fs
+  .readFileSync(mitCsvPath, 'utf8')
   .trim()
   .split(/\r?\n/)
   .slice(1);
 
-// Index curated verified official rules by passport:destination
+const mitRawByPair = new Map<string, string>();
+for (const line of mitCsvLines) {
+  const parts = parseCsvLine(line);
+  if (parts.length !== 3) {
+    throw new Error(`Malformed MIT baseline CSV row: ${line}`);
+  }
+  const p = parts[0].trim().toUpperCase();
+  const d = parts[1].trim().toUpperCase();
+  const req = parts[2].trim();
+  mitRawByPair.set(`${p}:${d}`, req);
+}
+
+// Parse Visa Freely CSV via reusable adapter
+const vfCsvContent = fs.readFileSync(vfCsvPath, 'utf8');
+const vfRows = parseVisaFreelyCsv(vfCsvContent);
+const vfByPair = new Map<string, VisaFreelyRawRow>();
+const unsupportedVfPassports = new Set<string>();
+const unsupportedVfDestinations = new Set<string>();
+
+for (const row of vfRows) {
+  if (!validCountryCodes.has(row.passportCode)) {
+    unsupportedVfPassports.add(row.passportCode);
+    continue;
+  }
+  if (!validCountryCodes.has(row.destinationCode)) {
+    unsupportedVfDestinations.add(row.destinationCode);
+    continue;
+  }
+  vfByPair.set(`${row.passportCode}:${row.destinationCode}`, row);
+}
+
+if (unsupportedVfPassports.size > 0) {
+  throw new Error(`Unsupported passports in Visa Freely CSV: ${[...unsupportedVfPassports].join(', ')}`);
+}
+if (unsupportedVfDestinations.size > 0) {
+  throw new Error(`Unsupported destinations in Visa Freely CSV: ${[...unsupportedVfDestinations].join(', ')}`);
+}
+
+// 1. Index curated verified official rules (highest authority)
 const officialMap = new Map<string, CuratedOfficialRule>();
 for (const rule of CURATED_OFFICIAL_RULES) {
   const key = `${rule.passportCode}:${rule.destinationCode}`;
@@ -144,7 +184,7 @@ for (const rule of CURATED_OFFICIAL_RULES) {
   officialMap.set(key, rule);
 }
 
-// Index Phase 2.2 audited unknown rules (conflicting / source-unavailable / unverified)
+// 2. Index audited unknown holds (source conflict / outage / jurisdiction conflict)
 const auditedUnknownMap = new Map<string, CuratedUnknownRule>();
 for (const rule of AUDITED_UNKNOWN_RULES) {
   const key = `${rule.passportCode}:${rule.destinationCode}`;
@@ -160,11 +200,15 @@ for (const rule of AUDITED_UNKNOWN_RULES) {
   auditedUnknownMap.set(key, rule);
 }
 
-// Merge global Tier-1 multilateral & bilateral verified rules across all 199 passports
-// without overwriting explicit Phase 2.1/2.2 overrides or audited unknown holds.
+// 3. Merge global Tier-1 multilateral & bilateral verified rules across all 199 passports
+// without overwriting explicit overrides or audited unknown holds.
 const selectablePassportsInCsv = Array.from(
-  new Set(csvLines.map((l) => l.split(',')[0].trim().toUpperCase()))
+  new Set([
+    ...Array.from(vfByPair.values()).map((r) => r.passportCode),
+    ...mitCsvLines.map((l) => l.split(',')[0].trim().toUpperCase()),
+  ])
 ).sort();
+
 const globalOfficialRules = buildGlobalOfficialRules(selectablePassportsInCsv);
 for (const rule of globalOfficialRules) {
   const key = `${rule.passportCode}:${rule.destinationCode}`;
@@ -176,7 +220,7 @@ for (const rule of globalOfficialRules) {
   }
 }
 
-// Index residence & document benefits per passport:destination across all 199 bundles
+// Index residence & document benefits for canonical record metadata enrichment
 const residencePath = path.resolve('public/data/rules/residence/index.json');
 const documentsPath = path.resolve('public/data/rules/documents/index.json');
 
@@ -256,98 +300,131 @@ function inferCycleDays(category: VisaCategory, destCode: string, confidenceStat
     category === 'evisa' ||
     category === 'eta' ||
     category === 'visa_on_arrival' ||
+    category === 'no_admission' ||
     confidenceStatus === 'conflicting' ||
-    confidenceStatus === 'unverified'
+    confidenceStatus === 'unverified' ||
+    confidenceStatus === 'secondary_source_only'
   ) {
     return 7;
   }
   return 30;
 }
 
+const datasetVersion = 'v2.6.0';
+const generatedAt = '2026-12-06T23:00:00Z';
+
 const rulesByPassport = new Map<string, PassportRuleRecord[]>();
-const seenPairs = new Set<string>();
-const duplicatePairs: string[] = [];
-const unsupportedDestinations = new Set<string>();
+const allPairKeys = new Set<string>([
+  ...mitRawByPair.keys(),
+  ...vfByPair.keys(),
+  ...officialMap.keys(),
+  ...auditedUnknownMap.keys(),
+]);
 
-for (const line of csvLines) {
-  const parts = line.split(',');
-  if (parts.length !== 3) {
-    throw new Error(`Malformed CSV row: ${line}`);
-  }
-  const [rawPassport, rawDest, rawReq] = parts;
-  const passportCode = rawPassport.trim().toUpperCase();
-  const destinationCode = rawDest.trim().toUpperCase();
+let importedVfVerifiedOfficial = 0;
+let importedVfSecondaryOnly = 0;
+let importedVfUnverifiedSeed = 0;
+let preservedTier1OverVf = 0;
+let vfCuratedCategoryDiffs = 0;
+let importedNoAdmissionCount = 0;
 
-  if (!validCountryCodes.has(passportCode)) {
-    throw new Error(`Unsupported passport code in CSV: ${passportCode}`);
+for (const pairKey of [...allPairKeys].sort()) {
+  const [passportCode, destinationCode] = pairKey.split(':');
+  if (!validCountryCodes.has(passportCode) || !validCountryCodes.has(destinationCode)) {
+    throw new Error(`Invalid country pair during ingestion: ${pairKey}`);
   }
-  if (!validCountryCodes.has(destinationCode)) {
-    unsupportedDestinations.add(destinationCode);
-    continue;
+  if (!rulesByPassport.has(passportCode)) {
+    rulesByPassport.set(passportCode, []);
   }
 
-  const pairKey = `${passportCode}:${destinationCode}`;
-  if (seenPairs.has(pairKey)) {
-    duplicatePairs.push(pairKey);
-    continue;
-  }
-  seenPairs.add(pairKey);
-
-  const mapped = mapRawRequirement(rawReq);
+  const mitRawReq = mitRawByPair.get(pairKey);
+  const vfRow = vfByPair.get(pairKey);
   const officialOverride = officialMap.get(pairKey);
   const auditedUnknown = auditedUnknownMap.get(pairKey);
   const thirdCountryBenefits = getDocBenefitsForPair(passportCode, destinationCode);
   const residenceExemptions = getResidenceExemptionsForPair(passportCode, destinationCode);
 
-  if (!rulesByPassport.has(passportCode)) {
-    rulesByPassport.set(passportCode, []);
-  }
-
   if (officialOverride) {
+    if (vfRow) {
+      preservedTier1OverVf += 1;
+      const mappedVf = mapVisaFreelyRowToRule(vfRow, { datasetVersion });
+      if (mappedVf.proposedCategory !== officialOverride.category) {
+        vfCuratedCategoryDiffs += 1;
+      }
+    }
+    const sources: RuleSourceRef[] = [officialOverride.source];
+    if (mitRawReq) sources.push(MIT_BASELINE_SOURCE);
+
     rulesByPassport.get(passportCode)!.push({
       ruleId: `rule_official_${passportCode}_${destinationCode}`,
       passportCode,
       destinationCode,
-      rawRequirement: rawReq,
+      rawRequirement: mitRawReq ?? vfRow?.status ?? officialOverride.category,
       proposedCategory: officialOverride.category,
       category: officialOverride.category,
       maxStayDays: officialOverride.maxStayDays,
+      stayUnit: officialOverride.maxStayDays ? 'days' : 'unspecified',
       stayPeriodNotes: officialOverride.stayPeriodNotes,
+      purposeOfTravel: 'short_term_tourism_visitor',
       confidenceStatus: 'verified_official',
       conditions: officialOverride.conditions,
-      sources: [officialOverride.source, MIT_BASELINE_SOURCE],
+      entryConditions: {
+        priorAuthorizationRequired:
+          officialOverride.category === 'evisa' ||
+          officialOverride.category === 'eta' ||
+          officialOverride.category === 'visa_required',
+      },
+      sources,
       effectiveFrom: officialOverride.effectiveFrom,
       effectiveUntil: officialOverride.effectiveUntil ?? null,
       lastVerifiedAt: officialOverride.lastVerifiedAt,
       lastChangedAt: officialOverride.effectiveFrom,
+      datasetVersion,
       provenance: {
-        tier: officialOverride.source.sourceType === 'intergovernmental' || officialOverride.source.sourceType === 'gov_advisory' ? 2 : 1,
+        tier:
+          officialOverride.source.sourceType === 'intergovernmental' ||
+          officialOverride.source.sourceType === 'gov_advisory'
+            ? 2
+            : 1,
         provider: officialOverride.source.authorityName,
         methodology: 'Authoritative government/embassy immigration portal verification',
         license: 'Public Official Government Publication',
       },
-      verificationCycleDays: inferCycleDays(officialOverride.category, destinationCode, 'verified_official'),
+      verificationCycleDays: inferCycleDays(
+        officialOverride.category,
+        destinationCode,
+        'verified_official'
+      ),
       recognizedThirdCountryBenefits: thirdCountryBenefits,
       residenceExemptions,
       notes: officialOverride.notes,
     });
+    if (officialOverride.category === 'no_admission') {
+      importedNoAdmissionCount += 1;
+    }
   } else if (auditedUnknown) {
+    const sources: RuleSourceRef[] = [auditedUnknown.source];
+    if (mitRawReq) sources.push(MIT_BASELINE_SOURCE);
+
     rulesByPassport.get(passportCode)!.push({
       ruleId: `rule_audited_unknown_${passportCode}_${destinationCode}`,
       passportCode,
       destinationCode,
-      rawRequirement: rawReq,
+      rawRequirement: mitRawReq ?? vfRow?.status ?? auditedUnknown.proposedCategory,
       proposedCategory: auditedUnknown.proposedCategory,
       category: 'unknown',
       maxStayDays: null,
+      stayUnit: 'unspecified',
       stayPeriodNotes: null,
+      purposeOfTravel: 'short_term_tourism_visitor',
       confidenceStatus: auditedUnknown.confidenceStatus,
       conditions: [],
-      sources: [auditedUnknown.source, MIT_BASELINE_SOURCE],
+      sources,
       effectiveFrom: '2026-02-18',
       effectiveUntil: null,
       lastVerifiedAt: auditedUnknown.lastVerifiedAt,
       lastChangedAt: auditedUnknown.lastVerifiedAt,
+      datasetVersion,
       provenance: {
         tier: 1,
         provider: auditedUnknown.source.authorityName,
@@ -359,16 +436,44 @@ for (const line of csvLines) {
       residenceExemptions,
       notes: auditedUnknown.notes,
     });
-  } else {
+  } else if (vfRow) {
+    const mappedRule = mapVisaFreelyRowToRule(vfRow, {
+      datasetVersion,
+      thirdCountryBenefits,
+      residenceExemptions,
+      cycleDays: inferCycleDays('visa_required', destinationCode, 'verified_official'),
+    });
+    mappedRule.verificationCycleDays = inferCycleDays(
+      mappedRule.proposedCategory,
+      destinationCode,
+      mappedRule.confidenceStatus
+    );
+
+    if (mappedRule.confidenceStatus === 'verified_official') {
+      importedVfVerifiedOfficial += 1;
+      if (mappedRule.category === 'no_admission') {
+        importedNoAdmissionCount += 1;
+      }
+    } else if (mappedRule.confidenceStatus === 'secondary_source_only') {
+      importedVfSecondaryOnly += 1;
+    } else {
+      importedVfUnverifiedSeed += 1;
+    }
+
+    rulesByPassport.get(passportCode)!.push(mappedRule);
+  } else if (mitRawReq) {
+    const mapped = mapRawRequirement(mitRawReq);
     rulesByPassport.get(passportCode)!.push({
       ruleId: `rule_baseline_${passportCode}_${destinationCode}`,
       passportCode,
       destinationCode,
-      rawRequirement: rawReq,
+      rawRequirement: mitRawReq,
       proposedCategory: mapped.proposedCategory,
       category: 'unknown',
       maxStayDays: mapped.maxStayDays,
+      stayUnit: mapped.maxStayDays ? 'days' : 'unspecified',
       stayPeriodNotes: mapped.stayPeriodNotes,
+      purposeOfTravel: 'short_term_tourism_visitor',
       confidenceStatus: 'partially_verified',
       conditions: [],
       sources: [MIT_BASELINE_SOURCE],
@@ -376,11 +481,12 @@ for (const line of csvLines) {
       effectiveUntil: null,
       lastVerifiedAt: null,
       lastChangedAt: '2026-02-18',
+      datasetVersion,
       provenance: {
         tier: 3,
-        provider: UPSTREAM_DATASET.name,
+        provider: 'ilyankou/passport-index-dataset',
         methodology: 'Tier 3 open dataset baseline pending Tier 1 official verification',
-        license: UPSTREAM_DATASET.license,
+        license: 'MIT',
       },
       verificationCycleDays: 30,
       recognizedThirdCountryBenefits: thirdCountryBenefits,
@@ -390,86 +496,10 @@ for (const line of csvLines) {
   }
 }
 
-for (const [pairKey, official] of officialMap.entries()) {
-  if (seenPairs.has(pairKey)) continue;
-  if (!rulesByPassport.has(official.passportCode)) {
-    rulesByPassport.set(official.passportCode, []);
-  }
-  rulesByPassport.get(official.passportCode)!.push({
-    ruleId: `rule_official_${official.passportCode}_${official.destinationCode}`,
-    passportCode: official.passportCode,
-    destinationCode: official.destinationCode,
-    rawRequirement: official.category,
-    proposedCategory: official.category,
-    category: official.category,
-    maxStayDays: official.maxStayDays,
-    stayPeriodNotes: official.stayPeriodNotes,
-    confidenceStatus: 'verified_official',
-    conditions: official.conditions,
-    sources: [official.source],
-    effectiveFrom: official.effectiveFrom,
-    effectiveUntil: official.effectiveUntil ?? null,
-    lastVerifiedAt: official.lastVerifiedAt,
-    lastChangedAt: official.effectiveFrom,
-    provenance: {
-      tier: 1,
-      provider: official.source.authorityName,
-      methodology: 'Authoritative territorial/government immigration portal verification',
-      license: 'Public Official Government Publication',
-    },
-    verificationCycleDays: inferCycleDays(official.category, official.destinationCode, 'verified_official'),
-    recognizedThirdCountryBenefits: getDocBenefitsForPair(official.passportCode, official.destinationCode),
-    residenceExemptions: getResidenceExemptionsForPair(official.passportCode, official.destinationCode),
-    notes: official.notes,
-  });
-}
-
-for (const [pairKey, auditedUnknown] of auditedUnknownMap.entries()) {
-  if (seenPairs.has(pairKey)) continue;
-  if (!rulesByPassport.has(auditedUnknown.passportCode)) {
-    rulesByPassport.set(auditedUnknown.passportCode, []);
-  }
-  rulesByPassport.get(auditedUnknown.passportCode)!.push({
-    ruleId: `rule_audited_unknown_${auditedUnknown.passportCode}_${auditedUnknown.destinationCode}`,
-    passportCode: auditedUnknown.passportCode,
-    destinationCode: auditedUnknown.destinationCode,
-    rawRequirement: auditedUnknown.proposedCategory,
-    proposedCategory: auditedUnknown.proposedCategory,
-    category: 'unknown',
-    maxStayDays: null,
-    stayPeriodNotes: null,
-    confidenceStatus: auditedUnknown.confidenceStatus,
-    conditions: [],
-    sources: [auditedUnknown.source],
-    effectiveFrom: '2026-02-18',
-    effectiveUntil: null,
-    lastVerifiedAt: auditedUnknown.lastVerifiedAt,
-    lastChangedAt: auditedUnknown.lastVerifiedAt,
-    provenance: {
-      tier: 1,
-      provider: auditedUnknown.source.authorityName,
-      methodology: 'Official audit — held Unknown due to source conflict or outage',
-      license: 'Public Official Government Publication',
-    },
-    verificationCycleDays: 7,
-    recognizedThirdCountryBenefits: getDocBenefitsForPair(auditedUnknown.passportCode, auditedUnknown.destinationCode),
-    residenceExemptions: getResidenceExemptionsForPair(auditedUnknown.passportCode, auditedUnknown.destinationCode),
-    notes: auditedUnknown.notes,
-  });
-}
-
-if (duplicatePairs.length > 0) {
-  throw new Error(`Duplicate pairs detected: ${duplicatePairs.slice(0, 5).join(', ')}`);
-}
-if (unsupportedDestinations.size > 0) {
-  throw new Error(`Unsupported destinations detected: ${[...unsupportedDestinations].join(', ')}`);
-}
-
-const generatedAt = '2026-12-01T18:00:00Z';
-const datasetVersion = 'v2.5.0';
 let totalRules = 0;
 let totalVerifiedOfficial = 0;
 let totalPartiallyVerified = 0;
+let totalSecondarySourceOnly = 0;
 let totalConflicting = 0;
 let totalUnverified = 0;
 const passportSummaries: Array<{
@@ -477,6 +507,7 @@ const passportSummaries: Array<{
   totalRules: number;
   verifiedOfficial: number;
   partiallyVerified: number;
+  secondarySourceOnly: number;
   conflicting: number;
   unverified: number;
   latestVerifiedAt: string | null;
@@ -502,7 +533,8 @@ const sourceMap = new Map<string, {
 
 function registerSource(ref: RuleSourceRef, notes?: string | null) {
   if (sourceMap.has(ref.sourceId)) return;
-  const isTier3 = ref.sourceType === 'mit_open_dataset';
+  const isTier3 =
+    ref.sourceType === 'mit_open_dataset' || ref.sourceType === 'secondary_source';
   const isTier2 =
     ref.sourceType === 'intergovernmental' ||
     ref.sourceType === 'gov_advisory' ||
@@ -524,13 +556,21 @@ function registerSource(ref: RuleSourceRef, notes?: string | null) {
     ref.url.includes('mfa.go.th') ||
     ref.url.includes('evisa.gov.ph');
 
+  const isVfAttributed = ref.sourceId.startsWith('src_vf_');
+  const license =
+    ref.sourceType === 'mit_open_dataset'
+      ? 'MIT'
+      : isVfAttributed
+        ? 'CC-BY-4.0 (visafreely.com / honru09/visa-requirements-dataset)'
+        : 'Public Official Government / Treaty Publication';
+
   sourceMap.set(ref.sourceId, {
     sourceId: ref.sourceId,
     authorityName: ref.authorityName,
     tier: isTier3 ? 3 : isTier2 ? 2 : 1,
     sourceType: ref.sourceType,
     url: ref.url,
-    license: isTier3 ? 'MIT' : 'Public Official Government / Treaty Publication',
+    license,
     updateFrequency: isDaily ? 'daily' : isTier3 ? 'monthly' : 'weekly',
     status: isUnavailable ? 'unavailable' : 'active',
     lastCheckedAt: ref.retrievedAt,
@@ -538,7 +578,9 @@ function registerSource(ref: RuleSourceRef, notes?: string | null) {
     etag: null,
     httpStatus: isUnavailable ? 503 : 200,
     failureCount: isUnavailable ? 1 : 0,
-    lastError: isUnavailable ? 'Official portal suspended, unreachable, or sponsor-gated during audit.' : null,
+    lastError: isUnavailable
+      ? 'Official portal suspended, unreachable, or sponsor-gated during audit.'
+      : null,
     notes: notes ?? null,
   });
 }
@@ -559,7 +601,7 @@ for (const [passportCode, rules] of [...rulesByPassport.entries()].sort((a, b) =
     passportCode,
     generatedAt,
     datasetVersion,
-    upstreamDataset: UPSTREAM_DATASET,
+    upstreamDataset: VISA_FREELY_UPSTREAM_METADATA,
     rules,
   };
 
@@ -573,6 +615,9 @@ for (const [passportCode, rules] of [...rulesByPassport.entries()].sort((a, b) =
   const verifiedCount = verifiedRules.length;
   const partialCount = validated.rules.filter(
     (r) => r.confidenceStatus === 'partially_verified'
+  ).length;
+  const secondaryCount = validated.rules.filter(
+    (r) => r.confidenceStatus === 'secondary_source_only'
   ).length;
   const conflictingCount = validated.rules.filter(
     (r) => r.confidenceStatus === 'conflicting'
@@ -591,6 +636,7 @@ for (const [passportCode, rules] of [...rulesByPassport.entries()].sort((a, b) =
   totalRules += validated.rules.length;
   totalVerifiedOfficial += verifiedCount;
   totalPartiallyVerified += partialCount;
+  totalSecondarySourceOnly += secondaryCount;
   totalConflicting += conflictingCount;
   totalUnverified += unverifiedCount;
 
@@ -599,19 +645,21 @@ for (const [passportCode, rules] of [...rulesByPassport.entries()].sort((a, b) =
     totalRules: validated.rules.length,
     verifiedOfficial: verifiedCount,
     partiallyVerified: partialCount,
+    secondarySourceOnly: secondaryCount,
     conflicting: conflictingCount,
     unverified: unverifiedCount,
     latestVerifiedAt,
   });
 }
 
-// Register sources from residence & document bundles + Tier 2 intergovernmental/advisory benchmarks
+// Register sources from residence & document bundles + Tier 2 benchmarks
 for (const rr of rawResidence.rules) {
   for (const s of rr.sources) registerSource(s);
 }
 for (const dr of rawDocuments.rules) {
   for (const s of dr.sources) registerSource(s);
 }
+registerSource(VISA_FREELY_MIT_SEED_SOURCE);
 
 const TIER2_BENCHMARK_SOURCES = [
   {
@@ -665,6 +713,23 @@ const TIER2_BENCHMARK_SOURCES = [
     lastError: null,
     notes: 'Intergovernmental passport validity and MRTD standard reference.',
   },
+  {
+    sourceId: 'src_tier2_travelrequirements_info',
+    authorityName: 'TravelRequirements.info Open Dataset (v1.3.0 Benchmark)',
+    tier: 2 as const,
+    sourceType: 'intergovernmental' as const,
+    url: 'https://travelrequirements.info/en/data/',
+    license: 'CC-BY-4.0 (AXG Sp. z o.o.)',
+    updateFrequency: 'weekly' as const,
+    status: 'active' as const,
+    lastCheckedAt: '2026-10-22',
+    contentHash: null,
+    etag: null,
+    httpStatus: 200,
+    failureCount: 0,
+    lastError: null,
+    notes: 'Secondary global benchmark (14,094 row-level + 25,507 policy-level entries; used for audit cross-checks only).',
+  },
 ];
 
 for (const s of TIER2_BENCHMARK_SOURCES) {
@@ -676,7 +741,9 @@ for (const s of TIER2_BENCHMARK_SOURCES) {
 const sourcesBundle = {
   schemaVersion: '1.0',
   generatedAt,
-  sources: [...sourceMap.values()].sort((a, b) => a.tier - b.tier || a.sourceId.localeCompare(b.sourceId)),
+  sources: [...sourceMap.values()].sort(
+    (a, b) => a.tier - b.tier || a.sourceId.localeCompare(b.sourceId)
+  ),
 };
 fs.writeFileSync(
   path.resolve('public/data/rules/sources.json'),
@@ -698,46 +765,28 @@ const versionsManifest = {
       passportCodesUpdated: ['IN', 'US', 'GB', 'JP', 'SG', 'AU', 'CA', 'DE', 'FR'],
     },
     {
-      versionId: 'v2.1.0',
-      createdAt: '2026-11-27T18:00:00Z',
-      author: 'Phase 2.1 Audit',
-      summary: 'Expanded India official verification to 94 rules (added CK, NU, MS territories; fixed PH, IR, KR, HK, WS, RW, TH).',
-      totalRules: 39604,
-      verifiedCount: 398,
-      passportCodesUpdated: ['IN'],
-    },
-    {
-      versionId: 'v2.2.0',
-      createdAt: '2026-11-30T00:00:00Z',
-      author: 'Phase 2.2 Audit',
-      summary: 'Resolved 131 India unknowns (225 verified official, 4 conflicting, 3 source unavailable) and fixed legend/header counter math.',
-      totalRules: 39634,
-      verifiedCount: 529,
-      passportCodesUpdated: ['IN'],
-    },
-    {
-      versionId: 'v2.3.0',
-      createdAt: '2026-12-01T00:00:00Z',
-      author: 'Phase 2.3 Global Architecture',
-      summary: 'Added global provenance tiers, verification cycle schedules, third-country/residence cross-references across all 199 bundles, source registry, and versioning snapshots.',
-      totalRules: 39634,
-      verifiedCount: 529,
-      passportCodesUpdated: passportSummaries.map((p) => p.passportCode),
-    },
-    {
       versionId: 'v2.4.0',
       createdAt: '2026-12-01T12:00:00Z',
       author: 'Global Passport Functionality Fix',
-      summary: 'Expanded Tier-1/Tier-2 verified coverage across all 199 selectable passports (self-country entry, Regulation (EU) 2018/1806 across 30 European jurisdictions, Maldives VoA, UK ETA, US VWP, NZ NZeTA, Israel ETA-IL, and comprehensive bilateral coverage for AE, US, GB, DE, FR, JP, SG, CA, AU).',
+      summary: 'Expanded Tier-1/Tier-2 verified coverage across all 199 selectable passports.',
       totalRules: 39634,
       verifiedCount: 7209,
       passportCodesUpdated: passportSummaries.map((p) => p.passportCode),
     },
     {
+      versionId: 'v2.5.0',
+      createdAt: '2026-12-01T18:00:00Z',
+      author: 'Global Coverage & Pakistan Audit Repair (v2.5.0)',
+      summary: 'Expanded universal Tier-1 multilateral verification across all 199 passports and completed Pakistan (PK) coverage.',
+      totalRules: 40990,
+      verifiedCount: 10341,
+      passportCodesUpdated: passportSummaries.map((p) => p.passportCode),
+    },
+    {
       versionId: datasetVersion,
       createdAt: generatedAt,
-      author: 'Global Coverage & Pakistan Audit Repair (v2.5.0)',
-      summary: 'Expanded universal Tier-1 multilateral verification across all 199 passports (UK, US/PR/VI, CA, AU/NF/AU-IOA, NZ, IL, SG, JP, VN, KE, IE, IN, Schengen/AX/CY, MV) and completed audited Tier-1 bilateral & territorial coverage for Pakistan (PK).',
+      author: 'Phase 1 Global Verified Import (v2.6.0)',
+      summary: `Integrated honru09/visa-requirements-dataset (2026-11-06, CC BY 4.0) with strict source provenance grading alongside newer curated Tier-1 official rules across all 199 passports (${totalVerifiedOfficial} officially verified, ${totalSecondarySourceOnly} secondary-source-only held Unknown, ${totalPartiallyVerified} unverified MIT seed rows held Unknown).`,
       totalRules,
       verifiedCount: totalVerifiedOfficial,
       passportCodesUpdated: passportSummaries.map((p) => p.passportCode),
@@ -746,40 +795,16 @@ const versionsManifest = {
   pendingUpdates: [],
   auditHistory: [
     {
-      auditId: 'aud_v250_global_coverage',
+      auditId: 'aud_v260_phase1_vf_import',
       timestamp: generatedAt,
       action: 'update',
       actor: 'ingestion-pipeline',
       passportCode: null,
       destinationCode: null,
       sourceId: null,
-      previousVersionId: 'v2.4.0',
+      previousVersionId: 'v2.5.0',
       newVersionId: datasetVersion,
-      summary: `Generated v2.5.0 global database across ${passportSummaries.length} passport bundles (${totalRules} rules, ${totalVerifiedOfficial} officially verified rules, ${sourcesBundle.sources.length} registered sources).`,
-    },
-    {
-      auditId: 'aud_v240_global_fix',
-      timestamp: '2026-12-01T12:00:00Z',
-      action: 'update',
-      actor: 'ingestion-pipeline',
-      passportCode: null,
-      destinationCode: null,
-      sourceId: null,
-      previousVersionId: 'v2.3.0',
-      newVersionId: 'v2.4.0',
-      summary: 'Generated v2.4.0 global database across 199 passport bundles (7209 verified rules).',
-    },
-    {
-      auditId: 'aud_v230_init',
-      timestamp: '2026-12-01T00:00:00Z',
-      action: 'create',
-      actor: 'ingestion-pipeline',
-      passportCode: null,
-      destinationCode: null,
-      sourceId: null,
-      previousVersionId: 'v2.2.0',
-      newVersionId: 'v2.3.0',
-      summary: 'Generated v2.3.0 global architecture baseline.',
+      summary: `Generated v2.6.0 global database across ${passportSummaries.length} passport bundles (${totalRules} rules, ${totalVerifiedOfficial} verified_official, ${totalSecondarySourceOnly} secondary_source_only, ${totalPartiallyVerified} partially_verified, ${sourcesBundle.sources.length} registered sources).`,
     },
   ],
 };
@@ -792,13 +817,14 @@ const indexPayload = {
   schemaVersion: '1.0',
   datasetVersion,
   generatedAt,
-  upstreamDataset: UPSTREAM_DATASET,
+  upstreamDataset: VISA_FREELY_UPSTREAM_METADATA,
   passportCount: passportSummaries.length,
   sourceCount: sourcesBundle.sources.length,
   totalRules,
   confidenceSummary: {
     verified_official: totalVerifiedOfficial,
     partially_verified: totalPartiallyVerified,
+    secondary_source_only: totalSecondarySourceOnly,
     conflicting: totalConflicting,
     unverified: totalUnverified,
   },
@@ -816,11 +842,17 @@ console.log(
       totalRules,
       verifiedOfficial: totalVerifiedOfficial,
       partiallyVerified: totalPartiallyVerified,
+      secondarySourceOnly: totalSecondarySourceOnly,
       conflicting: totalConflicting,
       unverified: totalUnverified,
+      importedVfVerifiedOfficial,
+      importedVfSecondaryOnly,
+      importedVfUnverifiedSeed,
+      preservedTier1OverVf,
+      vfCuratedCategoryDiffs,
+      importedNoAdmissionCount,
     },
     null,
     2
   )
 );
-

@@ -56,6 +56,7 @@ function assertCounterInvariants(summary: EligibilityEvaluationSummary, expected
     counts.eta +
     counts.more_information_required +
     counts.visa_required +
+    counts.no_admission +
     counts.unknown;
 
   expect(legendTotal).toBe(expectedTotal);
@@ -67,7 +68,8 @@ function assertCounterInvariants(summary: EligibilityEvaluationSummary, expected
     counts.visa_on_arrival +
     counts.evisa +
     counts.eta +
-    counts.visa_required;
+    counts.visa_required +
+    counts.no_admission;
 
   expect(confirmedOfficialCount).toBe(finalizedVerifiedSum);
   expect(confirmedOfficialCount + counts.more_information_required + counts.unknown).toBe(
@@ -84,6 +86,7 @@ function assertCounterInvariants(summary: EligibilityEvaluationSummary, expected
   // Unknown count must equal sum of non-verified confidence statuses
   expect(counts.unknown).toBe(
     confidenceDistribution.partially_verified +
+      confidenceDistribution.secondary_source_only +
       confidenceDistribution.unverified +
       confidenceDistribution.expired +
       confidenceDistribution.conflicting +
@@ -113,6 +116,7 @@ describe('Phase 2.2 Counter Consistency, Taxonomy & Unknown Interaction Audit', 
       eta: 5,
       more_information_required: 0,
       visa_required: 120,
+      no_admission: 0,
       unknown: 16,
     });
     // Under ASSUME_6_MONTHS, verifiedCount is 225 (all official rules satisfied by assumption)

@@ -87,6 +87,16 @@ export const ELIGIBILITY_CATEGORIES: readonly CategoryMeta[] = [
     description: 'Embassy or consulate visa required in advance',
   },
   {
+    id: 'no_admission',
+    label: 'No admission',
+    shortLabel: 'No entry',
+    color: '#7F1D1D',
+    hoverColor: '#991B1B',
+    dotTextClass: 'text-rose-900',
+    symbol: '⊘',
+    description: 'Entry currently prohibited or suspended for ordinary passport holders',
+  },
+  {
     id: 'unknown',
     label: 'Unknown / unverified',
     shortLabel: 'Unknown',
@@ -116,6 +126,7 @@ export function createEmptyCategoryCounts(): CategoryCounts {
     eta: 0,
     more_information_required: 0,
     visa_required: 0,
+    no_admission: 0,
     unknown: 0,
   };
 }

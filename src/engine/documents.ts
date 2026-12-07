@@ -13,8 +13,18 @@ import type {
   ResidenceEligibilityResult,
   RuleSourceRef,
   SingleDocumentEvaluation,
+  SourceTier,
+  StayDurationUnit,
+  ThirdCountryVisaSubcategory,
   TravelProfile,
+  TravelPurposeScope,
 } from './types';
+
+export interface DocumentEvaluationOptions {
+  purposeOfTravel?: TravelPurposeScope;
+  plannedStayDays?: number | null;
+  documentValidityMode?: 'assume_6_months' | 'custom_expiry';
+}
 import {
   VISA_CATEGORY_RANK,
   combineCitizenshipAndResidence,
@@ -139,11 +149,13 @@ export function normalizeAdditionalDocuments(
     return {
       documentId: doc.documentId.trim() || `doc_${idx + 1}`,
       category: doc.category,
+      visaSubcategory: doc.visaSubcategory ?? null,
       issuingJurisdiction,
       documentType:
         doc.documentType.trim() || getDefaultDocumentTypeLabel(doc.category),
       validityStatus: doc.validityStatus,
       expiryDate,
+      documentValidityMode: doc.documentValidityMode ?? 'assume_6_months',
       entryAllowance,
       previouslyUsed,
       restrictions,
@@ -322,19 +334,24 @@ function evaluateDirectHeldCoverage(
       documentId: doc.documentId,
       documentLabel: docLabel,
       category: doc.category,
+      visaSubcategory: doc.visaSubcategory ?? null,
       issuingJurisdiction: doc.issuingJurisdiction,
+      documentValidityMode: doc.documentValidityMode ?? 'assume_6_months',
       status: 'expired',
       visaCategory: null,
       confidenceStatus: 'expired',
       recognizedDocumentCategory: `${formatDocumentCategoryLabel(doc.category)} (Expired)`,
       maxStayDays: null,
+      stayUnit: 'unspecified',
       stayPeriodNotes: null,
       conditions: [],
       sources,
       lastVerifiedAt: '2026-11-29',
+      provenanceTier: 1,
       ruleId: `held_${doc.issuingJurisdiction}_${destinationCode}`,
       reason: `${docLabel} is expired and cannot be used for entry to ${destinationCode}.`,
       isDirectIssuingMatch: true,
+      usedUserProvidedValidity: true,
     };
   }
 
@@ -343,19 +360,24 @@ function evaluateDirectHeldCoverage(
       documentId: doc.documentId,
       documentLabel: docLabel,
       category: doc.category,
+      visaSubcategory: doc.visaSubcategory ?? null,
       issuingJurisdiction: doc.issuingJurisdiction,
+      documentValidityMode: doc.documentValidityMode ?? 'assume_6_months',
       status: 'not_qualified',
       visaCategory: null,
       confidenceStatus: 'verified_official',
       recognizedDocumentCategory: formatDocumentCategoryLabel(doc.category),
       maxStayDays: null,
+      stayUnit: 'unspecified',
       stayPeriodNotes: null,
       conditions: [],
       sources,
       lastVerifiedAt: '2026-11-29',
+      provenanceTier: 1,
       ruleId: `held_${doc.issuingJurisdiction}_${destinationCode}`,
       reason: `${docLabel} is marked revoked or invalid.`,
       isDirectIssuingMatch: true,
+      usedUserProvidedValidity: true,
     };
   }
 
@@ -365,18 +387,22 @@ function evaluateDirectHeldCoverage(
       documentId: doc.documentId,
       documentLabel: docLabel,
       category: doc.category,
+      visaSubcategory: doc.visaSubcategory ?? null,
       issuingJurisdiction: doc.issuingJurisdiction,
+      documentValidityMode: doc.documentValidityMode ?? 'assume_6_months',
       status: 'not_qualified',
       visaCategory: null,
       confidenceStatus: 'verified_official',
       recognizedDocumentCategory: `${formatDocumentCategoryLabel(doc.category)} (Transit Only)`,
       maxStayDays: null,
+      stayUnit: 'unspecified',
       stayPeriodNotes: null,
       conditions: [
         'Held visa is marked transit-only; ordinary short-stay tourist/business entry requires a non-transit visa.',
       ],
       sources,
       lastVerifiedAt: '2026-11-29',
+      provenanceTier: 1,
       ruleId: `held_${doc.issuingJurisdiction}_${destinationCode}`,
       reason: `Transit-only visa held for ${destinationCode}; ordinary tourist/business admission requires a non-transit visa.`,
       isDirectIssuingMatch: true,
@@ -388,12 +414,15 @@ function evaluateDirectHeldCoverage(
     documentId: doc.documentId,
     documentLabel: docLabel,
     category: doc.category,
+    visaSubcategory: doc.visaSubcategory ?? null,
     issuingJurisdiction: doc.issuingJurisdiction,
+    documentValidityMode: doc.documentValidityMode ?? 'assume_6_months',
     status: 'qualified',
     visaCategory: 'visa_held',
     confidenceStatus: 'verified_official',
     recognizedDocumentCategory: `Valid ${formatDocumentCategoryLabel(doc.category)}`,
     maxStayDays: null,
+    stayUnit: 'unspecified',
     stayPeriodNotes: message,
     conditions: [
       'Visa must remain valid, unexpired, and match your travel purpose on arrival.',
@@ -401,6 +430,7 @@ function evaluateDirectHeldCoverage(
     ],
     sources,
     lastVerifiedAt: '2026-11-29',
+    provenanceTier: 1,
     ruleId: `held_${doc.issuingJurisdiction}_${destinationCode}`,
     reason: message,
     isDirectIssuingMatch: true,
@@ -436,21 +466,32 @@ interface SingleRuleDocOutcome {
     | 'expired'
     | 'conflicting'
     | 'partially_verified'
+    | 'secondary_source_only'
     | 'unverified';
   reason: string;
   validityWarning?: string | null;
   pendingQuestions?: PendingConditionQuestion[];
   applicableValidityRequirements?: ApplicableValidityRequirement[];
+  assumptionDisclosures?: string[];
+  usedGlobalSixMonthAssumption?: boolean;
+  usedUserProvidedValidity?: boolean;
+  exceedsPlannedStay?: boolean;
 }
+
+const DOC_ASSUMPTION_TEXT =
+  'Document validity assumed to be at least six months beyond your planned return date. Actual document expiry has not been verified.';
 
 function evaluateDocumentAgainstRule(
   doc: AdditionalTravelDocument,
   rule: DocumentRuleRecord,
   citizenshipCode: string,
   residenceCode: string | null,
-  evaluationDate: string
+  evaluationDate: string,
+  options: DocumentEvaluationOptions = {}
 ): SingleRuleDocOutcome {
   const docLabel = formatDocumentSummaryLabel(doc);
+  const effectiveValidityMode =
+    doc.documentValidityMode ?? options.documentValidityMode ?? 'assume_6_months';
 
   // 1. Confidence gating FIRST
   if (rule.confidenceStatus === 'conflicting') {
@@ -469,6 +510,14 @@ function evaluateDocumentAgainstRule(
     };
   }
 
+  if (rule.confidenceStatus === 'secondary_source_only') {
+    return {
+      rule,
+      status: 'secondary_source_only',
+      reason: `Third-country rule candidate for ${rule.destinationCode} relies on a secondary reference only and cannot authorize entry without primary official verification.`,
+    };
+  }
+
   if (rule.confidenceStatus === 'unverified') {
     return {
       rule,
@@ -477,7 +526,32 @@ function evaluateDocumentAgainstRule(
     };
   }
 
-  // 2. Rule temporal bounds
+  // 2. Rule temporal bounds, travel purpose scope, and visa subcategory recognition
+  if (
+    options.purposeOfTravel &&
+    rule.purposeOfTravel &&
+    rule.purposeOfTravel !== options.purposeOfTravel
+  ) {
+    return {
+      rule,
+      status: 'not_qualified',
+      reason: `Third-country rule ${rule.ruleId} covers ${String(rule.purposeOfTravel).replace(/_/g, ' ')} only.`,
+    };
+  }
+
+  if (
+    doc.visaSubcategory &&
+    rule.recognizedVisaSubcategories &&
+    rule.recognizedVisaSubcategories.length > 0 &&
+    !rule.recognizedVisaSubcategories.includes(doc.visaSubcategory)
+  ) {
+    return {
+      rule,
+      status: 'not_qualified',
+      reason: `${docLabel} subcategory (${doc.visaSubcategory.replace(/_/g, ' ')}) is not recognized by ${rule.destinationCode} (${rule.recognizedDocumentCategory}).`,
+    };
+  }
+
   if (rule.effectiveFrom > evaluationDate) {
     return {
       rule,
@@ -505,6 +579,7 @@ function evaluateDocumentAgainstRule(
       rule,
       status: 'expired',
       reason: `${docLabel} is marked expired and cannot be used for entry.`,
+      usedUserProvidedValidity: true,
     };
   }
 
@@ -513,17 +588,35 @@ function evaluateDocumentAgainstRule(
       rule,
       status: 'not_qualified',
       reason: `${docLabel} is marked revoked or invalid.`,
+      usedUserProvidedValidity: true,
+    };
+  }
+
+  if (
+    options.plannedStayDays !== null &&
+    options.plannedStayDays !== undefined &&
+    rule.maxStayDays !== null &&
+    options.plannedStayDays > rule.maxStayDays
+  ) {
+    return {
+      rule,
+      status: 'not_qualified',
+      exceedsPlannedStay: true,
+      reason: `Planned stay of ${options.plannedStayDays} days exceeds the ${rule.maxStayDays}-day maximum stay granted under ${rule.recognizedDocumentCategory} in ${rule.destinationCode}.`,
     };
   }
 
   let validityWarning: string | null = null;
+  let hasUserProvidedValidity = false;
   if (doc.expiryDate !== null && doc.expiryDate !== undefined) {
+    hasUserProvidedValidity = true;
     const remainingDays = diffDaysIso(evaluationDate, doc.expiryDate);
     if (remainingDays < 0) {
       return {
         rule,
         status: 'expired',
         reason: `${docLabel} expired on ${doc.expiryDate} and is never treated as valid.`,
+        usedUserProvidedValidity: true,
       };
     }
     if (
@@ -534,6 +627,7 @@ function evaluateDocumentAgainstRule(
         rule,
         status: 'not_qualified',
         reason: `${docLabel} expires in ${remainingDays} days, below the minimum ${rule.minDocumentValidityDays} days required (${rule.minDocumentValidityNotes ?? 'official validity rule'}).`,
+        usedUserProvidedValidity: true,
       };
     }
   } else if (
@@ -546,7 +640,15 @@ function evaluateDocumentAgainstRule(
       rule,
       status: 'not_qualified',
       reason: `${docLabel} has less than the minimum ${rule.minDocumentValidityDays} days of remaining validity required (${rule.minDocumentValidityNotes ?? 'official validity rule'}).`,
+      usedUserProvidedValidity: true,
     };
+  } else if (
+    doc.confirmedValidityDays !== null &&
+    doc.confirmedValidityDays !== undefined &&
+    rule.minDocumentValidityDays !== null &&
+    doc.confirmedValidityDays >= rule.minDocumentValidityDays
+  ) {
+    hasUserProvidedValidity = true;
   } else if (
     !doc.progressiveMode &&
     rule.minDocumentValidityDays !== null &&
@@ -710,11 +812,15 @@ function evaluateDocumentAgainstRule(
   );
   const exceedsSixMonthAssumption =
     rule.minDocumentValidityDays !== null && rule.minDocumentValidityDays > 180;
+  const requiresCustomExpiryCheck =
+    effectiveValidityMode === 'custom_expiry' &&
+    rule.minDocumentValidityDays !== null &&
+    rule.minDocumentValidityDays > 0;
 
   if (
-    doc.progressiveMode &&
+    (doc.progressiveMode || effectiveValidityMode === 'custom_expiry') &&
     (doc.expiryDate === null || doc.expiryDate === undefined) &&
-    exceedsSixMonthAssumption &&
+    (exceedsSixMonthAssumption || requiresCustomExpiryCheck) &&
     (doc.confirmedValidityDays === null ||
       doc.confirmedValidityDays === undefined ||
       (rule.minDocumentValidityDays !== null &&
@@ -746,12 +852,14 @@ function evaluateDocumentAgainstRule(
   } else if (
     rule.minDocumentValidityDays !== null &&
     rule.minDocumentValidityDays > 1 &&
-    !validityWarning
+    !validityWarning &&
+    !hasUserProvidedValidity
   ) {
-    validityWarning = `Document validity assumed to be at least six months beyond your planned return date. Actual document expiry has not been verified.`;
+    validityWarning = DOC_ASSUMPTION_TEXT;
   }
 
   const applicableValidityRequirements: ApplicableValidityRequirement[] = [];
+  let usedAssumption = false;
   if (rule.minDocumentValidityDays !== null && rule.minDocumentValidityDays > 1) {
     const isBeyond = requiresBeyondDepartureOrStay;
     const isConfirmedByUser =
@@ -766,11 +874,13 @@ function evaluateDocumentAgainstRule(
       Boolean(validityWarning?.includes('Expired'));
     const assumed =
       Boolean(doc.progressiveMode) &&
+      effectiveValidityMode !== 'custom_expiry' &&
       !exceedsSixMonthAssumption &&
       !isConfirmedByUser &&
       !isDisqualified &&
       (doc.expiryDate === null || doc.expiryDate === undefined) &&
       (doc.confirmedValidityDays === null || doc.confirmedValidityDays === undefined);
+    usedAssumption = assumed;
 
     applicableValidityRequirements.push({
       layer: 'document',
@@ -782,9 +892,7 @@ function evaluateDocumentAgainstRule(
       minDays: rule.minDocumentValidityDays,
       anchor: isBeyond ? 'beyond_departure' : 'from_arrival',
       isSatisfiedByAssumption: assumed,
-      assumptionDescription: assumed
-        ? 'Document validity assumed to be at least six months beyond your planned return date. Actual document expiry has not been verified.'
-        : undefined,
+      assumptionDescription: assumed ? DOC_ASSUMPTION_TEXT : undefined,
       isConfirmedByUser,
       isDisqualified,
       disqualificationReason: isDisqualified
@@ -792,6 +900,8 @@ function evaluateDocumentAgainstRule(
         : undefined,
     });
   }
+
+  const assumptionDisclosures = usedAssumption ? [DOC_ASSUMPTION_TEXT] : undefined;
 
   if (pendingQuestions.length > 0) {
     return {
@@ -803,6 +913,9 @@ function evaluateDocumentAgainstRule(
         applicableValidityRequirements.length > 0
           ? applicableValidityRequirements
           : undefined,
+      assumptionDisclosures,
+      usedGlobalSixMonthAssumption: usedAssumption,
+      usedUserProvidedValidity: hasUserProvidedValidity,
     };
   }
 
@@ -815,6 +928,9 @@ function evaluateDocumentAgainstRule(
       applicableValidityRequirements.length > 0
         ? applicableValidityRequirements
         : undefined,
+    assumptionDisclosures,
+    usedGlobalSixMonthAssumption: usedAssumption,
+    usedUserProvidedValidity: hasUserProvidedValidity,
   };
 }
 
@@ -824,7 +940,8 @@ function evaluateSingleDocumentForDestination(
   destinationCode: string,
   citizenshipCode: string,
   residenceCode: string | null,
-  evaluationDate: string
+  evaluationDate: string,
+  options: DocumentEvaluationOptions = {}
 ): SingleDocumentEvaluation {
   const docLabel = formatDocumentSummaryLabel(doc);
   const directHeld = evaluateDirectHeldCoverage(doc, destinationCode, evaluationDate);
@@ -847,7 +964,9 @@ function evaluateSingleDocumentForDestination(
         documentId: doc.documentId,
         documentLabel: docLabel,
         category: doc.category,
+        visaSubcategory: doc.visaSubcategory ?? null,
         issuingJurisdiction: doc.issuingJurisdiction,
+        documentValidityMode: doc.documentValidityMode ?? options.documentValidityMode ?? 'assume_6_months',
         status: 'expired',
         visaCategory: null,
         confidenceStatus: 'expired',
@@ -857,8 +976,10 @@ function evaluateSingleDocumentForDestination(
         conditions: [],
         sources: [],
         lastVerifiedAt: null,
+        provenanceTier: null,
         ruleId: null,
         reason: `${docLabel} is expired and cannot grant any exemption.`,
+        usedUserProvidedValidity: true,
       };
     }
 
@@ -866,7 +987,9 @@ function evaluateSingleDocumentForDestination(
       documentId: doc.documentId,
       documentLabel: docLabel,
       category: doc.category,
+      visaSubcategory: doc.visaSubcategory ?? null,
       issuingJurisdiction: doc.issuingJurisdiction,
+      documentValidityMode: doc.documentValidityMode ?? options.documentValidityMode ?? 'assume_6_months',
       status: 'missing',
       visaCategory: null,
       confidenceStatus: 'unverified',
@@ -876,13 +999,21 @@ function evaluateSingleDocumentForDestination(
       conditions: [],
       sources: [],
       lastVerifiedAt: null,
+      provenanceTier: null,
       ruleId: null,
       reason: `No verified exemption exists in ${destinationCode} for ${docLabel}.`,
     };
   }
 
   const outcomes = matchingRules.map((rule) =>
-    evaluateDocumentAgainstRule(doc, rule, citizenshipCode, residenceCode, evaluationDate)
+    evaluateDocumentAgainstRule(
+      doc,
+      rule,
+      citizenshipCode,
+      residenceCode,
+      evaluationDate,
+      options
+    )
   );
 
   const conflicting = outcomes.find((o) => o.status === 'conflicting');
@@ -891,16 +1022,20 @@ function evaluateSingleDocumentForDestination(
       documentId: doc.documentId,
       documentLabel: docLabel,
       category: doc.category,
+      visaSubcategory: doc.visaSubcategory ?? null,
       issuingJurisdiction: doc.issuingJurisdiction,
+      documentValidityMode: doc.documentValidityMode ?? options.documentValidityMode ?? 'assume_6_months',
       status: 'conflicting',
       visaCategory: 'unknown',
       confidenceStatus: 'conflicting',
       recognizedDocumentCategory: conflicting.rule.recognizedDocumentCategory,
+      purposeOfTravel: conflicting.rule.purposeOfTravel ?? 'short_term_tourism_visitor',
       maxStayDays: null,
       stayPeriodNotes: null,
       conditions: [],
       sources: conflicting.rule.sources,
       lastVerifiedAt: conflicting.rule.lastVerifiedAt,
+      provenanceTier: conflicting.rule.provenance?.tier ?? null,
       ruleId: conflicting.rule.ruleId,
       reason: conflicting.reason,
     };
@@ -938,22 +1073,30 @@ function evaluateSingleDocumentForDestination(
       documentId: doc.documentId,
       documentLabel: docLabel,
       category: doc.category,
+      visaSubcategory: doc.visaSubcategory ?? null,
       issuingJurisdiction: doc.issuingJurisdiction,
+      documentValidityMode: doc.documentValidityMode ?? options.documentValidityMode ?? 'assume_6_months',
       status: 'qualified',
       visaCategory: best.rule.category,
       confidenceStatus: 'verified_official',
       recognizedDocumentCategory: best.rule.recognizedDocumentCategory,
+      purposeOfTravel: best.rule.purposeOfTravel ?? 'short_term_tourism_visitor',
       maxStayDays: best.rule.maxStayDays,
+      stayUnit: best.rule.stayUnit ?? (best.rule.maxStayDays !== null ? 'days' : 'unlimited'),
       stayPeriodNotes: best.rule.stayPeriodNotes,
       conditions: best.rule.conditions,
       sources: best.rule.sources,
       lastVerifiedAt: best.rule.lastVerifiedAt,
+      provenanceTier: best.rule.provenance?.tier ?? 1,
       ruleId: best.rule.ruleId,
       reason: best.reason,
       requiredResidenceJurisdictions: best.rule.requiredResidenceJurisdictions,
       validityWarning: best.validityWarning ?? null,
       pendingQuestions: higherPending.length > 0 ? higherPending : undefined,
       applicableValidityRequirements: best.applicableValidityRequirements,
+      assumptionDisclosures: best.assumptionDisclosures,
+      usedGlobalSixMonthAssumption: Boolean(best.usedGlobalSixMonthAssumption),
+      usedUserProvidedValidity: Boolean(best.usedUserProvidedValidity),
     };
   }
 
@@ -971,21 +1114,29 @@ function evaluateSingleDocumentForDestination(
       documentId: doc.documentId,
       documentLabel: docLabel,
       category: doc.category,
+      visaSubcategory: doc.visaSubcategory ?? null,
       issuingJurisdiction: doc.issuingJurisdiction,
+      documentValidityMode: doc.documentValidityMode ?? options.documentValidityMode ?? 'assume_6_months',
       status: 'needs_more_info',
       visaCategory: null,
       confidenceStatus: topPending.rule.confidenceStatus,
       recognizedDocumentCategory: topPending.rule.recognizedDocumentCategory,
+      purposeOfTravel: topPending.rule.purposeOfTravel ?? 'short_term_tourism_visitor',
       maxStayDays: null,
+      stayUnit: topPending.rule.stayUnit,
       stayPeriodNotes: null,
       conditions: topPending.rule.conditions,
       sources: topPending.rule.sources,
       lastVerifiedAt: topPending.rule.lastVerifiedAt,
+      provenanceTier: topPending.rule.provenance?.tier ?? 1,
       ruleId: topPending.rule.ruleId,
       reason: topPending.reason,
       requiredResidenceJurisdictions: topPending.rule.requiredResidenceJurisdictions,
       pendingQuestions: dedupedQuestions,
       applicableValidityRequirements: topPending.applicableValidityRequirements,
+      assumptionDisclosures: topPending.assumptionDisclosures,
+      usedGlobalSixMonthAssumption: Boolean(topPending.usedGlobalSixMonthAssumption),
+      usedUserProvidedValidity: Boolean(topPending.usedUserProvidedValidity),
     };
   }
 
@@ -993,6 +1144,7 @@ function evaluateSingleDocumentForDestination(
     'expired',
     'not_qualified',
     'partially_verified',
+    'secondary_source_only',
     'unverified',
   ];
   outcomes.sort(
@@ -1004,19 +1156,32 @@ function evaluateSingleDocumentForDestination(
     documentId: doc.documentId,
     documentLabel: docLabel,
     category: doc.category,
+    visaSubcategory: doc.visaSubcategory ?? null,
     issuingJurisdiction: doc.issuingJurisdiction,
+    documentValidityMode: doc.documentValidityMode ?? options.documentValidityMode ?? 'assume_6_months',
     status: topFailure.status,
     visaCategory: null,
     confidenceStatus: topFailure.rule.confidenceStatus,
     recognizedDocumentCategory: topFailure.rule.recognizedDocumentCategory,
+    purposeOfTravel: topFailure.rule.purposeOfTravel ?? 'short_term_tourism_visitor',
     maxStayDays: null,
+    stayUnit: topFailure.rule.stayUnit,
     stayPeriodNotes: null,
     conditions: topFailure.rule.conditions,
     sources: topFailure.rule.sources,
     lastVerifiedAt: topFailure.rule.lastVerifiedAt,
+    provenanceTier:
+      topFailure.rule.provenance?.tier ??
+      (topFailure.rule.confidenceStatus === 'verified_official'
+        ? 1
+        : topFailure.rule.confidenceStatus === 'secondary_source_only'
+          ? 3
+          : null),
     ruleId: topFailure.rule.ruleId,
     reason: topFailure.reason,
     requiredResidenceJurisdictions: topFailure.rule.requiredResidenceJurisdictions,
+    usedUserProvidedValidity: Boolean(topFailure.usedUserProvidedValidity),
+    exceedsPlannedStay: Boolean(topFailure.exceedsPlannedStay),
   };
 }
 
@@ -1029,7 +1194,8 @@ export function evaluateAdditionalDocuments(
   citizenshipCode: string | null,
   residenceCode: string | null,
   documents: readonly AdditionalTravelDocument[],
-  evaluationDate: string
+  evaluationDate: string,
+  options: DocumentEvaluationOptions = {}
 ): DocumentEligibilityResult | null {
   if (!citizenshipCode || documents.length === 0) {
     return null;
@@ -1042,7 +1208,8 @@ export function evaluateAdditionalDocuments(
       destinationCode,
       citizenshipCode,
       residenceCode,
-      evaluationDate
+      evaluationDate,
+      options
     )
   );
 
@@ -1055,11 +1222,13 @@ export function evaluateAdditionalDocuments(
       qualifyingDocumentId: null,
       qualifyingDocumentLabel: null,
       recognizedDocumentCategory: conflicting.recognizedDocumentCategory,
+      purposeOfTravel: conflicting.purposeOfTravel,
       maxStayDays: null,
       stayPeriodNotes: null,
       conditions: [],
       sources: conflicting.sources,
       lastVerifiedAt: conflicting.lastVerifiedAt,
+      provenanceTier: conflicting.provenanceTier ?? null,
       ruleId: conflicting.ruleId,
       reason: conflicting.reason,
       evaluatedDocuments,
@@ -1093,6 +1262,9 @@ export function evaluateAdditionalDocuments(
       evaluatedDocuments.flatMap((d) => d.pendingQuestions ?? []),
       VISA_CATEGORY_RANK[best.visaCategory!]
     );
+    const assumptionDisclosures = Array.from(
+      new Set(topQualifiers.flatMap((q) => q.assumptionDisclosures ?? []))
+    );
     return {
       status: 'qualified',
       category: best.visaCategory,
@@ -1100,11 +1272,14 @@ export function evaluateAdditionalDocuments(
       qualifyingDocumentId: best.documentId,
       qualifyingDocumentLabel: qualifyingLabel,
       recognizedDocumentCategory: best.recognizedDocumentCategory,
+      purposeOfTravel: best.purposeOfTravel ?? 'short_term_tourism_visitor',
       maxStayDays: best.maxStayDays,
+      stayUnit: best.stayUnit ?? (best.maxStayDays !== null ? 'days' : 'unlimited'),
       stayPeriodNotes: best.stayPeriodNotes,
       conditions: Array.from(new Set(topQualifiers.flatMap((q) => q.conditions))),
       sources: mergeSources(topQualifiers.map((q) => q.sources)),
       lastVerifiedAt: maxIsoDate(topQualifiers.map((q) => q.lastVerifiedAt)),
+      provenanceTier: best.provenanceTier ?? 1,
       ruleId: best.ruleId,
       reason: best.reason,
       requiredResidenceJurisdictions: best.requiredResidenceJurisdictions ?? null,
@@ -1115,6 +1290,14 @@ export function evaluateAdditionalDocuments(
         topQualifiers.flatMap((q) => q.applicableValidityRequirements ?? []).length > 0
           ? topQualifiers.flatMap((q) => q.applicableValidityRequirements ?? [])
           : undefined,
+      assumptionDisclosures:
+        assumptionDisclosures.length > 0 ? assumptionDisclosures : undefined,
+      usedGlobalSixMonthAssumption: topQualifiers.some((q) =>
+        Boolean(q.usedGlobalSixMonthAssumption)
+      ),
+      usedUserProvidedValidity: topQualifiers.some((q) =>
+        Boolean(q.usedUserProvidedValidity)
+      ),
       evaluatedDocuments,
     };
   }
@@ -1129,6 +1312,7 @@ export function evaluateAdditionalDocuments(
     'expired',
     'not_qualified',
     'partially_verified',
+    'secondary_source_only',
     'unverified',
     'missing',
   ];
@@ -1136,6 +1320,9 @@ export function evaluateAdditionalDocuments(
     (a, b) => priorityOrder.indexOf(a.status) - priorityOrder.indexOf(b.status)
   );
   const top = sortedFailures[0];
+  const failureAssumptions = Array.from(
+    new Set(evaluatedDocuments.flatMap((d) => d.assumptionDisclosures ?? []))
+  );
 
   return {
     status: top.status,
@@ -1144,11 +1331,14 @@ export function evaluateAdditionalDocuments(
     qualifyingDocumentId: null,
     qualifyingDocumentLabel: null,
     recognizedDocumentCategory: top.recognizedDocumentCategory,
+    purposeOfTravel: top.purposeOfTravel,
     maxStayDays: null,
+    stayUnit: top.stayUnit,
     stayPeriodNotes: null,
     conditions: top.conditions,
     sources: top.sources,
     lastVerifiedAt: top.lastVerifiedAt,
+    provenanceTier: top.provenanceTier ?? null,
     ruleId: top.ruleId,
     reason: top.reason,
     requiredResidenceJurisdictions: top.requiredResidenceJurisdictions ?? null,
@@ -1158,6 +1348,15 @@ export function evaluateAdditionalDocuments(
       evaluatedDocuments.flatMap((d) => d.applicableValidityRequirements ?? []).length > 0
         ? evaluatedDocuments.flatMap((d) => d.applicableValidityRequirements ?? [])
         : undefined,
+    assumptionDisclosures:
+      failureAssumptions.length > 0 ? failureAssumptions : undefined,
+    usedGlobalSixMonthAssumption: evaluatedDocuments.some((d) =>
+      Boolean(d.usedGlobalSixMonthAssumption)
+    ),
+    usedUserProvidedValidity: evaluatedDocuments.some((d) =>
+      Boolean(d.usedUserProvidedValidity)
+    ),
+    exceedsPlannedStay: evaluatedDocuments.some((d) => Boolean(d.exceedsPlannedStay)),
     evaluatedDocuments,
   };
 }
@@ -1302,6 +1501,7 @@ export function combineCitizenshipResidenceAndDocuments(
     const warnings = [...citResCombined.warnings];
     if (
       documentEval.status === 'partially_verified' ||
+      documentEval.status === 'secondary_source_only' ||
       documentEval.status === 'unverified' ||
       (documentEval.isDirectIssuingMatch &&
         (documentEval.status === 'expired' || documentEval.status === 'not_qualified'))
@@ -1320,6 +1520,12 @@ export function combineCitizenshipResidenceAndDocuments(
       ...(citResCombined.applicableValidityRequirements ?? []),
       ...(documentEval.applicableValidityRequirements ?? []),
     ];
+    const combinedDisclosures = Array.from(
+      new Set([
+        ...(citResCombined.assumptionDisclosures ?? []),
+        ...(documentEval.assumptionDisclosures ?? []),
+      ])
+    );
 
     return withFinalizedEligibilityState({
       ...citResCombined,
@@ -1340,6 +1546,8 @@ export function combineCitizenshipResidenceAndDocuments(
         combinedValidityRequirements.length > 0
           ? combinedValidityRequirements
           : undefined,
+      assumptionDisclosures:
+        combinedDisclosures.length > 0 ? combinedDisclosures : undefined,
     });
   }
 
@@ -1384,6 +1592,15 @@ export function combineCitizenshipResidenceAndDocuments(
     ...(citResCombined.applicableValidityRequirements ?? []),
     ...(documentEval.applicableValidityRequirements ?? []),
   ];
+  const mergedDisclosures = Array.from(
+    new Set([
+      ...(citResCombined.assumptionDisclosures ?? []),
+      ...(documentEval.assumptionDisclosures ?? []),
+    ])
+  );
+  const docDisclosures = Array.from(
+    new Set(documentEval.assumptionDisclosures ?? [])
+  );
 
   // Case 3a: Document strictly beats both Citizenship and Residence -> upgrade final result
   if (docRank > Math.max(citVerifiedRank, resVerifiedRank)) {
@@ -1429,6 +1646,8 @@ export function combineCitizenshipResidenceAndDocuments(
         combinedValidityRequirements.length > 0
           ? combinedValidityRequirements
           : undefined,
+      assumptionDisclosures:
+        docDisclosures.length > 0 ? docDisclosures : undefined,
     });
   }
 
@@ -1473,6 +1692,8 @@ export function combineCitizenshipResidenceAndDocuments(
         combinedValidityRequirements.length > 0
           ? combinedValidityRequirements
           : undefined,
+      assumptionDisclosures:
+        mergedDisclosures.length > 0 ? mergedDisclosures : undefined,
     });
   }
 
@@ -1490,6 +1711,8 @@ export function combineCitizenshipResidenceAndDocuments(
       combinedValidityRequirements.length > 0
         ? combinedValidityRequirements
         : undefined,
+    assumptionDisclosures:
+      mergedDisclosures.length > 0 ? mergedDisclosures : undefined,
   });
 }
 

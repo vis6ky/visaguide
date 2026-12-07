@@ -29,6 +29,7 @@ export const ResidencePermitProfileSchema = z.object({
   permitType: ResidencePermitTypeSchema.nullable().optional(),
   statusCategory: ResidenceStatusCategorySchema.nullable().optional(),
   expiryDate: IsoDateSchema.nullable().optional(),
+  documentValidityMode: z.enum(['assume_6_months', 'custom_expiry']).optional(),
   confirmedValidityDays: z.number().int().nonnegative().nullable().optional(),
   maxRemainingValidityDays: z.number().int().nonnegative().nullable().optional(),
   progressiveMode: z.boolean().optional(),
@@ -54,8 +55,10 @@ export const ResidenceRuleRecordSchema = z
     excludedCitizenships: z.array(CountryCodeSchema).nullable(),
     minPermitValidityDays: z.number().int().nonnegative().nullable(),
     minPermitValidityNotes: z.string().nullable(),
+    purposeOfTravel: z.literal('short_term_tourism_visitor').optional(),
     category: PassportVisaCategorySchema,
     maxStayDays: z.number().int().positive().nullable(),
+    stayUnit: z.enum(['days', 'months', 'unlimited', 'unspecified']).optional(),
     stayPeriodNotes: z.string().nullable(),
     confidenceStatus: ConfidenceStatusSchema,
     conditions: z.array(z.string()),
@@ -65,6 +68,17 @@ export const ResidenceRuleRecordSchema = z
     effectiveFrom: IsoDateSchema,
     effectiveUntil: IsoDateSchema.nullable(),
     lastVerifiedAt: IsoDateSchema.nullable(),
+    lastChangedAt: IsoDateSchema.nullable().optional(),
+    datasetVersion: z.string().min(1).nullable().optional(),
+    provenance: z
+      .object({
+        tier: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+        provider: z.string().min(1),
+        methodology: z.string().min(1),
+        license: z.string().nullable().optional(),
+      })
+      .nullable()
+      .optional(),
     notes: z.string().nullable(),
   })
   .superRefine((rule, ctx) => {
@@ -111,6 +125,7 @@ export const ResidenceRuleBundleSchema = z
   .object({
     schemaVersion: z.literal('1.0'),
     generatedAt: z.string().min(1),
+    datasetVersion: z.string().min(1).optional(),
     rules: z.array(ResidenceRuleRecordSchema),
   })
   .superRefine((bundle, ctx) => {

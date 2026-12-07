@@ -1,20 +1,21 @@
 {
   "schemaVersion": "1.0",
-  "datasetVersion": "v2.5.0",
-  "generatedAt": "2026-12-01T18:00:00Z",
+  "datasetVersion": "v2.6.0",
+  "generatedAt": "2026-12-06T23:00:00Z",
   "upstreamDataset": {
-    "name": "ilyankou/passport-index-dataset",
-    "repositoryUrl": "https://github.com/ilyankou/passport-index-dataset",
-    "commitSha": "e111423a6e7d39823dccfabf0c1801a725b82f6b",
-    "commitDate": "2026-02-18T12:25:25Z",
-    "license": "MIT"
+    "name": "honru09/visa-requirements-dataset",
+    "repositoryUrl": "https://github.com/honru09/visa-requirements-dataset",
+    "commitSha": "release-2026-11-06",
+    "commitDate": "2026-11-06T00:00:00Z",
+    "license": "CC-BY-4.0 (verification layer) / MIT (seed layer: ilyankou/passport-index-dataset)"
   },
   "passportCount": 199,
-  "sourceCount": 255,
+  "sourceCount": 476,
   "totalRules": 40990,
   "confidenceSummary": {
-    "verified_official": 10341,
-    "partially_verified": 30637,
+    "verified_official": 39700,
+    "partially_verified": 56,
+    "secondary_source_only": 1222,
     "conflicting": 6,
     "unverified": 6
   },
@@ -22,8 +23,9 @@
     {
       "passportCode": "AD",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 196,
+      "partiallyVerified": 2,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -31,8 +33,9 @@
     {
       "passportCode": "AE",
       "totalRules": 204,
-      "verifiedOfficial": 74,
-      "partiallyVerified": 130,
+      "verifiedOfficial": 197,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -40,8 +43,9 @@
     {
       "passportCode": "AF",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 202,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -49,8 +53,9 @@
     {
       "passportCode": "AG",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -58,8 +63,9 @@
     {
       "passportCode": "AL",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -67,8 +73,9 @@
     {
       "passportCode": "AM",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -76,8 +83,9 @@
     {
       "passportCode": "AO",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -85,8 +93,9 @@
     {
       "passportCode": "AR",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -94,8 +103,9 @@
     {
       "passportCode": "AT",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -103,8 +113,9 @@
     {
       "passportCode": "AU",
       "totalRules": 204,
-      "verifiedOfficial": 74,
-      "partiallyVerified": 130,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -112,8 +123,9 @@
     {
       "passportCode": "AZ",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -121,8 +133,9 @@
     {
       "passportCode": "BA",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 202,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -130,8 +143,9 @@
     {
       "passportCode": "BB",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -139,8 +153,9 @@
     {
       "passportCode": "BD",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -148,8 +163,9 @@
     {
       "passportCode": "BE",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -157,8 +173,9 @@
     {
       "passportCode": "BF",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -166,8 +183,9 @@
     {
       "passportCode": "BG",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -175,8 +193,9 @@
     {
       "passportCode": "BH",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 197,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -184,8 +203,9 @@
     {
       "passportCode": "BI",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -193,8 +213,9 @@
     {
       "passportCode": "BJ",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -202,8 +223,9 @@
     {
       "passportCode": "BN",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -211,8 +233,9 @@
     {
       "passportCode": "BO",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -220,8 +243,9 @@
     {
       "passportCode": "BR",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -229,8 +253,9 @@
     {
       "passportCode": "BS",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -238,8 +263,9 @@
     {
       "passportCode": "BT",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -247,8 +273,9 @@
     {
       "passportCode": "BW",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -256,8 +283,9 @@
     {
       "passportCode": "BY",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -265,8 +293,9 @@
     {
       "passportCode": "BZ",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -274,8 +303,9 @@
     {
       "passportCode": "CA",
       "totalRules": 204,
-      "verifiedOfficial": 74,
-      "partiallyVerified": 130,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -283,8 +313,9 @@
     {
       "passportCode": "CD",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -292,8 +323,9 @@
     {
       "passportCode": "CF",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -301,8 +333,9 @@
     {
       "passportCode": "CG",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -310,8 +343,9 @@
     {
       "passportCode": "CH",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -319,8 +353,9 @@
     {
       "passportCode": "CI",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -328,8 +363,9 @@
     {
       "passportCode": "CL",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -337,8 +373,9 @@
     {
       "passportCode": "CM",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -346,8 +383,9 @@
     {
       "passportCode": "CN",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -355,8 +393,9 @@
     {
       "passportCode": "CO",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -364,8 +403,9 @@
     {
       "passportCode": "CR",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -373,8 +413,9 @@
     {
       "passportCode": "CU",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -382,8 +423,9 @@
     {
       "passportCode": "CV",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 9,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -391,8 +433,9 @@
     {
       "passportCode": "CY",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -400,8 +443,9 @@
     {
       "passportCode": "CZ",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -409,8 +453,9 @@
     {
       "passportCode": "DE",
       "totalRules": 204,
-      "verifiedOfficial": 74,
-      "partiallyVerified": 130,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -418,8 +463,9 @@
     {
       "passportCode": "DJ",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -427,8 +473,9 @@
     {
       "passportCode": "DK",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -436,8 +483,9 @@
     {
       "passportCode": "DM",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -445,8 +493,9 @@
     {
       "passportCode": "DO",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 3,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -454,8 +503,9 @@
     {
       "passportCode": "DZ",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -463,8 +513,9 @@
     {
       "passportCode": "EC",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -472,8 +523,9 @@
     {
       "passportCode": "EE",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -481,8 +533,9 @@
     {
       "passportCode": "EG",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -490,8 +543,9 @@
     {
       "passportCode": "ER",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -499,8 +553,9 @@
     {
       "passportCode": "ES",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -508,8 +563,9 @@
     {
       "passportCode": "ET",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 202,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -517,8 +573,9 @@
     {
       "passportCode": "FI",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -526,8 +583,9 @@
     {
       "passportCode": "FJ",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -535,8 +593,9 @@
     {
       "passportCode": "FM",
       "totalRules": 204,
-      "verifiedOfficial": 47,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 197,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -544,8 +603,9 @@
     {
       "passportCode": "FR",
       "totalRules": 204,
-      "verifiedOfficial": 74,
-      "partiallyVerified": 130,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -553,8 +613,9 @@
     {
       "passportCode": "GA",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -562,8 +623,9 @@
     {
       "passportCode": "GB",
       "totalRules": 207,
-      "verifiedOfficial": 77,
-      "partiallyVerified": 130,
+      "verifiedOfficial": 202,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -571,8 +633,9 @@
     {
       "passportCode": "GD",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -580,8 +643,9 @@
     {
       "passportCode": "GE",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -589,8 +653,9 @@
     {
       "passportCode": "GH",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -598,8 +663,9 @@
     {
       "passportCode": "GM",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -607,8 +673,9 @@
     {
       "passportCode": "GN",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -616,8 +683,9 @@
     {
       "passportCode": "GQ",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -625,8 +693,9 @@
     {
       "passportCode": "GR",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -634,8 +703,9 @@
     {
       "passportCode": "GT",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -643,8 +713,9 @@
     {
       "passportCode": "GW",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -652,8 +723,9 @@
     {
       "passportCode": "GY",
       "totalRules": 204,
-      "verifiedOfficial": 47,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -661,8 +733,9 @@
     {
       "passportCode": "HK",
       "totalRules": 204,
-      "verifiedOfficial": 49,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 197,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -670,8 +743,9 @@
     {
       "passportCode": "HN",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -679,8 +753,9 @@
     {
       "passportCode": "HR",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -688,8 +763,9 @@
     {
       "passportCode": "HT",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -697,8 +773,9 @@
     {
       "passportCode": "HU",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -706,8 +783,9 @@
     {
       "passportCode": "ID",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -715,8 +793,9 @@
     {
       "passportCode": "IE",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -724,8 +803,9 @@
     {
       "passportCode": "IL",
       "totalRules": 204,
-      "verifiedOfficial": 47,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 4,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -735,6 +815,7 @@
       "totalRules": 232,
       "verifiedOfficial": 225,
       "partiallyVerified": 0,
+      "secondarySourceOnly": 0,
       "conflicting": 4,
       "unverified": 3,
       "latestVerifiedAt": "2026-11-30"
@@ -742,8 +823,9 @@
     {
       "passportCode": "IQ",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 202,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -751,8 +833,9 @@
     {
       "passportCode": "IR",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 202,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -760,8 +843,9 @@
     {
       "passportCode": "IS",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -769,8 +853,9 @@
     {
       "passportCode": "IT",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -778,8 +863,9 @@
     {
       "passportCode": "JM",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -787,8 +873,9 @@
     {
       "passportCode": "JO",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -796,8 +883,9 @@
     {
       "passportCode": "JP",
       "totalRules": 204,
-      "verifiedOfficial": 74,
-      "partiallyVerified": 130,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -805,8 +893,9 @@
     {
       "passportCode": "KE",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -814,8 +903,9 @@
     {
       "passportCode": "KG",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -823,8 +913,9 @@
     {
       "passportCode": "KH",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -832,8 +923,9 @@
     {
       "passportCode": "KI",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -841,8 +933,9 @@
     {
       "passportCode": "KM",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -850,8 +943,9 @@
     {
       "passportCode": "KN",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -859,8 +953,9 @@
     {
       "passportCode": "KP",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 2,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -868,8 +963,9 @@
     {
       "passportCode": "KR",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -877,8 +973,9 @@
     {
       "passportCode": "KW",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 197,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -886,8 +983,9 @@
     {
       "passportCode": "KZ",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -895,8 +993,9 @@
     {
       "passportCode": "LA",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -904,8 +1003,9 @@
     {
       "passportCode": "LB",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -913,8 +1013,9 @@
     {
       "passportCode": "LC",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -922,8 +1023,9 @@
     {
       "passportCode": "LI",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -931,8 +1033,9 @@
     {
       "passportCode": "LK",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -940,8 +1043,9 @@
     {
       "passportCode": "LR",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -949,8 +1053,9 @@
     {
       "passportCode": "LS",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -958,8 +1063,9 @@
     {
       "passportCode": "LT",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -967,8 +1073,9 @@
     {
       "passportCode": "LU",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -976,8 +1083,9 @@
     {
       "passportCode": "LV",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -985,8 +1093,9 @@
     {
       "passportCode": "LY",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -994,8 +1103,9 @@
     {
       "passportCode": "MA",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1003,8 +1113,9 @@
     {
       "passportCode": "MC",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1012,8 +1123,9 @@
     {
       "passportCode": "MD",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1021,8 +1133,9 @@
     {
       "passportCode": "ME",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1030,8 +1143,9 @@
     {
       "passportCode": "MG",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1039,8 +1153,9 @@
     {
       "passportCode": "MH",
       "totalRules": 204,
-      "verifiedOfficial": 47,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 197,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1048,8 +1163,9 @@
     {
       "passportCode": "MK",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1057,8 +1173,9 @@
     {
       "passportCode": "ML",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1066,8 +1183,9 @@
     {
       "passportCode": "MM",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1075,8 +1193,9 @@
     {
       "passportCode": "MN",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1084,8 +1203,9 @@
     {
       "passportCode": "MO",
       "totalRules": 204,
-      "verifiedOfficial": 49,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 197,
+      "partiallyVerified": 2,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1093,8 +1213,9 @@
     {
       "passportCode": "MR",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1102,8 +1223,9 @@
     {
       "passportCode": "MT",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1111,8 +1233,9 @@
     {
       "passportCode": "MU",
       "totalRules": 204,
-      "verifiedOfficial": 47,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1120,8 +1243,9 @@
     {
       "passportCode": "MV",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 197,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1129,8 +1253,9 @@
     {
       "passportCode": "MW",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1138,8 +1263,9 @@
     {
       "passportCode": "MX",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1147,8 +1273,9 @@
     {
       "passportCode": "MY",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 196,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1156,8 +1283,9 @@
     {
       "passportCode": "MZ",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1165,8 +1293,9 @@
     {
       "passportCode": "NA",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1174,8 +1303,9 @@
     {
       "passportCode": "NE",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1183,8 +1313,9 @@
     {
       "passportCode": "NG",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1192,8 +1323,9 @@
     {
       "passportCode": "NI",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1201,8 +1333,9 @@
     {
       "passportCode": "NL",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1210,8 +1343,9 @@
     {
       "passportCode": "NO",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1219,8 +1353,9 @@
     {
       "passportCode": "NP",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1228,8 +1363,9 @@
     {
       "passportCode": "NR",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1237,8 +1373,9 @@
     {
       "passportCode": "NZ",
       "totalRules": 204,
-      "verifiedOfficial": 47,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1246,8 +1383,9 @@
     {
       "passportCode": "OM",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 197,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1255,8 +1393,9 @@
     {
       "passportCode": "PA",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1264,8 +1403,9 @@
     {
       "passportCode": "PE",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1273,8 +1413,9 @@
     {
       "passportCode": "PG",
       "totalRules": 204,
-      "verifiedOfficial": 47,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1282,8 +1423,9 @@
     {
       "passportCode": "PH",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1291,8 +1433,9 @@
     {
       "passportCode": "PK",
       "totalRules": 228,
-      "verifiedOfficial": 139,
-      "partiallyVerified": 84,
+      "verifiedOfficial": 221,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 2,
       "conflicting": 2,
       "unverified": 3,
       "latestVerifiedAt": "2026-12-01"
@@ -1300,8 +1443,9 @@
     {
       "passportCode": "PL",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1309,8 +1453,9 @@
     {
       "passportCode": "PS",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 4,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1318,8 +1463,9 @@
     {
       "passportCode": "PT",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1327,8 +1473,9 @@
     {
       "passportCode": "PW",
       "totalRules": 204,
-      "verifiedOfficial": 47,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 197,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1336,8 +1483,9 @@
     {
       "passportCode": "PY",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1345,8 +1493,9 @@
     {
       "passportCode": "QA",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 197,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1354,8 +1503,9 @@
     {
       "passportCode": "RO",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1363,8 +1513,9 @@
     {
       "passportCode": "RS",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1372,8 +1523,9 @@
     {
       "passportCode": "RU",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1381,8 +1533,9 @@
     {
       "passportCode": "RW",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1390,8 +1543,9 @@
     {
       "passportCode": "SA",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 197,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1399,8 +1553,9 @@
     {
       "passportCode": "SB",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1408,8 +1563,9 @@
     {
       "passportCode": "SC",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 196,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1417,8 +1573,9 @@
     {
       "passportCode": "SD",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 202,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1426,8 +1583,9 @@
     {
       "passportCode": "SE",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1435,8 +1593,9 @@
     {
       "passportCode": "SG",
       "totalRules": 204,
-      "verifiedOfficial": 74,
-      "partiallyVerified": 130,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1444,8 +1603,9 @@
     {
       "passportCode": "SI",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1453,8 +1613,9 @@
     {
       "passportCode": "SK",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1462,8 +1623,9 @@
     {
       "passportCode": "SL",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1471,8 +1633,9 @@
     {
       "passportCode": "SM",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1480,8 +1643,9 @@
     {
       "passportCode": "SN",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1489,8 +1653,9 @@
     {
       "passportCode": "SO",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1498,8 +1663,9 @@
     {
       "passportCode": "SR",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1507,8 +1673,9 @@
     {
       "passportCode": "SS",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1516,8 +1683,9 @@
     {
       "passportCode": "ST",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1525,8 +1693,9 @@
     {
       "passportCode": "SV",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1534,8 +1703,9 @@
     {
       "passportCode": "SY",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 202,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1543,8 +1713,9 @@
     {
       "passportCode": "SZ",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1552,8 +1723,9 @@
     {
       "passportCode": "TD",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1561,8 +1733,9 @@
     {
       "passportCode": "TG",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1570,8 +1743,9 @@
     {
       "passportCode": "TH",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1579,8 +1753,9 @@
     {
       "passportCode": "TJ",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1588,8 +1763,9 @@
     {
       "passportCode": "TL",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 2,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1597,8 +1773,9 @@
     {
       "passportCode": "TM",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1606,8 +1783,9 @@
     {
       "passportCode": "TN",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 199,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 8,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1615,8 +1793,9 @@
     {
       "passportCode": "TO",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1624,8 +1803,9 @@
     {
       "passportCode": "TR",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1633,8 +1813,9 @@
     {
       "passportCode": "TT",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1642,8 +1823,9 @@
     {
       "passportCode": "TV",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1651,8 +1833,9 @@
     {
       "passportCode": "TW",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 190,
+      "partiallyVerified": 9,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1660,8 +1843,9 @@
     {
       "passportCode": "TZ",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1669,8 +1853,9 @@
     {
       "passportCode": "UA",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1678,8 +1863,9 @@
     {
       "passportCode": "UG",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1687,8 +1873,9 @@
     {
       "passportCode": "US",
       "totalRules": 204,
-      "verifiedOfficial": 74,
-      "partiallyVerified": 130,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1696,8 +1883,9 @@
     {
       "passportCode": "UY",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1705,8 +1893,9 @@
     {
       "passportCode": "UZ",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1714,8 +1903,9 @@
     {
       "passportCode": "VA",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1723,8 +1913,9 @@
     {
       "passportCode": "VC",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1732,8 +1923,9 @@
     {
       "passportCode": "VE",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1741,8 +1933,9 @@
     {
       "passportCode": "VN",
       "totalRules": 207,
-      "verifiedOfficial": 50,
-      "partiallyVerified": 157,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1750,8 +1943,9 @@
     {
       "passportCode": "VU",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 1,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1759,8 +1953,9 @@
     {
       "passportCode": "WS",
       "totalRules": 204,
-      "verifiedOfficial": 48,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 198,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1768,8 +1963,9 @@
     {
       "passportCode": "XK",
       "totalRules": 207,
-      "verifiedOfficial": 49,
-      "partiallyVerified": 158,
+      "verifiedOfficial": 195,
+      "partiallyVerified": 7,
+      "secondarySourceOnly": 5,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1777,8 +1973,9 @@
     {
       "passportCode": "YE",
       "totalRules": 207,
-      "verifiedOfficial": 52,
-      "partiallyVerified": 155,
+      "verifiedOfficial": 200,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 7,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1786,8 +1983,9 @@
     {
       "passportCode": "ZA",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1795,8 +1993,9 @@
     {
       "passportCode": "ZM",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"
@@ -1804,8 +2003,9 @@
     {
       "passportCode": "ZW",
       "totalRules": 207,
-      "verifiedOfficial": 51,
-      "partiallyVerified": 156,
+      "verifiedOfficial": 201,
+      "partiallyVerified": 0,
+      "secondarySourceOnly": 6,
       "conflicting": 0,
       "unverified": 0,
       "latestVerifiedAt": "2026-12-01"

@@ -6,13 +6,14 @@ import type {
 } from './types';
 
 export const VISA_CATEGORY_RANK: Record<VisaCategory, number> = {
-  visa_free: 7,
-  visa_held: 6,
-  visa_on_arrival: 5,
-  eta: 4,
-  evisa: 3,
-  more_information_required: 2,
-  visa_required: 1,
+  visa_free: 8,
+  visa_held: 7,
+  visa_on_arrival: 6,
+  eta: 5,
+  evisa: 4,
+  more_information_required: 3,
+  visa_required: 2,
+  no_admission: 1,
   unknown: 0,
 };
 
@@ -29,6 +30,8 @@ export function formatEligibilityStateLabel(state: EligibilityStatusState): stri
       return 'More information required';
     case 'visa_required':
       return 'Visa required';
+    case 'no_admission':
+      return 'No admission';
     case 'unknown_unverified':
       return 'Unknown / unverified';
     case 'destination_visa_held':
@@ -51,6 +54,10 @@ export function computeEligibilityStatusState(
     (result.pendingQuestions && result.pendingQuestions.length > 0)
   ) {
     return 'more_information_required';
+  }
+
+  if (result.category === 'no_admission') {
+    return 'no_admission';
   }
 
   if (result.category === 'visa_required') {

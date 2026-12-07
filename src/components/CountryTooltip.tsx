@@ -77,9 +77,12 @@ export function CountryTooltip({ hoverInfo, isTestSample }: CountryTooltipProps)
           </div>
         )}
 
-      {eligibilityResult?.confidenceStatus === 'partially_verified' && (
+      {(eligibilityResult?.confidenceStatus === 'partially_verified' ||
+        eligibilityResult?.confidenceStatus === 'secondary_source_only') && (
         <div className="mt-0.5 text-[11px] text-slate-500">
-          Pending official verification
+          {eligibilityResult.confidenceStatus === 'secondary_source_only'
+            ? 'Secondary reference only (pending official verification)'
+            : 'Pending official verification'}
         </div>
       )}
 

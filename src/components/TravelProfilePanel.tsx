@@ -11,7 +11,13 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import type { AdditionalTravelDocument, PassportValidityProfile } from '../engine';
+import type {
+  AdditionalTravelDocument,
+  EligibilityPhaseMode,
+  PassportValidityProfile,
+  ResidencePermitProfile,
+  TravelPurposeScope,
+} from '../engine';
 import type { NormalizedCountryProperties } from '../lib/geo/normalizeCountry';
 import { searchCountries } from '../lib/geo/countrySearch';
 import {
@@ -26,6 +32,7 @@ import { PortalDropdown } from './PortalDropdown';
 interface TravelProfilePanelProps {
   catalog: NormalizedCountryProperties[];
   profile: TravelProfileSelection;
+  activePhase?: EligibilityPhaseMode;
   overlayMode: VisualOverlayMode;
   isEvaluating?: boolean;
   allowVisualTestMode?: boolean;
@@ -33,11 +40,14 @@ interface TravelProfilePanelProps {
   onSetMobileOpen: (open: boolean) => void;
   onChangeCitizenship: (iso2: string | null) => void;
   onChangeResidence: (iso2: string | null) => void;
+  onChangeResidencePermit?: (permit: ResidencePermitProfile | null) => void;
   onChangePassportValidity?: (validity: PassportValidityProfile | null) => void;
   onAddAdditionalDocument: (doc: AdditionalTravelDocument) => void;
   onUpdateAdditionalDocument?: (doc: AdditionalTravelDocument) => void;
   onRemoveAdditionalDocument: (documentId: string) => void;
   onClearAdditionalDocuments?: () => void;
+  onChangePurposeOfTravel?: (purpose: TravelPurposeScope) => void;
+  onChangePlannedStayDays?: (days: number | null) => void;
   onChangeOverlayMode: (mode: VisualOverlayMode) => void;
   onResetProfile: () => void;
 }
@@ -45,6 +55,7 @@ interface TravelProfilePanelProps {
 export function TravelProfilePanel({
   catalog,
   profile,
+  activePhase = 'combined',
   overlayMode,
   isEvaluating = false,
   allowVisualTestMode = false,
@@ -52,11 +63,14 @@ export function TravelProfilePanel({
   onSetMobileOpen,
   onChangeCitizenship,
   onChangeResidence,
+  onChangeResidencePermit,
   onChangePassportValidity,
   onAddAdditionalDocument,
   onUpdateAdditionalDocument,
   onRemoveAdditionalDocument,
   onClearAdditionalDocuments,
+  onChangePurposeOfTravel,
+  onChangePlannedStayDays,
   onChangeOverlayMode,
   onResetProfile,
 }: TravelProfilePanelProps) {
@@ -145,10 +159,13 @@ export function TravelProfilePanel({
       onAddAdditionalDocument({
         documentId: option.id,
         category: option.category,
+        visaSubcategory: option.visaSubcategory ?? null,
         issuingJurisdiction: option.issuingJurisdiction,
         documentType: option.label,
         validityStatus: 'valid',
         expiryDate: null,
+        documentValidityMode:
+          profile.passportValidity?.documentValidityMode ?? 'assume_6_months',
         entryAllowance: null,
         previouslyUsed: null,
         restrictions: [],
@@ -355,6 +372,8 @@ export function TravelProfilePanel({
             >
               Clear
             </button>
+          ) : activePhase === 'phase1_passport_only' ? (
+            <span className="text-[11px] font-normal text-slate-400">Phase 2 (inactive)</span>
           ) : (
             <span className="text-[11px] font-normal text-slate-400">Optional</span>
           )}
@@ -448,13 +467,13 @@ export function TravelProfilePanel({
         </PortalDropdown>
       </div>
 
-      {/* 3. Other Valid Visas (Optional) — Single Searchable Multi-Select Dropdown */}
+      {/* 3. Other valid visas or residence permits — Single Searchable Multi-Select Dropdown */}
       <div className="relative border-t border-slate-200/80 pt-3">
         <div className="mb-1 flex items-center justify-between gap-2 text-xs font-semibold">
           <label htmlFor="other-visas-input" className="text-slate-800">
-            Other Valid Visas (Optional)
+            Other valid visas or residence permits
           </label>
-          {attachedDocs.length > 0 && (
+          {attachedDocs.length > 0 ? (
             <button
               type="button"
               onClick={handleClearAllVisas}
@@ -462,6 +481,11 @@ export function TravelProfilePanel({
             >
               Clear all
             </button>
+          ) : activePhase === 'phase1_passport_only' ||
+            activePhase === 'phase2_passport_and_residence' ? (
+            <span className="text-[11px] font-normal text-slate-400">Phase 3 (inactive)</span>
+          ) : (
+            <span className="text-[11px] font-normal text-slate-400">Optional</span>
           )}
         </div>
 
@@ -481,7 +505,7 @@ export function TravelProfilePanel({
                 : undefined
             }
             value={visaMenuOpen ? visaQuery : selectedVisasDisplayText}
-            placeholder="Select visas you currently hold..."
+            placeholder="Select visas or residence permits you currently hold..."
             onFocus={() => {
               setVisaQuery('');
               setVisaMenuOpen(true);
@@ -499,7 +523,7 @@ export function TravelProfilePanel({
           />
           <button
             type="button"
-            aria-label="Toggle other valid visas list"
+            aria-label="Toggle visa and permit options list"
             onClick={() => {
               setVisaMenuOpen((prev) => !prev);
               setVisaQuery('');
@@ -513,11 +537,19 @@ export function TravelProfilePanel({
           </button>
         </div>
 
-        {(selectedResidence || attachedDocs.length > 0) && (
-          <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
-            Destination-specific conditions are asked only when inspecting a country that requires them.
-          </p>
-        )}
+        {activePhase === 'phase1_passport_only' &&
+          (selectedResidence || attachedDocs.length > 0) && (
+            <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
+              Phase 1 active: map results reflect ordinary passport rules only. Residence & third-country visa benefits apply in Phases 2–3.
+            </p>
+          )}
+
+        {activePhase === 'phase2_passport_and_residence' &&
+          attachedDocs.length > 0 && (
+            <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
+              Phase 2 active: map results reflect passport and legal residence rules. Third-country visa benefits activate in Phase 3.
+            </p>
+          )}
 
         <PortalDropdown
           id="other-visas-listbox"
@@ -578,7 +610,74 @@ export function TravelProfilePanel({
         </PortalDropdown>
       </div>
 
-      {/* 4. Travel Profile → Document Validity */}
+      {/* 4. Trip Scope & Planned Stay Duration */}
+      <div className="relative border-t border-slate-200/80 pt-3">
+        <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-800">
+          <span>Trip Scope & Planned Stay</span>
+          {profile.plannedStayDays != null && profile.plannedStayDays > 0 ? (
+            <button
+              type="button"
+              onClick={() => onChangePlannedStayDays?.(null)}
+              className="text-[11px] font-medium text-slate-500 hover:text-slate-900"
+            >
+              Clear
+            </button>
+          ) : (
+            <span className="text-[11px] font-normal text-slate-400">Optional</span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label
+              htmlFor="travel-purpose-select"
+              className="mb-1 block text-[11px] font-medium text-slate-600"
+            >
+              Travel Purpose
+            </label>
+            <select
+              id="travel-purpose-select"
+              value={profile.purposeOfTravel ?? 'short_term_tourism_visitor'}
+              onChange={(e) =>
+                onChangePurposeOfTravel?.(e.target.value as TravelPurposeScope)
+              }
+              className="min-h-[36px] w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+            >
+              <option value="short_term_tourism_visitor">Tourism / Visitor</option>
+            </select>
+          </div>
+          <div>
+            <label
+              htmlFor="planned-stay-days-input"
+              className="mb-1 block text-[11px] font-medium text-slate-600"
+            >
+              Planned Stay (days)
+            </label>
+            <input
+              id="planned-stay-days-input"
+              type="number"
+              min={1}
+              max={365}
+              placeholder="Any duration"
+              value={profile.plannedStayDays ?? ''}
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                if (!raw) {
+                  onChangePlannedStayDays?.(null);
+                  return;
+                }
+                const parsed = Number(raw);
+                if (Number.isFinite(parsed) && parsed > 0) {
+                  onChangePlannedStayDays?.(Math.min(365, Math.floor(parsed)));
+                }
+              }}
+              className="min-h-[36px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 5. Travel Profile → Document Validity */}
       <div className="relative border-t border-slate-200/80 pt-3">
         <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-800">
           <span className="flex items-center gap-1.5">
@@ -688,10 +787,39 @@ export function TravelProfilePanel({
                 />
               </div>
 
+              {selectedResidence && onChangeResidencePermit && (
+                <div className="border-t border-slate-200 pt-2">
+                  <label
+                    htmlFor="residence-expiry-date-input"
+                    className="mb-1 block text-[11px] font-medium text-slate-700"
+                  >
+                    Legal Residence Expiry Date ({selectedResidence.countryCode}){' '}
+                    {(profile.passportValidity?.documentValidityMode ?? 'assume_6_months') === 'assume_6_months' && '(Optional)'}
+                  </label>
+                  <input
+                    id="residence-expiry-date-input"
+                    type="date"
+                    value={profile.residencePermit?.expiryDate ?? ''}
+                    onChange={(e) => {
+                      onChangeResidencePermit({
+                        ...(profile.residencePermit ?? {
+                          issuingJurisdiction: selectedResidence.countryCode,
+                          progressiveMode: true,
+                        }),
+                        expiryDate: e.target.value ? e.target.value : null,
+                        confirmedValidityDays: null,
+                        maxRemainingValidityDays: null,
+                      });
+                    }}
+                    className="min-h-[34px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              )}
+
               {attachedDocs.length > 0 && (
                 <div className="space-y-2 border-t border-slate-200 pt-2">
                   <span className="block text-[11px] font-medium text-slate-700">
-                    Additional Visa Expiry Dates (Optional)
+                    Additional Visa / Permit Expiry Dates (Optional)
                   </span>
                   {attachedDocs.map((doc) => (
                     <div key={doc.documentId} className="space-y-1">
@@ -764,6 +892,7 @@ export function TravelProfilePanel({
       {(profile.citizenshipIso2 ||
         profile.residenceIso2 ||
         attachedDocs.length > 0 ||
+        profile.plannedStayDays != null ||
         overlayMode === 'visual_test_sample') && (
         <div className="border-t border-slate-200/80 pt-2.5">
           <button

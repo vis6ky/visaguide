@@ -9,6 +9,7 @@ import {
   validateResidenceBundle,
   validateDocumentBundle,
   type AdditionalTravelDocument,
+  type PassportValidityProfile,
 } from '../engine';
 
 const EVAL_DATE = '2026-11-27';
@@ -345,14 +346,15 @@ describe('Global Visa Eligibility Map — Validity Assumptions & Conditional Eli
           confirmedBeyondDeparture6m: true,
         },
       },
-      destinationCodes: ['PH'],
+      destinationCodes: ['PH', 'EG'],
       bundle: brBundle,
       residenceBundle: resBundle,
       documentBundle: docBundle,
       evaluationDate: EVAL_DATE,
     });
-    // In BR unverified baseline dataset, PH is unknown
-    expect(brRes.results.get('PH')?.category).toBe('unknown');
+    // In v2.6.0 BR dataset, PH is verified visa_free while EG (secondary-source-only) remains unknown
+    expect(brRes.results.get('PH')?.category).toBe('visa_free');
+    expect(brRes.results.get('EG')?.category).toBe('unknown');
   });
 
   it('Scenario 12: Multiple conditions evaluated in correct sequence without missing dependencies', () => {

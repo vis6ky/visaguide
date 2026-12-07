@@ -150,6 +150,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
       eta: 5,
       more_information_required: 0,
       visa_required: 120,
+      no_admission: 0,
       unknown: 16,
     });
     expect(baseline.residenceModifiedCount).toBe(0);
@@ -189,6 +190,7 @@ describe('Phase 3 Residence Eligibility Engine — Pure Architecture & Validatio
       eta: 5,
       more_information_required: 0,
       visa_required: 117,
+      no_admission: 0,
       unknown: 16,
     });
 

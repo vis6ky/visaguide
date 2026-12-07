@@ -21,6 +21,7 @@ import {
   getFreshnessBadgeClasses,
   getSupportedPermitTypesForJurisdiction,
   type AdditionalTravelDocument,
+  type AppliedBenefitLayer,
   type ConfidenceStatus,
   type DataFreshnessStatus,
   type DocumentEligibilityResult,
@@ -37,6 +38,7 @@ import {
   type ResidencePermitProfile,
   type ResidencePermitType,
   type ResidenceStatusCategory,
+  type ThirdCountryVisaSubcategory,
   type UnknownReasonCategory,
 } from '../engine';
 import type { NormalizedCountryProperties } from '../lib/geo/normalizeCountry';
@@ -91,6 +93,8 @@ function formatConfidenceLabel(status: ConfidenceStatus): string {
       return 'Verified official source';
     case 'partially_verified':
       return 'Partially verified (shown as Unknown)';
+    case 'secondary_source_only':
+      return 'Secondary reference only (shown as Unknown)';
     case 'unverified':
       return 'Unverified';
     case 'expired':
@@ -123,6 +127,21 @@ function formatBasisLabel(basis: EligibilityBasis): string {
   }
 }
 
+function formatAppliedLayerLabel(layer: AppliedBenefitLayer): string {
+  switch (layer) {
+    case 'passport':
+      return 'Ordinary passport baseline';
+    case 'residence':
+      return 'Legal residence rule';
+    case 'third_country_visa':
+      return 'Third-country visa / permit rule';
+    case 'multiple':
+      return 'Multiple qualifying layers';
+    case 'none':
+      return 'No qualifying exemption';
+  }
+}
+
 function getEligibilityStateBadgeClasses(state: EligibilityStatusState): string {
   switch (state) {
     case 'confirmed_eligibility':
@@ -133,6 +152,8 @@ function getEligibilityStateBadgeClasses(state: EligibilityStatusState): string 
       return 'border-amber-300 bg-amber-50 text-amber-900';
     case 'visa_required':
       return 'border-rose-200 bg-rose-50 text-rose-900';
+    case 'no_admission':
+      return 'border-red-300 bg-red-100 text-red-950';
     case 'destination_visa_held':
       return 'border-teal-200 bg-teal-50 text-teal-900';
     case 'unknown_unverified':
@@ -155,6 +176,7 @@ function formatResidenceOutcomeLabel(res: ResidenceEligibilityResult): string {
     case 'conflicting':
       return 'Conflicting official rules';
     case 'partially_verified':
+    case 'secondary_source_only':
     case 'unverified':
       return 'Unverified (not applied)';
     case 'missing':
@@ -178,11 +200,13 @@ function formatDocumentOutcomeLabel(docRes: DocumentEligibilityResult): string {
       return 'Conditions not met';
     case 'conflicting':
       return 'Conflicting official rules';
+    case 'secondary_source_only':
+      return 'Secondary reference only (not applied)';
     case 'partially_verified':
     case 'unverified':
       return 'Unverified (not applied)';
     case 'missing':
-      return 'No document exemption';
+      return 'No third-country exemption';
     default:
       return 'Not applicable';
   }
@@ -198,6 +222,7 @@ function getUnknownStatusDetails(
 } {
   switch (reason) {
     case 'no_rule_available':
+    case 'destination_not_covered_by_source':
       return {
         statusLabel: 'No verified rule available',
         summary:
@@ -208,6 +233,14 @@ function getUnknownStatusDetails(
           country.entityType === 'disputed' || country.isDisputed
             ? 'Jurisdictional governance monitoring is ongoing; direct consular confirmation is required before travel.'
             : 'Territory rule coverage research is ongoing where civilian tourist entry is permitted.',
+      };
+    case 'secondary_source_only':
+      return {
+        statusLabel: 'Secondary reference only (needs primary official source)',
+        summary:
+          'Only secondary or third-party compiled references (e.g., encyclopedia, news, or tour-operator summary) exist; no primary government immigration source is confirmed.',
+        researchStatus:
+          'Primary government immigration authority verification is required before promoting this corridor.',
       };
     case 'conflicting_rules':
       return {
@@ -326,6 +359,7 @@ export function CountryDetailPanel({
 
   const hasSavedDocumentAnswers = additionalDocuments.some(
     (doc) =>
+      doc.visaSubcategory != null ||
       doc.entryAllowance != null ||
       doc.previouslyUsed != null ||
       (doc.restrictions && doc.restrictions.length > 0) ||
@@ -728,6 +762,15 @@ export function CountryDetailPanel({
                 </span>
               </div>
 
+              {eligibilityResult.appliedBenefitLayer && (
+                <div className="flex items-center justify-between gap-2 text-slate-600">
+                  <span>Applied pathway</span>
+                  <span className="text-right font-medium text-slate-800">
+                    {formatAppliedLayerLabel(eligibilityResult.appliedBenefitLayer)}
+                  </span>
+                </div>
+              )}
+
               {eligibilityResult.qualifyingDocumentLabel && (
                 <div className="flex items-start justify-between gap-2 text-slate-600">
                   <span className="shrink-0">Qualifying visa</span>
@@ -966,13 +1009,30 @@ export function CountryDetailPanel({
                     </span>
                   </div>
                 )}
+
+                {residenceSnap.status !== 'missing' && (
+                  <div className="flex items-start justify-between gap-3 text-slate-600">
+                    <span className="shrink-0">Permit validity</span>
+                    <span className="text-right font-medium text-slate-800">
+                      {residencePermit?.expiryDate
+                        ? `User-provided expiry (${residencePermit.expiryDate})`
+                        : residencePermit?.confirmedValidityDays != null
+                          ? `Confirmed by user (>=${residencePermit.confirmedValidityDays} days)`
+                          : residencePermit?.maxRemainingValidityDays != null
+                            ? `Confirmed by user (<${residencePermit.maxRemainingValidityDays + 1} days)`
+                            : residenceSnap.usedGlobalSixMonthAssumption
+                              ? 'Assumed valid (global 6-month assumption)'
+                              : 'Confirmation required for this destination'}
+                    </span>
+                  </div>
+                )}
               </>
             )}
 
             {documentSnap && (
               <div className="space-y-1.5 border-t border-slate-100 pt-2">
                 <div className="flex items-center justify-between gap-2 text-slate-600">
-                  <span>Additional Visa Benefits</span>
+                  <span>Third-Country Visa / Permit</span>
                   <span
                     className={`font-medium ${
                       documentSnap.status === 'qualified'
@@ -987,6 +1047,28 @@ export function CountryDetailPanel({
                     {formatDocumentOutcomeLabel(documentSnap)}
                   </span>
                 </div>
+
+                {documentSnap.recognizedDocumentCategory && (
+                  <div className="flex items-start justify-between gap-3 text-slate-600">
+                    <span className="shrink-0">Recognized credential</span>
+                    <span className="text-right font-medium text-slate-900">
+                      {documentSnap.recognizedDocumentCategory}
+                    </span>
+                  </div>
+                )}
+
+                {documentSnap.status !== 'missing' && (
+                  <div className="flex items-start justify-between gap-3 text-slate-600">
+                    <span className="shrink-0">Document validity</span>
+                    <span className="text-right font-medium text-slate-800">
+                      {documentSnap.usedUserProvidedValidity
+                        ? 'User-provided expiry / confirmation'
+                        : documentSnap.usedGlobalSixMonthAssumption
+                          ? 'Assumed valid (global 6-month assumption)'
+                          : 'Destination validity rules apply'}
+                    </span>
+                  </div>
+                )}
 
                 {documentSnap.evaluatedDocuments.map((ev) => (
                   <div
@@ -1005,10 +1087,12 @@ export function CountryDetailPanel({
                               ? 'Conditions not met'
                               : ev.status === 'conflicting'
                                 ? 'Conflicting'
-                                : ev.status === 'partially_verified' ||
-                                    ev.status === 'unverified'
-                                  ? 'Unverified'
-                                  : 'No exemption'}
+                                : ev.status === 'secondary_source_only'
+                                  ? 'Secondary ref only'
+                                  : ev.status === 'partially_verified' ||
+                                      ev.status === 'unverified'
+                                    ? 'Unverified'
+                                    : 'No exemption'}
                     </span>
                   </div>
                 ))}
@@ -1229,6 +1313,7 @@ export function CountryDetailPanel({
                   additionalDocuments
                     .filter(
                       (d) =>
+                        d.visaSubcategory != null ||
                         d.entryAllowance != null ||
                         d.previouslyUsed != null ||
                         (d.restrictions && d.restrictions.length > 0) ||
@@ -1246,6 +1331,34 @@ export function CountryDetailPanel({
                           Saved Details: {doc.documentType}
                         </div>
                         <div className="grid grid-cols-2 gap-2">
+                          <div className="col-span-2">
+                            <label
+                              htmlFor={`edit-doc-subcategory-${doc.documentId}`}
+                              className="mb-1 block text-[11px] text-slate-600"
+                            >
+                              Visa / Permit Category
+                            </label>
+                            <select
+                              id={`edit-doc-subcategory-${doc.documentId}`}
+                              value={doc.visaSubcategory ?? ''}
+                              onChange={(e) =>
+                                onUpdateAdditionalDocument({
+                                  ...doc,
+                                  visaSubcategory: e.target.value
+                                    ? (e.target.value as ThirdCountryVisaSubcategory)
+                                    : null,
+                                })
+                              }
+                              className="min-h-[30px] w-full rounded border border-slate-300 bg-white px-1.5 text-[11px] text-slate-900"
+                            >
+                              <option value="">Any / Not specified</option>
+                              <option value="tourist_visa">Tourist visa</option>
+                              <option value="business_visa">Business visa</option>
+                              <option value="multiple_entry_visa">Multiple-entry visa</option>
+                              <option value="residence_permit">Residence permit</option>
+                              <option value="other_recognized_document">Other recognized document</option>
+                            </select>
+                          </div>
                           <div>
                             <label
                               htmlFor={`edit-doc-entries-${doc.documentId}`}
@@ -1399,6 +1512,44 @@ export function CountryDetailPanel({
               </div>
             )}
 
+            {eligibilityResult.differenceFromPassportExplanation && (
+              <div
+                aria-label="Passport comparison explanation"
+                className="rounded-md border border-blue-200/80 bg-blue-50/70 px-2.5 py-2 text-[11px] leading-relaxed text-blue-950"
+              >
+                <span className="font-semibold">Compared to passport-only: </span>
+                {eligibilityResult.differenceFromPassportExplanation}
+              </div>
+            )}
+
+            {eligibilityResult.alternativeQualifyingPathways &&
+              eligibilityResult.alternativeQualifyingPathways.length > 1 && (
+                <div
+                  aria-label="Qualifying entry pathways"
+                  className="space-y-1.5 border-t border-slate-100 pt-2"
+                >
+                  <div className="text-[11px] font-semibold text-slate-700">
+                    Qualifying Entry Pathways ({eligibilityResult.alternativeQualifyingPathways.length})
+                  </div>
+                  <ul className="space-y-1">
+                    {eligibilityResult.alternativeQualifyingPathways.map((pathway, idx) => (
+                      <li
+                        key={`${pathway.layer}-${pathway.ruleId ?? idx}`}
+                        className="flex items-center justify-between gap-2 rounded border border-slate-100 bg-slate-50/70 px-2 py-1 text-[11px]"
+                      >
+                        <span className="min-w-0 truncate text-slate-700">
+                          {pathway.recognizedCategory}
+                        </span>
+                        <span className="shrink-0 font-medium text-slate-900">
+                          {CATEGORY_META_MAP[pathway.category]?.shortLabel ?? pathway.category}
+                          {pathway.maxStayDays !== null ? ` · ${pathway.maxStayDays}d` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
             {eligibilityResult.category !== 'visa_held' &&
               (eligibilityResult.basisExplanation ||
                 residenceSnap?.reason ||
@@ -1409,6 +1560,22 @@ export function CountryDetailPanel({
                     residenceSnap?.reason}
                 </p>
               )}
+
+            {eligibilityResult.ruleVersions && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-1.5 font-mono text-[10px] text-slate-400">
+                <span>Resolver: {eligibilityResult.ruleVersions.resolverVersion}</span>
+                <span>
+                  Rules:{' '}
+                  {[
+                    eligibilityResult.ruleVersions.passportDatasetVersion,
+                    eligibilityResult.ruleVersions.residenceDatasetVersion,
+                    eligibilityResult.ruleVersions.documentDatasetVersion,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </div>
+            )}
           </div>
         )}
 
@@ -1628,7 +1795,9 @@ export function CountryDetailPanel({
                                   src.sourceType === 'gov_advisory' ||
                                   src.sourceType === 'designated_provider'
                                 ? 'Tier 2 · Authoritative advisory / treaty'
-                                : 'Tier 3 · Research baseline (MIT)'}
+                                : src.sourceType === 'secondary_source'
+                                  ? 'Tier 3 · Secondary reference (not primary gov)'
+                                  : 'Tier 3 · Research baseline (MIT)'}
                         </span>
                         {isSafeHttps && (
                           <a

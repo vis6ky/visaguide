@@ -3,10 +3,14 @@ import path from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  CombinedEligibilityResolver,
   EligibilityEngine,
+  PassportEligibilityEngine,
   PassportRuleRepository,
+  ResidenceEligibilityEngine,
   StaticDocumentRuleRepository,
   StaticResidenceRuleRepository,
+  ThirdCountryVisaEligibilityEngine,
 } from '../engine';
 import { parseGeospatialData } from '../lib/geo/loadBoundaries';
 import {
@@ -78,7 +82,7 @@ const catalogJson = JSON.parse(
 );
 const geoData = parseGeospatialData(countriesGeo, microstatesGeo, catalogJson);
 
-function createFilesystemEngine() {
+function createFilesystemEngine(phaseMode?: 'phase1_passport_only' | 'phase2_passport_and_residence' | 'phase3_third_country_visas' | 'combined') {
   const validCodes = new Set(geoData.catalog.map((c) => c.countryCode));
   const repo = new PassportRuleRepository({
     validCountryCodes: validCodes,
@@ -104,7 +108,51 @@ function createFilesystemEngine() {
       return JSON.parse(fs.readFileSync(p, 'utf8'));
     },
   });
-  return new EligibilityEngine(repo, residenceRepo, documentRepo);
+  return new EligibilityEngine(
+    repo,
+    residenceRepo,
+    documentRepo,
+    phaseMode ? { phaseMode } : undefined
+  );
+}
+
+function createFilesystemCombinedResolver() {
+  const validCodes = new Set(geoData.catalog.map((c) => c.countryCode));
+  const passportEngine = new PassportEligibilityEngine(
+    new PassportRuleRepository({
+      validCountryCodes: validCodes,
+      loader: async (passportCode) => {
+        const p = path.resolve(`public/data/rules/passports/${passportCode}.json`);
+        if (!fs.existsSync(p)) return null;
+        return JSON.parse(fs.readFileSync(p, 'utf8'));
+      },
+    })
+  );
+  const residenceEngine = new ResidenceEligibilityEngine({
+    repository: new StaticResidenceRuleRepository({
+      validCountryCodes: validCodes,
+      loader: async () => {
+        const p = path.resolve('public/data/rules/residence/index.json');
+        if (!fs.existsSync(p)) return null;
+        return JSON.parse(fs.readFileSync(p, 'utf8'));
+      },
+    }),
+  });
+  const thirdCountryVisaEngine = new ThirdCountryVisaEligibilityEngine({
+    repository: new StaticDocumentRuleRepository({
+      validCountryCodes: validCodes,
+      loader: async () => {
+        const p = path.resolve('public/data/rules/documents/index.json');
+        if (!fs.existsSync(p)) return null;
+        return JSON.parse(fs.readFileSync(p, 'utf8'));
+      },
+    }),
+  });
+  return new CombinedEligibilityResolver({
+    passportEngine,
+    residenceEngine,
+    thirdCountryVisaEngine,
+  });
 }
 
 describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => {
@@ -162,8 +210,12 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
       'evisa'
     );
 
-    // Partially verified MIT baseline record (e.g. Chad TD) MUST remain unknown / Grey
+    // Verified reciprocity no-admission rule (US -> Chad TD) maps cleanly to no_admission
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:TD`)?.category).toBe(
+      'no_admission'
+    );
+    // Secondary-source-only record (e.g. North Korea KP) MUST remain unknown / Grey
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:KP`)?.category).toBe(
       'unknown'
     );
 
@@ -202,6 +254,9 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
     expect(mockMapControl.setProjection).toHaveBeenCalledWith({ type: 'globe' });
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:IN`)?.category).toBe('evisa');
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:TD`)?.category).toBe(
+      'no_admission'
+    );
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:KP`)?.category).toBe(
       'unknown'
     );
 
@@ -213,7 +268,7 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
 
     await waitFor(() => {
       expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:PH`)?.category).toBe(
-        'more_information_required'
+        'visa_free'
       );
     });
     expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:JP`)?.category).toBe(
@@ -257,10 +312,10 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
       'visa_free'
     );
     expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:CK`)?.category).toBe(
-      'more_information_required'
+      'visa_free'
     );
     expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:NU`)?.category).toBe(
-      'more_information_required'
+      'visa_free'
     );
     expect(mockMapControl.featureStates.get(`${MICROSTATES_SOURCE_ID}:MS`)?.category).toBe(
       'visa_free'
@@ -287,16 +342,15 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
       'unknown'
     );
 
-    // Verify India header excludes More info (6) and Unknown (16) from confirmed 219 official total
-    expect(screen.getByText('219 official')).toBeInTheDocument();
-    expect(screen.getByText('6 need info')).toBeInTheDocument();
+    // Verify India header excludes Unknown (16) from confirmed 225 official total
+    expect(screen.getByText('225 official')).toBeInTheDocument();
     expect(screen.getByText('16 unknown')).toBeInTheDocument();
     const inLegend = screen.getByLabelText('Visa eligibility color legend');
-    expect(inLegend).toHaveTextContent(/Visa-free\s*23/);
+    expect(inLegend).toHaveTextContent(/Visa-free\s*28/);
     expect(inLegend).toHaveTextContent(/On arrival\s*19/);
-    expect(inLegend).toHaveTextContent(/eVisa\s*52/);
+    expect(inLegend).toHaveTextContent(/eVisa\s*53/);
     expect(inLegend).toHaveTextContent(/eTA\s*5/);
-    expect(inLegend).toHaveTextContent(/More info\s*6/);
+    expect(inLegend).toHaveTextContent(/More info\s*0/);
     expect(inLegend).toHaveTextContent(/Visa req\.\s*120/);
     expect(inLegend).toHaveTextContent(/Unknown\s*16/);
 
@@ -485,11 +539,11 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
       expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe('evisa');
     });
 
-    // 2. Verify "Other Valid Visas (Optional)" is a single closed dropdown with no checkboxes/uploads/upfront cards
-    const visaInput = screen.getByLabelText(/Other Valid Visas \(Optional\)/i);
+    // 2. Verify "Other valid visas or residence permits" is a single closed dropdown with no checkboxes/uploads/upfront cards
+    const visaInput = screen.getByLabelText(/Other valid visas or residence permits/i);
     expect(visaInput).toHaveAttribute(
       'placeholder',
-      'Select visas you currently hold...'
+      'Select visas or residence permits you currently hold...'
     );
     expect(visaInput).toHaveValue('');
     expect(document.querySelector('input[type="checkbox"]')).toBeNull();
@@ -656,7 +710,7 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
         'visa_required'
       );
     });
-    expect(legend).toHaveTextContent(/Visa-free\s*23/);
+    expect(legend).toHaveTextContent(/Visa-free\s*28/);
   });
 
   it('handles hover tooltip and microstate click selection', async () => {
@@ -791,15 +845,11 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
 
     await waitFor(() => {
       expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:PH`)?.category).toBe(
-        'more_information_required'
+        'visa_free'
       );
     });
 
-    // Legend displays More info (Orange) with 6 destinations for IN baseline
-    const moreInfoBtn = screen.getByRole('button', { name: /More info/i });
-    expect(moreInfoBtn).toHaveTextContent('6');
-
-    // Click Philippines (PH) -> shows Verification required badge and question
+    // Click Philippines (PH) -> shows validity assumption disclosure
     mockMapControl.queryRenderedFeatures.mockReturnValueOnce([]);
     mockMapControl.emit(`click:${COUNTRIES_FILL_LAYER_ID}`, {
       point: { x: 300, y: 200 },
@@ -811,19 +861,261 @@ describe('Global Visa Eligibility Map — Phase 1 & Phase 2 Integration', () => 
       ).toBeInTheDocument();
     });
     expect(screen.getByLabelText('Validity requirements and assumptions')).toHaveTextContent(
-      'Verification required'
-    );
-
-    // Answer Yes -> PH updates to visa_free and badge flips to Confirmed by user
-    fireEvent.click(screen.getByRole('button', { name: /Yes, at least 6 months beyond departure/i }));
-    await waitFor(() => {
-      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:PH`)?.category).toBe(
-        'visa_free'
-      );
-    });
-    expect(screen.getByLabelText('Validity requirements and assumptions')).toHaveTextContent(
-      'Confirmed by user'
+      'Document validity assumed to be at least six months'
     );
   });
+
+  it('enforces Phase 1 passport-only isolation when configured in phase1_passport_only mode even if residence or visas are selected', async () => {
+    const validCodes = new Set(geoData.catalog.map((c) => c.countryCode));
+    const phase1Engine = new EligibilityEngine(
+      new PassportRuleRepository({
+        validCountryCodes: validCodes,
+        loader: async (passportCode) => {
+          const p = path.resolve(`public/data/rules/passports/${passportCode}.json`);
+          if (!fs.existsSync(p)) return null;
+          return JSON.parse(fs.readFileSync(p, 'utf8'));
+        },
+      }),
+      new StaticResidenceRuleRepository({
+        validCountryCodes: validCodes,
+        loader: async () =>
+          JSON.parse(fs.readFileSync(path.resolve('public/data/rules/residence/index.json'), 'utf8')),
+      }),
+      new StaticDocumentRuleRepository({
+        validCountryCodes: validCodes,
+        loader: async () =>
+          JSON.parse(fs.readFileSync(path.resolve('public/data/rules/documents/index.json'), 'utf8')),
+      }),
+      { phaseMode: 'phase1_passport_only' }
+    );
+
+    render(<App initialGeoData={geoData} eligibilityEngine={phase1Engine} />);
+    mockMapControl.emit('load');
+
+    const citizenshipInput = screen.getByLabelText(/Citizenship \/ Passport/i);
+    fireEvent.focus(citizenshipInput);
+    fireEvent.change(citizenshipInput, { target: { value: 'India' } });
+    fireEvent.click(await screen.findByRole('button', { name: /^India\s*IN$/i }));
+
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe('evisa');
+    });
+
+    // Select UAE Residence + US Visa (kept visible for future Phases 2-3)
+    const residenceInput = screen.getByLabelText(/^Legal Residence$/i);
+    fireEvent.focus(residenceInput);
+    fireEvent.change(residenceInput, { target: { value: 'United Arab Emirates' } });
+    fireEvent.click(await screen.findByRole('button', { name: /United Arab Emirates\s*AE$/i }));
+
+    const visaInput = screen.getByLabelText(/Other valid visas or residence permits/i);
+    fireEvent.focus(visaInput);
+    fireEvent.click(screen.getByRole('button', { name: /United States visa/i }));
+    fireEvent.keyDown(visaInput, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Phase 1 active: map results reflect ordinary passport rules only/i)).toBeInTheDocument();
+    });
+
+    // Map categories remain strictly ordinary-passport results (AE/MX/US stay visa_required, GE stays evisa)
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AE`)?.category).toBe('visa_required');
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:MX`)?.category).toBe('visa_required');
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:US`)?.category).toBe('visa_required');
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe('evisa');
+  });
+
+  it('activates Phase 2 passport + residence eligibility while keeping third-country visas inactive until Phase 3', async () => {
+    const validCodes = new Set(geoData.catalog.map((c) => c.countryCode));
+    const phase2Engine = new EligibilityEngine(
+      new PassportRuleRepository({
+        validCountryCodes: validCodes,
+        loader: async (passportCode) => {
+          const p = path.resolve(`public/data/rules/passports/${passportCode}.json`);
+          if (!fs.existsSync(p)) return null;
+          return JSON.parse(fs.readFileSync(p, 'utf8'));
+        },
+      }),
+      new StaticResidenceRuleRepository({
+        validCountryCodes: validCodes,
+        loader: async () =>
+          JSON.parse(fs.readFileSync(path.resolve('public/data/rules/residence/index.json'), 'utf8')),
+      }),
+      new StaticDocumentRuleRepository({
+        validCountryCodes: validCodes,
+        loader: async () =>
+          JSON.parse(fs.readFileSync(path.resolve('public/data/rules/documents/index.json'), 'utf8')),
+      }),
+      { phaseMode: 'phase2_passport_and_residence' }
+    );
+
+    render(<App initialGeoData={geoData} eligibilityEngine={phase2Engine} />);
+    mockMapControl.emit('load');
+
+    const citizenshipInput = screen.getByLabelText(/Citizenship \/ Passport/i);
+    fireEvent.focus(citizenshipInput);
+    fireEvent.change(citizenshipInput, { target: { value: 'India' } });
+    fireEvent.click(await screen.findByRole('button', { name: /^India\s*IN$/i }));
+
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe('evisa');
+    });
+
+    // Legal Residence is active in Phase 2 (shows Optional, not Phase 2 inactive)
+    expect(screen.queryByText('Phase 2 (inactive)')).not.toBeInTheDocument();
+    expect(screen.getByText('Phase 3 (inactive)')).toBeInTheDocument();
+
+    // Select UAE Legal Residence -> map updates immediately for AE, GE, UZ, AM
+    const residenceInput = screen.getByLabelText(/^Legal Residence$/i);
+    fireEvent.focus(residenceInput);
+    fireEvent.change(residenceInput, { target: { value: 'United Arab Emirates' } });
+    fireEvent.click(await screen.findByRole('button', { name: /United Arab Emirates\s*AE$/i }));
+
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe('visa_free');
+    });
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:AE`)?.category).toBe('visa_free');
+    expect(screen.getByLabelText('Visa eligibility color legend')).toHaveTextContent('+2 via AE');
+
+    // Select US visa -> Phase 2 notice appears and US/MX stay visa_required (Phase 3 inactive)
+    const visaInput = screen.getByLabelText(/Other valid visas or residence permits/i);
+    fireEvent.focus(visaInput);
+    fireEvent.click(screen.getByRole('button', { name: /United States visa/i }));
+    fireEvent.keyDown(visaInput, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Phase 2 active: map results reflect passport and legal residence rules/i)
+      ).toBeInTheDocument();
+    });
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:US`)?.category).toBe('visa_required');
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:MX`)?.category).toBe('visa_required');
+  });
+
+  it('activates Phase 3 third-country visas and residence permits in default App with immediate map updates and breakdown', async () => {
+    render(
+      <App
+        initialGeoData={geoData}
+        eligibilityEngine={createFilesystemEngine('phase3_third_country_visas')}
+      />
+    );
+    mockMapControl.emit('load');
+
+    const citizenshipInput = screen.getByLabelText(/Citizenship \/ Passport/i);
+    fireEvent.focus(citizenshipInput);
+    fireEvent.change(citizenshipInput, { target: { value: 'India' } });
+    fireEvent.click(await screen.findByRole('button', { name: /^India\s*IN$/i }));
+
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:SA`)?.category).toBe('visa_required');
+    });
+
+    // Phase 3 is active by default — "Other valid visas or residence permits" is Optional, not Phase 3 inactive
+    expect(screen.queryByText('Phase 3 (inactive)')).not.toBeInTheDocument();
+    const visaInput = screen.getByLabelText(/Other valid visas or residence permits/i);
+
+    // Select US Residence Permit / Green Card -> Saudi Arabia becomes eVisa immediately, US becomes visa_held
+    fireEvent.focus(visaInput);
+    fireEvent.change(visaInput, { target: { value: 'Green Card' } });
+    fireEvent.click(screen.getByRole('button', { name: /US Residence Permit \/ Green Card/i }));
+    fireEvent.keyDown(visaInput, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:SA`)?.category).toBe('evisa');
+    });
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:US`)?.category).toBe('visa_held');
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:FR`)?.category).toBe('visa_required');
+
+    // Click Saudi Arabia (SA) -> verify 3-layer breakdown, conditions, and Tier-1 official source
+    mockMapControl.queryRenderedFeatures.mockReturnValueOnce([]);
+    mockMapControl.emit(`click:${COUNTRIES_FILL_LAYER_ID}`, {
+      point: { x: 260, y: 180 },
+      features: [{ properties: { countryCode: 'SA' }, id: 'SA' }],
+    });
+    const panel = await screen.findByRole('complementary', { name: /Details for Saudi Arabia/i });
+    expect(panel).toHaveTextContent('Third-Country Visa / Permit');
+    expect(panel).toHaveTextContent(/Permanent Residence Card/i);
+    expect(panel).toHaveTextContent(/Saudi Arabia Official Visa Portal/i);
+
+    // Remove third-country permit via Clear all -> SA returns cleanly to visa_required with zero stale results
+    fireEvent.click(screen.getByRole('button', { name: /Clear all/i }));
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:SA`)?.category).toBe('visa_required');
+    });
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:US`)?.category).toBe('visa_required');
+  });
+
+  it('runs Phase 4 CombinedEligibilityResolver live in App with 3-layer explanation, planned stay checks, and race-free clearing', async () => {
+    render(
+      <App
+        initialGeoData={geoData}
+        combinedResolver={createFilesystemCombinedResolver()}
+      />
+    );
+    mockMapControl.emit('load');
+
+    // Select India passport
+    const citizenshipInput = screen.getByLabelText(/Citizenship \/ Passport/i);
+    fireEvent.focus(citizenshipInput);
+    fireEvent.change(citizenshipInput, { target: { value: 'India' } });
+    fireEvent.click(await screen.findByRole('button', { name: /^India\s*IN$/i }));
+
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe('evisa');
+    });
+
+    // Select UAE Legal Residence -> GE upgrades via residence
+    const residenceInput = screen.getByLabelText(/^Legal Residence$/i);
+    fireEvent.focus(residenceInput);
+    fireEvent.change(residenceInput, { target: { value: 'United Arab Emirates' } });
+    fireEvent.click(await screen.findByRole('button', { name: /United Arab Emirates\s*AE$/i }));
+
+    // Select US Green Card -> SA upgrades via third-country visa, US becomes visa_held
+    const visaInput = screen.getByLabelText(/Other valid visas or residence permits/i);
+    fireEvent.focus(visaInput);
+    fireEvent.change(visaInput, { target: { value: 'Green Card' } });
+    fireEvent.click(screen.getByRole('button', { name: /US Residence Permit \/ Green Card/i }));
+    fireEvent.keyDown(visaInput, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe('visa_free');
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:SA`)?.category).toBe('evisa');
+    });
+    expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:US`)?.category).toBe('visa_held');
+
+    // Open Georgia (GE) -> shows Applied pathway, Passport comparison explanation, Qualifying pathways, and Rule versions
+    mockMapControl.queryRenderedFeatures.mockReturnValueOnce([]);
+    mockMapControl.emit(`click:${COUNTRIES_FILL_LAYER_ID}`, {
+      point: { x: 260, y: 180 },
+      features: [{ properties: { countryCode: 'GE' }, id: 'GE' }],
+    });
+    const gePanel = await screen.findByRole('complementary', { name: /Details for Georgia/i });
+    expect(gePanel).toHaveTextContent(/Applied pathway/i);
+    expect(gePanel).toHaveTextContent(/Compared to passport-only:/i);
+    expect(gePanel).toHaveTextContent(/Resolver: combined-v1.0.0/i);
+
+    // Open Saudi Arabia (SA) -> shows Third-country visa / permit rule & comparison explanation
+    mockMapControl.queryRenderedFeatures.mockReturnValueOnce([]);
+    mockMapControl.emit(`click:${COUNTRIES_FILL_LAYER_ID}`, {
+      point: { x: 260, y: 180 },
+      features: [{ properties: { countryCode: 'SA' }, id: 'SA' }],
+    });
+    const saPanel = await screen.findByRole('complementary', { name: /Details for Saudi Arabia/i });
+    expect(saPanel).toHaveTextContent(/Third-country visa \/ permit rule/i);
+    expect(saPanel).toHaveTextContent(/Passport baseline is Visa required/i);
+
+    // Set Planned Stay to 120 days (exceeds 30-day Singapore eVisa / Thailand / many short-stay limits)
+    const stayInput = screen.getByLabelText(/Planned Stay \(days\)/i);
+    fireEvent.change(stayInput, { target: { value: '120' } });
+    await waitFor(() => {
+      // GE passport eVisa (30d) & AE-GE residence (90d) both exceeded by 120d -> falls back to visa_required cleanly!
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe('visa_required');
+    });
+
+    // Clear planned stay & reset profile -> returns to neutral map cleanly
+    fireEvent.click(screen.getByRole('button', { name: /Reset to neutral map/i }));
+    await waitFor(() => {
+      expect(mockMapControl.featureStates.get(`${COUNTRIES_SOURCE_ID}:GE`)?.category).toBe('neutral');
+    });
+  });
 });
+
 

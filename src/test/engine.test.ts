@@ -293,7 +293,8 @@ describe('Ingested Production Passport Bundles Integrity', () => {
         fs.readFileSync(path.resolve(`public/data/rules/passports/${code}.json`), 'utf8')
       );
       const bundle = validatePassportBundle(raw, validCodes);
-      expect(bundle.upstreamDataset.license).toBe('MIT');
+      expect(bundle.upstreamDataset.license).toContain('MIT');
+      expect(bundle.upstreamDataset.license).toContain('CC-BY-4.0');
 
       const summary = evaluateEligibility({
         profile: { citizenshipCode: code },
@@ -312,8 +313,8 @@ describe('Ingested Production Passport Bundles Integrity', () => {
         expect(summary.confidenceDistribution.verified_official).toBe(225);
         expect(summary.confidenceDistribution.partially_verified).toBe(0);
       } else {
-        expect(summary.confidenceDistribution.verified_official).toBeGreaterThan(20);
-        expect(summary.confidenceDistribution.partially_verified).toBeGreaterThan(100);
+        expect(summary.confidenceDistribution.verified_official).toBeGreaterThanOrEqual(190);
+        expect(summary.confidenceDistribution.secondary_source_only).toBeGreaterThan(0);
       }
     }
 
@@ -372,12 +373,14 @@ describe('Ingested Production Passport Bundles Integrity', () => {
       eta: 5,
       more_information_required: 0,
       visa_required: 120,
+      no_admission: 0,
       unknown: 16,
     });
     expect(summary.confirmedOfficialCount).toBe(225);
     expect(summary.confidenceDistribution).toEqual({
       verified_official: 225,
       partially_verified: 0,
+      secondary_source_only: 0,
       unverified: 3,
       expired: 0,
       conflicting: 4,
