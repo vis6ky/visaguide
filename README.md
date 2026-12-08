@@ -210,4 +210,12 @@ Please do not submit private traveller documents, passport numbers, visa numbers
 
 ## License
 
-No license terms are stated here. Check the repository for a `LICENSE` file before copying, modifying, or distributing this project. If the project has no license, all rights remain with the copyright holder by default.
+Copyright © 2026 VisaGuide. All rights reserved.
+
+VisaGuide is proprietary software. No permission is granted to copy, modify, distribute, sublicense, or commercially exploit this software without prior written permission from the copyright holder.
+
+Viewing this repository does not grant any rights to reuse its source code or assets.
+
+For licensing, commercial use, partnerships, or other permissions, please contact the repository owner.
+
+Third-party libraries, dependencies, datasets, and map resources remain subject to their respective licenses and terms.
