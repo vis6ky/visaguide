@@ -22,13 +22,14 @@ jobs:
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Deploy dist to Subdomain Folder
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: ./dist/
-          server-dir: /public_html/visaguide/
-          protocol: ftp
-          security: loose
+      - name: Deploy dist via lftp
+        run: |
+          sudo apt-get update && sudo apt-get install -y lftp
+          lftp -u "${{ secrets.FTP_USERNAME }}","${{ secrets.FTP_PASSWORD }}" ${{ secrets.FTP_SERVER }} -e "
+            set ftp:ssl-allow no;
+            set net:max-retries 10;
+            set net:reconnect-interval-base 3;
+            set net:timeout 30;
+            mirror --reverse --delete --verbose --parallel=2 ./dist/ /public_html/visaguide/;
+            bye
+          "
