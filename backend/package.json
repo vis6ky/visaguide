@@ -1,0 +1,33 @@
+{
+  "name": "@visaguide/backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "start": "node dist/server.js",
+    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.js",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist",
+    "normalize:geo": "tsx scripts/normalize-boundaries.ts",
+    "ingest:passports": "tsx scripts/ingest-passport-rules.ts",
+    "ingest:residence": "tsx scripts/ingest-residence-rules.ts",
+    "ingest:documents": "tsx scripts/ingest-document-rules.ts",
+    "verify:sources": "tsx scripts/verify-sources.ts"
+  },
+  "dependencies": {
+    "@visaguide/shared-types": "file:../shared/types",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.14.0",
+    "esbuild": "^0.28.0",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

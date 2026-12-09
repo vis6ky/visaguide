@@ -1,4 +1,4 @@
-name: Build and Deploy Vite to Hostinger
+name: Build and Deploy Visaguide Frontend to Hostinger
 
 on:
   push:
@@ -6,23 +6,55 @@ on:
       - main
 
 jobs:
-  build-and-deploy:
+  verify-backend-and-frontend:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: Install & Build
+      - name: Install & Build Shared Types
         run: |
-          npm install --legacy-peer-deps
-          npm run build
+          npm --prefix shared/types ci
+          npm --prefix shared/types run build
 
-      - name: Deploy dist via lftp
+      - name: Install, Lint & Test Backend
+        run: |
+          npm --prefix backend ci
+          npm --prefix backend run lint
+          npm --prefix backend test
+
+      - name: Install, Lint & Test Frontend
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run lint
+          npm --prefix frontend test
+
+      - name: Build Production Static Frontend
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+        run: |
+          export VITE_API_BASE_URL="${VITE_API_BASE_URL:-https://api.visaguide.vis6ky.com}"
+          npm --prefix frontend run build
+
+      - name: Verify Frontend Artifact Isolation
+        run: |
+          test -f frontend/dist/index.html
+          test -f frontend/dist/data/countries.catalog.json
+          test -f frontend/dist/data/countries.geo.json
+          test -f frontend/dist/data/microstates.geo.json
+          test ! -d frontend/dist/data/rules
+          if grep -rnE "process\.env\.VISA_ADMIN_TOKEN|VISA_BOOTSTRAP_SECRET|GEMINI_API_KEY|127\.0\.0\.1|localhost" frontend/dist/; then
+            echo "Forbidden secret or localhost reference detected in frontend/dist"
+            exit 1
+          fi
+          grep -rn "https://api.visaguide.vis6ky.com" frontend/dist/ >/dev/null
+
+      - name: Deploy frontend/dist via lftp to Hostinger
         run: |
           sudo apt-get update && sudo apt-get install -y lftp
           lftp -u "${{ secrets.FTP_USERNAME }}","${{ secrets.FTP_PASSWORD }}" ${{ secrets.FTP_SERVER }} -e "
@@ -30,6 +62,6 @@ jobs:
             set net:max-retries 10;
             set net:reconnect-interval-base 3;
             set net:timeout 30;
-            mirror --reverse --delete --verbose --parallel=2 ./dist/ /public_html/visaguide/;
+            mirror --reverse --delete --verbose --parallel=2 ./frontend/dist/ /public_html/visaguide/;
             bye
           "

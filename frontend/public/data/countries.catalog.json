@@ -1,0 +1,6294 @@
+[
+  {
+    "countryCode": "AF",
+    "iso3": "AFG",
+    "numericCode": "004",
+    "name": "Afghanistan",
+    "officialName": "Islamic State of Afghanistan",
+    "region": "Asia",
+    "subregion": "Southern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇦🇫",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      66.4966,
+      34.1643
+    ],
+    "bbox": [
+      60.4857,
+      29.3919,
+      74.8913,
+      38.4564
+    ]
+  },
+  {
+    "countryCode": "AX",
+    "iso3": "ALA",
+    "numericCode": "248",
+    "name": "Åland",
+    "officialName": "Åland Islands",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "territory",
+    "parentIso2": "FI",
+    "flag": "🇦🇽",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      19.8697,
+      60.1565
+    ],
+    "bbox": [
+      19.519,
+      60.0117,
+      20.6113,
+      60.4058
+    ]
+  },
+  {
+    "countryCode": "AL",
+    "iso3": "ALB",
+    "numericCode": "008",
+    "name": "Albania",
+    "officialName": "Republic of Albania",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇦🇱",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      20.1138,
+      40.6549
+    ],
+    "bbox": [
+      19.2807,
+      39.6535,
+      21.0311,
+      42.6479
+    ]
+  },
+  {
+    "countryCode": "DZ",
+    "iso3": "DZA",
+    "numericCode": "012",
+    "name": "Algeria",
+    "officialName": "People's Democratic Republic of Algeria",
+    "region": "Africa",
+    "subregion": "Northern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇩🇿",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      2.8082,
+      27.3974
+    ],
+    "bbox": [
+      -8.6834,
+      18.9866,
+      11.9679,
+      37.0924
+    ]
+  },
+  {
+    "countryCode": "AS",
+    "iso3": "ASM",
+    "numericCode": "016",
+    "name": "American Samoa",
+    "officialName": "American Samoa",
+    "region": "Oceania",
+    "subregion": "Polynesia",
+    "entityType": "territory",
+    "parentIso2": "US",
+    "flag": "🇦🇸",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -170.7472,
+      -14.3267
+    ],
+    "bbox": [
+      -170.8205,
+      -14.3598,
+      -170.5681,
+      -14.2574
+    ]
+  },
+  {
+    "countryCode": "AD",
+    "iso3": "AND",
+    "numericCode": "020",
+    "name": "Andorra",
+    "officialName": "Principality of Andorra",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇦🇩",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      1.5394,
+      42.5476
+    ],
+    "bbox": [
+      1.4148,
+      42.4345,
+      1.7402,
+      42.6427
+    ]
+  },
+  {
+    "countryCode": "AO",
+    "iso3": "AGO",
+    "numericCode": "024",
+    "name": "Angola",
+    "officialName": "People's Republic of Angola",
+    "region": "Africa",
+    "subregion": "Middle Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇦🇴",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      17.9842,
+      -12.1828
+    ],
+    "bbox": [
+      11.7431,
+      -18.0197,
+      24.0467,
+      -4.4289
+    ]
+  },
+  {
+    "countryCode": "AI",
+    "iso3": "AIA",
+    "numericCode": "660",
+    "name": "Anguilla",
+    "officialName": "Anguilla",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "territory",
+    "parentIso2": "GB",
+    "flag": "🇦🇮",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -63.0264,
+      18.243
+    ],
+    "bbox": [
+      -63.16,
+      18.1714,
+      -62.9796,
+      18.2697
+    ]
+  },
+  {
+    "countryCode": "AQ",
+    "iso3": "ATA",
+    "numericCode": "010",
+    "name": "Antarctica",
+    "officialName": "Antarctica",
+    "region": "Antarctica",
+    "subregion": "Antarctica",
+    "entityType": "indeterminate",
+    "parentIso2": null,
+    "flag": "🇦🇶",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      35.8855,
+      -79.8432
+    ],
+    "bbox": [
+      11.8855,
+      -85,
+      59.8855,
+      -60.5209
+    ]
+  },
+  {
+    "countryCode": "AG",
+    "iso3": "ATG",
+    "numericCode": "028",
+    "name": "Antigua and Barb.",
+    "officialName": "Antigua and Barbuda",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇦🇬",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -61.7906,
+      17.3522
+    ],
+    "bbox": [
+      -61.8871,
+      16.9972,
+      -61.686,
+      17.7141
+    ]
+  },
+  {
+    "countryCode": "AR",
+    "iso3": "ARG",
+    "numericCode": "032",
+    "name": "Argentina",
+    "officialName": "Argentine Republic",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇦🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -64.1733,
+      -33.5012
+    ],
+    "bbox": [
+      -73.5763,
+      -55.0321,
+      -53.6686,
+      -21.8025
+    ]
+  },
+  {
+    "countryCode": "AM",
+    "iso3": "ARM",
+    "numericCode": "051",
+    "name": "Armenia",
+    "officialName": "Republic of Armenia",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇦🇲",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      44.8006,
+      40.4591
+    ],
+    "bbox": [
+      43.4395,
+      38.869,
+      46.5848,
+      41.291
+    ]
+  },
+  {
+    "countryCode": "AW",
+    "iso3": "ABW",
+    "numericCode": "533",
+    "name": "Aruba",
+    "officialName": "Aruba",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "territory",
+    "parentIso2": "NL",
+    "flag": "🇦🇼",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -69.9728,
+      12.5174
+    ],
+    "bbox": [
+      -70.0661,
+      12.423,
+      -69.8957,
+      12.6141
+    ]
+  },
+  {
+    "countryCode": "AU-ATC",
+    "iso3": "ATC",
+    "numericCode": "036",
+    "name": "Ashmore and Cartier Is.",
+    "officialName": "Territory of Ashmore and Cartier Islands",
+    "region": "Oceania",
+    "subregion": "Australia and New Zealand",
+    "entityType": "territory",
+    "parentIso2": "AU",
+    "flag": "🏳️",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": false,
+    "centroid": [
+      123.5864,
+      -12.4326
+    ],
+    "bbox": [
+      123.5725,
+      -12.4359,
+      123.5952,
+      -12.4239
+    ]
+  },
+  {
+    "countryCode": "AU",
+    "iso3": "AUS",
+    "numericCode": "036",
+    "name": "Australia",
+    "officialName": "Commonwealth of Australia",
+    "region": "Oceania",
+    "subregion": "Australia and New Zealand",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇦🇺",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      134.0497,
+      -24.1295
+    ],
+    "bbox": [
+      112.9082,
+      -54.7492,
+      158.9589,
+      -10.0518
+    ]
+  },
+  {
+    "countryCode": "AT",
+    "iso3": "AUT",
+    "numericCode": "040",
+    "name": "Austria",
+    "officialName": "Republic of Austria",
+    "region": "Europe",
+    "subregion": "Western Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇦🇹",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      14.1305,
+      47.5189
+    ],
+    "bbox": [
+      9.524,
+      46.3997,
+      17.1474,
+      49.0011
+    ]
+  },
+  {
+    "countryCode": "AZ",
+    "iso3": "AZE",
+    "numericCode": "031",
+    "name": "Azerbaijan",
+    "officialName": "Republic of Azerbaijan",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇦🇿",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      47.211,
+      40.4024
+    ],
+    "bbox": [
+      44.7683,
+      38.3987,
+      50.3659,
+      41.891
+    ]
+  },
+  {
+    "countryCode": "BS",
+    "iso3": "BHS",
+    "numericCode": "044",
+    "name": "Bahamas",
+    "officialName": "Commonwealth of the Bahamas",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇸",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -77.1467,
+      26.4018
+    ],
+    "bbox": [
+      -78.9856,
+      20.9374,
+      -72.7473,
+      26.9401
+    ]
+  },
+  {
+    "countryCode": "BH",
+    "iso3": "BHR",
+    "numericCode": "048",
+    "name": "Bahrain",
+    "officialName": "Kingdom of Bahrain",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇭",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      50.5548,
+      26.056
+    ],
+    "bbox": [
+      50.4524,
+      25.8068,
+      50.6175,
+      26.2464
+    ]
+  },
+  {
+    "countryCode": "BD",
+    "iso3": "BGD",
+    "numericCode": "050",
+    "name": "Bangladesh",
+    "officialName": "People's Republic of Bangladesh",
+    "region": "Asia",
+    "subregion": "Southern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇩",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      89.685,
+      24.215
+    ],
+    "bbox": [
+      88.0234,
+      20.7904,
+      92.6316,
+      26.5715
+    ]
+  },
+  {
+    "countryCode": "BB",
+    "iso3": "BRB",
+    "numericCode": "052",
+    "name": "Barbados",
+    "officialName": "Barbados",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇧",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -59.569,
+      13.1637
+    ],
+    "bbox": [
+      -59.6467,
+      13.0622,
+      -59.4276,
+      13.3177
+    ]
+  },
+  {
+    "countryCode": "BY",
+    "iso3": "BLR",
+    "numericCode": "112",
+    "name": "Belarus",
+    "officialName": "Republic of Belarus",
+    "region": "Europe",
+    "subregion": "Eastern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇾",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      28.4177,
+      53.8219
+    ],
+    "bbox": [
+      23.1751,
+      51.265,
+      32.7103,
+      56.1458
+    ]
+  },
+  {
+    "countryCode": "BE",
+    "iso3": "BEL",
+    "numericCode": "056",
+    "name": "Belgium",
+    "officialName": "Kingdom of Belgium",
+    "region": "Europe",
+    "subregion": "Western Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      4.8004,
+      50.7854
+    ],
+    "bbox": [
+      2.5249,
+      49.5109,
+      6.3645,
+      51.4911
+    ]
+  },
+  {
+    "countryCode": "BZ",
+    "iso3": "BLZ",
+    "numericCode": "084",
+    "name": "Belize",
+    "officialName": "Belize",
+    "region": "Americas",
+    "subregion": "Central America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇿",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -88.713,
+      17.2021
+    ],
+    "bbox": [
+      -89.2375,
+      15.8887,
+      -87.7886,
+      18.4823
+    ]
+  },
+  {
+    "countryCode": "BJ",
+    "iso3": "BEN",
+    "numericCode": "204",
+    "name": "Benin",
+    "officialName": "Republic of Benin",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇯",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      2.352,
+      10.3248
+    ],
+    "bbox": [
+      0.7634,
+      6.2168,
+      3.8345,
+      12.3838
+    ]
+  },
+  {
+    "countryCode": "BM",
+    "iso3": "BMU",
+    "numericCode": "060",
+    "name": "Bermuda",
+    "officialName": "The Bermudas or Somers Isles",
+    "region": "Americas",
+    "subregion": "Northern America",
+    "entityType": "territory",
+    "parentIso2": "GB",
+    "flag": "🇧🇲",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -64.7636,
+      32.2966
+    ],
+    "bbox": [
+      -64.8628,
+      32.2596,
+      -64.6683,
+      32.3869
+    ]
+  },
+  {
+    "countryCode": "BT",
+    "iso3": "BTN",
+    "numericCode": "064",
+    "name": "Bhutan",
+    "officialName": "Kingdom of Bhutan",
+    "region": "Asia",
+    "subregion": "Southern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇹",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      90.0403,
+      27.5367
+    ],
+    "bbox": [
+      88.7388,
+      26.7016,
+      92.0834,
+      28.3112
+    ]
+  },
+  {
+    "countryCode": "BO",
+    "iso3": "BOL",
+    "numericCode": "068",
+    "name": "Bolivia",
+    "officialName": "Plurinational State of Bolivia",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇴",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -64.5934,
+      -16.666
+    ],
+    "bbox": [
+      -69.6457,
+      -22.8917,
+      -57.4957,
+      -9.7104
+    ]
+  },
+  {
+    "countryCode": "BA",
+    "iso3": "BIH",
+    "numericCode": "070",
+    "name": "Bosnia and Herz.",
+    "officialName": "Bosnia and Herzegovina",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇦",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      18.0684,
+      44.0911
+    ],
+    "bbox": [
+      15.7366,
+      42.5597,
+      19.5838,
+      45.2766
+    ]
+  },
+  {
+    "countryCode": "BW",
+    "iso3": "BWA",
+    "numericCode": "072",
+    "name": "Botswana",
+    "officialName": "Republic of Botswana",
+    "region": "Africa",
+    "subregion": "Southern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇼",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      24.1792,
+      -22.1026
+    ],
+    "bbox": [
+      19.9773,
+      -26.8542,
+      29.3648,
+      -17.7876
+    ]
+  },
+  {
+    "countryCode": "IO",
+    "iso3": "IOT",
+    "numericCode": "086",
+    "name": "Br. Indian Ocean Ter.",
+    "officialName": "British Indian Ocean Territory",
+    "region": "Africa",
+    "subregion": "Seven seas (open ocean)",
+    "entityType": "disputed",
+    "parentIso2": null,
+    "flag": "🇮🇴",
+    "isDisputed": true,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      71.3483,
+      -6.1908
+    ],
+    "bbox": [
+      72.3497,
+      -7.4354,
+      72.4985,
+      -7.2204
+    ]
+  },
+  {
+    "countryCode": "BR",
+    "iso3": "BRA",
+    "numericCode": "076",
+    "name": "Brazil",
+    "officialName": "Federative Republic of Brazil",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -49.5594,
+      -12.0987
+    ],
+    "bbox": [
+      -74.0021,
+      -33.7422,
+      -34.8055,
+      5.258
+    ]
+  },
+  {
+    "countryCode": "VG",
+    "iso3": "VGB",
+    "numericCode": "092",
+    "name": "British Virgin Is.",
+    "officialName": "British Virgin Islands",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "territory",
+    "parentIso2": "GB",
+    "flag": "🇻🇬",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -64.6366,
+      18.4266
+    ],
+    "bbox": [
+      -64.6951,
+      18.3991,
+      -64.2736,
+      18.7527
+    ]
+  },
+  {
+    "countryCode": "BN",
+    "iso3": "BRN",
+    "numericCode": "096",
+    "name": "Brunei",
+    "officialName": "Negara Brunei Darussalam",
+    "region": "Asia",
+    "subregion": "South-Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇳",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      114.5519,
+      4.4483
+    ],
+    "bbox": [
+      114.0639,
+      4.024,
+      115.3268,
+      5.0224
+    ]
+  },
+  {
+    "countryCode": "BG",
+    "iso3": "BGR",
+    "numericCode": "100",
+    "name": "Bulgaria",
+    "officialName": "Republic of Bulgaria",
+    "region": "Europe",
+    "subregion": "Eastern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇬",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      25.1571,
+      42.5088
+    ],
+    "bbox": [
+      22.344,
+      41.2436,
+      28.5854,
+      44.2378
+    ]
+  },
+  {
+    "countryCode": "BF",
+    "iso3": "BFA",
+    "numericCode": "854",
+    "name": "Burkina Faso",
+    "officialName": "Burkina Faso",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇫",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -1.3639,
+      12.673
+    ],
+    "bbox": [
+      -5.5235,
+      9.4247,
+      2.3892,
+      15.0779
+    ]
+  },
+  {
+    "countryCode": "BI",
+    "iso3": "BDI",
+    "numericCode": "108",
+    "name": "Burundi",
+    "officialName": "Republic of Burundi",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇧🇮",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      29.9171,
+      -3.3328
+    ],
+    "bbox": [
+      29.0142,
+      -4.4559,
+      30.8114,
+      -2.313
+    ]
+  },
+  {
+    "countryCode": "CV",
+    "iso3": "CPV",
+    "numericCode": "132",
+    "name": "Cabo Verde",
+    "officialName": "Republic of Cabo Verde",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇻",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -23.6394,
+      15.0748
+    ],
+    "bbox": [
+      -25.3416,
+      14.8182,
+      -22.6819,
+      17.1937
+    ]
+  },
+  {
+    "countryCode": "KH",
+    "iso3": "KHM",
+    "numericCode": "116",
+    "name": "Cambodia",
+    "officialName": "Kingdom of Cambodia",
+    "region": "Asia",
+    "subregion": "South-Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇰🇭",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      104.5049,
+      12.6476
+    ],
+    "bbox": [
+      102.3197,
+      10.4112,
+      107.6055,
+      14.7051
+    ]
+  },
+  {
+    "countryCode": "CM",
+    "iso3": "CMR",
+    "numericCode": "120",
+    "name": "Cameroon",
+    "officialName": "Republic of Cameroon",
+    "region": "Africa",
+    "subregion": "Middle Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇲",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      12.4735,
+      4.585
+    ],
+    "bbox": [
+      8.5328,
+      1.6762,
+      16.1834,
+      13.0785
+    ]
+  },
+  {
+    "countryCode": "CA",
+    "iso3": "CAN",
+    "numericCode": "124",
+    "name": "Canada",
+    "officialName": "Canada",
+    "region": "Americas",
+    "subregion": "Northern America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇦",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -101.9107,
+      60.3243
+    ],
+    "bbox": [
+      -141.0021,
+      41.6749,
+      -52.6537,
+      83.1161
+    ]
+  },
+  {
+    "countryCode": "KY",
+    "iso3": "CYM",
+    "numericCode": "136",
+    "name": "Cayman Is.",
+    "officialName": "Cayman Islands",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "territory",
+    "parentIso2": "GB",
+    "flag": "🇰🇾",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -81.2405,
+      19.3199
+    ],
+    "bbox": [
+      -81.4191,
+      19.2719,
+      -79.7423,
+      19.7657
+    ]
+  },
+  {
+    "countryCode": "CF",
+    "iso3": "CAF",
+    "numericCode": "140",
+    "name": "Central African Rep.",
+    "officialName": "Central African Republic",
+    "region": "Africa",
+    "subregion": "Middle Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇫",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      20.9069,
+      6.9897
+    ],
+    "bbox": [
+      14.4312,
+      2.2701,
+      27.4033,
+      10.9962
+    ]
+  },
+  {
+    "countryCode": "TD",
+    "iso3": "TCD",
+    "numericCode": "148",
+    "name": "Chad",
+    "officialName": "Republic of Chad",
+    "region": "Africa",
+    "subregion": "Middle Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇩",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      18.645,
+      15.143
+    ],
+    "bbox": [
+      13.4482,
+      7.4753,
+      23.9834,
+      23.4452
+    ]
+  },
+  {
+    "countryCode": "CL",
+    "iso3": "CHL",
+    "numericCode": "152",
+    "name": "Chile",
+    "officialName": "Republic of Chile",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇱",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -72.3189,
+      -38.1518
+    ],
+    "bbox": [
+      -109.4341,
+      -55.8917,
+      -66.4358,
+      -17.5061
+    ]
+  },
+  {
+    "countryCode": "CN",
+    "iso3": "CHN",
+    "numericCode": "156",
+    "name": "China",
+    "officialName": "People's Republic of China",
+    "region": "Asia",
+    "subregion": "Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇳",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      106.3373,
+      32.4982
+    ],
+    "bbox": [
+      73.6073,
+      18.2183,
+      134.7523,
+      53.5556
+    ]
+  },
+  {
+    "countryCode": "CO",
+    "iso3": "COL",
+    "numericCode": "170",
+    "name": "Colombia",
+    "officialName": "Republic of Colombia",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇴",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -73.1743,
+      3.3731
+    ],
+    "bbox": [
+      -79.0254,
+      -4.2359,
+      -66.876,
+      12.4344
+    ]
+  },
+  {
+    "countryCode": "KM",
+    "iso3": "COM",
+    "numericCode": "174",
+    "name": "Comoros",
+    "officialName": "Union of the Comoros",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇰🇲",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      43.3181,
+      -11.7277
+    ],
+    "bbox": [
+      43.2267,
+      -12.3683,
+      44.5268,
+      -11.3685
+    ]
+  },
+  {
+    "countryCode": "CG",
+    "iso3": "COG",
+    "numericCode": "178",
+    "name": "Congo",
+    "officialName": "Republic of the Congo",
+    "region": "Africa",
+    "subregion": "Middle Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇬",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      15.9005,
+      0.1423
+    ],
+    "bbox": [
+      11.1302,
+      -5.0043,
+      18.6222,
+      3.6873
+    ]
+  },
+  {
+    "countryCode": "CK",
+    "iso3": "COK",
+    "numericCode": "184",
+    "name": "Cook Is.",
+    "officialName": "Cook Islands",
+    "region": "Oceania",
+    "subregion": "Polynesia",
+    "entityType": "territory",
+    "parentIso2": "NZ",
+    "flag": "🇨🇰",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -159.7857,
+      -21.216
+    ],
+    "bbox": [
+      -159.8425,
+      -21.2495,
+      -159.7369,
+      -21.1864
+    ]
+  },
+  {
+    "countryCode": "CR",
+    "iso3": "CRI",
+    "numericCode": "188",
+    "name": "Costa Rica",
+    "officialName": "Republic of Costa Rica",
+    "region": "Americas",
+    "subregion": "Central America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -84.0779,
+      10.0651
+    ],
+    "bbox": [
+      -85.908,
+      8.0707,
+      -82.5636,
+      11.1895
+    ]
+  },
+  {
+    "countryCode": "CI",
+    "iso3": "CIV",
+    "numericCode": "384",
+    "name": "Côte d'Ivoire",
+    "officialName": "Republic of Ivory Coast",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇮",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -5.5686,
+      7.4914
+    ],
+    "bbox": [
+      -8.6036,
+      4.3513,
+      -2.5059,
+      10.7241
+    ]
+  },
+  {
+    "countryCode": "HR",
+    "iso3": "HRV",
+    "numericCode": "191",
+    "name": "Croatia",
+    "officialName": "Republic of Croatia",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇭🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      16.3724,
+      45.8058
+    ],
+    "bbox": [
+      13.5172,
+      42.4329,
+      19.401,
+      46.5346
+    ]
+  },
+  {
+    "countryCode": "CU",
+    "iso3": "CUB",
+    "numericCode": "192",
+    "name": "Cuba",
+    "officialName": "Republic of Cuba",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇺",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -77.9759,
+      21.334
+    ],
+    "bbox": [
+      -84.8872,
+      19.8555,
+      -74.1368,
+      23.1904
+    ]
+  },
+  {
+    "countryCode": "CW",
+    "iso3": "CUW",
+    "numericCode": "531",
+    "name": "Curaçao",
+    "officialName": "Curaçao",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "territory",
+    "parentIso2": "NL",
+    "flag": "🇨🇼",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -68.9206,
+      12.145
+    ],
+    "bbox": [
+      -69.1589,
+      12.0455,
+      -68.7511,
+      12.3803
+    ]
+  },
+  {
+    "countryCode": "CY",
+    "iso3": "CYP",
+    "numericCode": "196",
+    "name": "Cyprus",
+    "officialName": "Republic of Cyprus",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇾",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      33.0842,
+      34.9133
+    ],
+    "bbox": [
+      32.301,
+      34.5696,
+      34.0502,
+      35.1827
+    ]
+  },
+  {
+    "countryCode": "CZ",
+    "iso3": "CZE",
+    "numericCode": "203",
+    "name": "Czechia",
+    "officialName": "Czech Republic",
+    "region": "Europe",
+    "subregion": "Eastern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇿",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      15.3776,
+      49.8824
+    ],
+    "bbox": [
+      12.0897,
+      48.5762,
+      18.8322,
+      51.0378
+    ]
+  },
+  {
+    "countryCode": "CD",
+    "iso3": "COD",
+    "numericCode": "180",
+    "name": "Dem. Rep. Congo",
+    "officialName": "Democratic Republic of the Congo",
+    "region": "Africa",
+    "subregion": "Middle Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇩",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      23.4588,
+      -1.8582
+    ],
+    "bbox": [
+      12.2137,
+      -13.4538,
+      31.274,
+      5.3121
+    ]
+  },
+  {
+    "countryCode": "DK",
+    "iso3": "DNK",
+    "numericCode": "208",
+    "name": "Denmark",
+    "officialName": "Kingdom of Denmark",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇩🇰",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      9.0182,
+      55.967
+    ],
+    "bbox": [
+      8.1215,
+      54.6289,
+      15.1371,
+      57.7369
+    ]
+  },
+  {
+    "countryCode": "DJ",
+    "iso3": "DJI",
+    "numericCode": "262",
+    "name": "Djibouti",
+    "officialName": "Republic of Djibouti",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇩🇯",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      42.4988,
+      11.9763
+    ],
+    "bbox": [
+      41.7646,
+      10.941,
+      43.4098,
+      12.7086
+    ]
+  },
+  {
+    "countryCode": "DM",
+    "iso3": "DMA",
+    "numericCode": "212",
+    "name": "Dominica",
+    "officialName": "Commonwealth of Dominica",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇩🇲",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -61.345,
+      15.4588
+    ],
+    "bbox": [
+      -61.4812,
+      15.2273,
+      -61.2511,
+      15.6331
+    ]
+  },
+  {
+    "countryCode": "DO",
+    "iso3": "DOM",
+    "numericCode": "214",
+    "name": "Dominican Rep.",
+    "officialName": "Dominican Republic",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇩🇴",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -70.654,
+      19.1041
+    ],
+    "bbox": [
+      -72.0004,
+      17.6356,
+      -68.3392,
+      19.914
+    ]
+  },
+  {
+    "countryCode": "EC",
+    "iso3": "ECU",
+    "numericCode": "218",
+    "name": "Ecuador",
+    "officialName": "Republic of Ecuador",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇪🇨",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -78.1884,
+      -1.2591
+    ],
+    "bbox": [
+      -91.6542,
+      -4.9906,
+      -75.2496,
+      1.4554
+    ]
+  },
+  {
+    "countryCode": "EG",
+    "iso3": "EGY",
+    "numericCode": "818",
+    "name": "Egypt",
+    "officialName": "Arab Republic of Egypt",
+    "region": "Africa",
+    "subregion": "Northern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇪🇬",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      29.4458,
+      26.1862
+    ],
+    "bbox": [
+      24.7032,
+      21.9949,
+      36.8714,
+      31.655
+    ]
+  },
+  {
+    "countryCode": "SV",
+    "iso3": "SLV",
+    "numericCode": "222",
+    "name": "El Salvador",
+    "officialName": "Republic of El Salvador",
+    "region": "Americas",
+    "subregion": "Central America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇻",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -88.8901,
+      13.6854
+    ],
+    "bbox": [
+      -90.1059,
+      13.164,
+      -87.7153,
+      14.4311
+    ]
+  },
+  {
+    "countryCode": "GQ",
+    "iso3": "GNQ",
+    "numericCode": "226",
+    "name": "Eq. Guinea",
+    "officialName": "Republic of Equatorial Guinea",
+    "region": "Africa",
+    "subregion": "Middle Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇬🇶",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      8.9902,
+      2.333
+    ],
+    "bbox": [
+      8.4343,
+      0.9601,
+      11.3354,
+      3.7583
+    ]
+  },
+  {
+    "countryCode": "ER",
+    "iso3": "ERI",
+    "numericCode": "232",
+    "name": "Eritrea",
+    "officialName": "State of Eritrea",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇪🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      38.2856,
+      15.7874
+    ],
+    "bbox": [
+      36.4268,
+      12.3766,
+      43.1167,
+      18.0051
+    ]
+  },
+  {
+    "countryCode": "EE",
+    "iso3": "EST",
+    "numericCode": "233",
+    "name": "Estonia",
+    "officialName": "Republic of Estonia",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇪🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      25.8671,
+      58.7249
+    ],
+    "bbox": [
+      21.8545,
+      57.5255,
+      28.1511,
+      59.639
+    ]
+  },
+  {
+    "countryCode": "SZ",
+    "iso3": "SWZ",
+    "numericCode": "748",
+    "name": "eSwatini",
+    "officialName": "Kingdom of eSwatini",
+    "region": "Africa",
+    "subregion": "Southern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇿",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      31.4673,
+      -26.5337
+    ],
+    "bbox": [
+      30.7875,
+      -27.31,
+      32.1129,
+      -25.743
+    ]
+  },
+  {
+    "countryCode": "ET",
+    "iso3": "ETH",
+    "numericCode": "231",
+    "name": "Ethiopia",
+    "officialName": "Federal Democratic Republic of Ethiopia",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇪🇹",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      39.0886,
+      8.0328
+    ],
+    "bbox": [
+      32.9989,
+      3.4561,
+      47.9782,
+      14.8523
+    ]
+  },
+  {
+    "countryCode": "FO",
+    "iso3": "FRO",
+    "numericCode": "234",
+    "name": "Faeroe Is.",
+    "officialName": "Føroyar Is. (Faeroe Is.)",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "territory",
+    "parentIso2": null,
+    "flag": "🇫🇴",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -7.0584,
+      62.1856
+    ],
+    "bbox": [
+      -7.4226,
+      61.4143,
+      -6.4061,
+      62.3557
+    ]
+  },
+  {
+    "countryCode": "FK",
+    "iso3": "FLK",
+    "numericCode": "238",
+    "name": "Falkland Is.",
+    "officialName": "Falkland Islands",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "disputed",
+    "parentIso2": null,
+    "flag": "🇫🇰",
+    "isDisputed": true,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -58.7386,
+      -51.6089
+    ],
+    "bbox": [
+      -61.145,
+      -52.308,
+      -57.7918,
+      -51.2699
+    ]
+  },
+  {
+    "countryCode": "FJ",
+    "iso3": "FJI",
+    "numericCode": "242",
+    "name": "Fiji",
+    "officialName": "Republic of Fiji",
+    "region": "Oceania",
+    "subregion": "Melanesia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇫🇯",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      177.9754,
+      -17.8261
+    ],
+    "bbox": [
+      153.9754,
+      -29.8261,
+      180,
+      -5.8261
+    ]
+  },
+  {
+    "countryCode": "FI",
+    "iso3": "FIN",
+    "numericCode": "246",
+    "name": "Finland",
+    "officialName": "Republic of Finland",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇫🇮",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      27.2764,
+      63.2524
+    ],
+    "bbox": [
+      20.6222,
+      59.816,
+      31.5365,
+      70.0648
+    ]
+  },
+  {
+    "countryCode": "PF",
+    "iso3": "PYF",
+    "numericCode": "258",
+    "name": "Fr. Polynesia",
+    "officialName": "French Polynesia",
+    "region": "Oceania",
+    "subregion": "Polynesia",
+    "entityType": "territory",
+    "parentIso2": "FR",
+    "flag": "🇵🇫",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -149.4616,
+      -17.6281
+    ],
+    "bbox": [
+      -151.5124,
+      -20.8759,
+      -136.2939,
+      -8.7815
+    ]
+  },
+  {
+    "countryCode": "TF",
+    "iso3": "ATF",
+    "numericCode": "260",
+    "name": "Fr. S. Antarctic Lands",
+    "officialName": "Territory of the French Southern and Antarctic Lands",
+    "region": "Africa",
+    "subregion": "Seven seas (open ocean)",
+    "entityType": "territory",
+    "parentIso2": "FR",
+    "flag": "🇹🇫",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      69.1221,
+      -49.3037
+    ],
+    "bbox": [
+      51.6593,
+      -49.7099,
+      70.5555,
+      -46.3269
+    ]
+  },
+  {
+    "countryCode": "FR",
+    "iso3": "FRA",
+    "numericCode": null,
+    "name": "France",
+    "officialName": "French Republic",
+    "region": "Europe",
+    "subregion": "Western Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇫🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      2.5523,
+      46.6961
+    ],
+    "bbox": [
+      -61.7941,
+      -21.369,
+      55.8391,
+      51.0971
+    ]
+  },
+  {
+    "countryCode": "GA",
+    "iso3": "GAB",
+    "numericCode": "266",
+    "name": "Gabon",
+    "officialName": "Gabonese Republic",
+    "region": "Africa",
+    "subregion": "Middle Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇬🇦",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      11.8359,
+      -0.4377
+    ],
+    "bbox": [
+      8.7031,
+      -3.9163,
+      14.4806,
+      2.3022
+    ]
+  },
+  {
+    "countryCode": "GM",
+    "iso3": "GMB",
+    "numericCode": "270",
+    "name": "Gambia",
+    "officialName": "Republic of the Gambia",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇬🇲",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -14.9983,
+      13.6417
+    ],
+    "bbox": [
+      -16.8248,
+      13.0642,
+      -13.8267,
+      13.8121
+    ]
+  },
+  {
+    "countryCode": "GE",
+    "iso3": "GEO",
+    "numericCode": "268",
+    "name": "Georgia",
+    "officialName": "Georgia",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇬🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      43.7357,
+      41.8701
+    ],
+    "bbox": [
+      39.9783,
+      41.0702,
+      46.6726,
+      43.5698
+    ]
+  },
+  {
+    "countryCode": "DE",
+    "iso3": "DEU",
+    "numericCode": "276",
+    "name": "Germany",
+    "officialName": "Federal Republic of Germany",
+    "region": "Europe",
+    "subregion": "Western Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇩🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      9.6783,
+      50.9617
+    ],
+    "bbox": [
+      5.8575,
+      47.2788,
+      15.0166,
+      55.0587
+    ]
+  },
+  {
+    "countryCode": "GH",
+    "iso3": "GHA",
+    "numericCode": "288",
+    "name": "Ghana",
+    "officialName": "Republic of Ghana",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇬🇭",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -1.0369,
+      7.7176
+    ],
+    "bbox": [
+      -3.2439,
+      4.7625,
+      1.1872,
+      11.1669
+    ]
+  },
+  {
+    "countryCode": "GR",
+    "iso3": "GRC",
+    "numericCode": "300",
+    "name": "Greece",
+    "officialName": "Hellenic Republic",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇬🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      21.7257,
+      39.4928
+    ],
+    "bbox": [
+      19.6465,
+      34.9345,
+      28.2318,
+      41.7438
+    ]
+  },
+  {
+    "countryCode": "GL",
+    "iso3": "GRL",
+    "numericCode": "304",
+    "name": "Greenland",
+    "officialName": "Greenland",
+    "region": "Americas",
+    "subregion": "Northern America",
+    "entityType": "territory",
+    "parentIso2": "DK",
+    "flag": "🇬🇱",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -39.3353,
+      74.3194
+    ],
+    "bbox": [
+      -72.8181,
+      59.8155,
+      -11.4255,
+      83.5996
+    ]
+  },
+  {
+    "countryCode": "GD",
+    "iso3": "GRD",
+    "numericCode": "308",
+    "name": "Grenada",
+    "officialName": "Grenada",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇬🇩",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -61.6805,
+      12.1132
+    ],
+    "bbox": [
+      -61.7822,
+      12.0084,
+      -61.607,
+      12.237
+    ]
+  },
+  {
+    "countryCode": "GU",
+    "iso3": "GUM",
+    "numericCode": "316",
+    "name": "Guam",
+    "officialName": "Territory of Guam",
+    "region": "Oceania",
+    "subregion": "Micronesia",
+    "entityType": "territory",
+    "parentIso2": "US",
+    "flag": "🇬🇺",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      144.7036,
+      13.3542
+    ],
+    "bbox": [
+      144.6493,
+      13.2575,
+      144.9408,
+      13.6224
+    ]
+  },
+  {
+    "countryCode": "GT",
+    "iso3": "GTM",
+    "numericCode": "320",
+    "name": "Guatemala",
+    "officialName": "Republic of Guatemala",
+    "region": "Americas",
+    "subregion": "Central America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇬🇹",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -90.4971,
+      14.9821
+    ],
+    "bbox": [
+      -92.2352,
+      13.7365,
+      -88.2283,
+      17.8164
+    ]
+  },
+  {
+    "countryCode": "GG",
+    "iso3": "GGY",
+    "numericCode": "831",
+    "name": "Guernsey",
+    "officialName": "Bailiwick of Guernsey",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "territory",
+    "parentIso2": "GB",
+    "flag": "🇬🇬",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -2.5617,
+      49.4635
+    ],
+    "bbox": [
+      -2.6461,
+      49.4287,
+      -2.5123,
+      49.5066
+    ]
+  },
+  {
+    "countryCode": "GN",
+    "iso3": "GIN",
+    "numericCode": "324",
+    "name": "Guinea",
+    "officialName": "Republic of Guinea",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇬🇳",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -10.0164,
+      10.6185
+    ],
+    "bbox": [
+      -15.0512,
+      7.2159,
+      -7.6812,
+      12.6739
+    ]
+  },
+  {
+    "countryCode": "GW",
+    "iso3": "GNB",
+    "numericCode": "624",
+    "name": "Guinea-Bissau",
+    "officialName": "Republic of Guinea-Bissau",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇬🇼",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -14.5241,
+      12.1637
+    ],
+    "bbox": [
+      -16.7118,
+      10.9401,
+      -13.6735,
+      12.6799
+    ]
+  },
+  {
+    "countryCode": "GY",
+    "iso3": "GUY",
+    "numericCode": "328",
+    "name": "Guyana",
+    "officialName": "Co-operative Republic of Guyana",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇬🇾",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -58.9426,
+      5.1243
+    ],
+    "bbox": [
+      -61.3908,
+      1.2012,
+      -56.4828,
+      8.5493
+    ]
+  },
+  {
+    "countryCode": "HT",
+    "iso3": "HTI",
+    "numericCode": "332",
+    "name": "Haiti",
+    "officialName": "Republic of Haiti",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇭🇹",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -72.2241,
+      19.2638
+    ],
+    "bbox": [
+      -74.4781,
+      18.0392,
+      -71.6453,
+      20.0937
+    ]
+  },
+  {
+    "countryCode": "HM",
+    "iso3": "HMD",
+    "numericCode": "334",
+    "name": "Heard I. and McDonald Is.",
+    "officialName": "Territory of Heard Island and McDonald Islands",
+    "region": "Africa",
+    "subregion": "Seven seas (open ocean)",
+    "entityType": "territory",
+    "parentIso2": "AU",
+    "flag": "🇭🇲",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      73.5052,
+      -53.1035
+    ],
+    "bbox": [
+      73.2512,
+      -53.1846,
+      73.8378,
+      -52.9663
+    ]
+  },
+  {
+    "countryCode": "HN",
+    "iso3": "HND",
+    "numericCode": "340",
+    "name": "Honduras",
+    "officialName": "Republic of Honduras",
+    "region": "Americas",
+    "subregion": "Central America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇭🇳",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -86.8876,
+      14.7948
+    ],
+    "bbox": [
+      -89.3626,
+      12.9792,
+      -83.1575,
+      16.514
+    ]
+  },
+  {
+    "countryCode": "HK",
+    "iso3": "HKG",
+    "numericCode": "344",
+    "name": "Hong Kong",
+    "officialName": "Hong Kong Special Administrative Region, PRC",
+    "region": "Asia",
+    "subregion": "Eastern Asia",
+    "entityType": "sar",
+    "parentIso2": "CN",
+    "flag": "🇭🇰",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      114.0978,
+      22.4488
+    ],
+    "bbox": [
+      113.8389,
+      22.1952,
+      114.3353,
+      22.565
+    ]
+  },
+  {
+    "countryCode": "HU",
+    "iso3": "HUN",
+    "numericCode": "348",
+    "name": "Hungary",
+    "officialName": "Republic of Hungary",
+    "region": "Europe",
+    "subregion": "Eastern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇭🇺",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      19.4479,
+      47.0868
+    ],
+    "bbox": [
+      16.0931,
+      45.753,
+      22.8767,
+      48.5535
+    ]
+  },
+  {
+    "countryCode": "IS",
+    "iso3": "ISL",
+    "numericCode": "352",
+    "name": "Iceland",
+    "officialName": "Republic of Iceland",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇮🇸",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -18.6737,
+      64.7793
+    ],
+    "bbox": [
+      -24.4757,
+      63.4067,
+      -13.5561,
+      66.5261
+    ]
+  },
+  {
+    "countryCode": "IN",
+    "iso3": "IND",
+    "numericCode": "356",
+    "name": "India",
+    "officialName": "Republic of India",
+    "region": "Asia",
+    "subregion": "Southern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇮🇳",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      79.3581,
+      22.6869
+    ],
+    "bbox": [
+      68.165,
+      6.7487,
+      97.3436,
+      35.4959
+    ]
+  },
+  {
+    "countryCode": "AU-IOA",
+    "iso3": "IOA",
+    "numericCode": null,
+    "name": "Indian Ocean Ter.",
+    "officialName": "Indian Ocean Territories",
+    "region": "Africa",
+    "subregion": "Seven seas (open ocean)",
+    "entityType": "territory",
+    "parentIso2": "AU",
+    "flag": "🏳️",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": false,
+    "centroid": [
+      105.6726,
+      -10.4908
+    ],
+    "bbox": [
+      96.8259,
+      -12.1998,
+      105.7254,
+      -10.4307
+    ]
+  },
+  {
+    "countryCode": "ID",
+    "iso3": "IDN",
+    "numericCode": "360",
+    "name": "Indonesia",
+    "officialName": "Republic of Indonesia",
+    "region": "Asia",
+    "subregion": "South-Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇮🇩",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      101.8929,
+      -0.9544
+    ],
+    "bbox": [
+      95.2066,
+      -10.9097,
+      140.9762,
+      5.907
+    ]
+  },
+  {
+    "countryCode": "IR",
+    "iso3": "IRN",
+    "numericCode": "364",
+    "name": "Iran",
+    "officialName": "Islamic Republic of Iran",
+    "region": "Asia",
+    "subregion": "Southern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇮🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      54.9315,
+      32.1662
+    ],
+    "bbox": [
+      44.0232,
+      25.1021,
+      63.3052,
+      39.7686
+    ]
+  },
+  {
+    "countryCode": "IQ",
+    "iso3": "IRQ",
+    "numericCode": "368",
+    "name": "Iraq",
+    "officialName": "Republic of Iraq",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇮🇶",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      43.2618,
+      33.094
+    ],
+    "bbox": [
+      38.7735,
+      29.0637,
+      48.5465,
+      37.3719
+    ]
+  },
+  {
+    "countryCode": "IE",
+    "iso3": "IRL",
+    "numericCode": "372",
+    "name": "Ireland",
+    "officialName": "Ireland",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇮🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -7.7986,
+      53.0787
+    ],
+    "bbox": [
+      -10.3902,
+      51.4737,
+      -6.0274,
+      55.3658
+    ]
+  },
+  {
+    "countryCode": "IM",
+    "iso3": "IMN",
+    "numericCode": "833",
+    "name": "Isle of Man",
+    "officialName": "Isle of Man",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "territory",
+    "parentIso2": "GB",
+    "flag": "🇮🇲",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -4.5301,
+      54.2208
+    ],
+    "bbox": [
+      -4.7854,
+      54.0587,
+      -4.338,
+      54.4072
+    ]
+  },
+  {
+    "countryCode": "IL",
+    "iso3": "ISR",
+    "numericCode": "376",
+    "name": "Israel",
+    "officialName": "State of Israel",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇮🇱",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      34.8479,
+      30.9111
+    ],
+    "bbox": [
+      34.2453,
+      29.4773,
+      35.888,
+      33.4157
+    ]
+  },
+  {
+    "countryCode": "IT",
+    "iso3": "ITA",
+    "numericCode": "380",
+    "name": "Italy",
+    "officialName": "Italian Republic",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇮🇹",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      11.0769,
+      44.7325
+    ],
+    "bbox": [
+      6.6277,
+      36.6878,
+      18.4858,
+      47.0821
+    ]
+  },
+  {
+    "countryCode": "JM",
+    "iso3": "JAM",
+    "numericCode": "388",
+    "name": "Jamaica",
+    "officialName": "Jamaica",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇯🇲",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -77.3188,
+      18.1371
+    ],
+    "bbox": [
+      -78.3395,
+      17.7149,
+      -76.2108,
+      18.5222
+    ]
+  },
+  {
+    "countryCode": "JP",
+    "iso3": "JPN",
+    "numericCode": "392",
+    "name": "Japan",
+    "officialName": "Japan",
+    "region": "Asia",
+    "subregion": "Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇯🇵",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      138.4422,
+      36.1425
+    ],
+    "bbox": [
+      123.6798,
+      24.2661,
+      145.833,
+      45.5095
+    ]
+  },
+  {
+    "countryCode": "JE",
+    "iso3": "JEY",
+    "numericCode": "832",
+    "name": "Jersey",
+    "officialName": "Bailiwick of Jersey",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "territory",
+    "parentIso2": "GB",
+    "flag": "🇯🇪",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -2.0901,
+      49.2208
+    ],
+    "bbox": [
+      -2.2358,
+      49.1698,
+      -2.0099,
+      49.2664
+    ]
+  },
+  {
+    "countryCode": "JO",
+    "iso3": "JOR",
+    "numericCode": "400",
+    "name": "Jordan",
+    "officialName": "Hashemite Kingdom of Jordan",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇯🇴",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      36.376,
+      30.805
+    ],
+    "bbox": [
+      34.9508,
+      29.1905,
+      39.2928,
+      33.3722
+    ]
+  },
+  {
+    "countryCode": "KZ",
+    "iso3": "KAZ",
+    "numericCode": "398",
+    "name": "Kazakhstan",
+    "officialName": "Republic of Kazakhstan",
+    "region": "Asia",
+    "subregion": "Central Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇰🇿",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      68.6855,
+      49.0541
+    ],
+    "bbox": [
+      46.6092,
+      40.6086,
+      87.3229,
+      55.3896
+    ]
+  },
+  {
+    "countryCode": "KE",
+    "iso3": "KEN",
+    "numericCode": "404",
+    "name": "Kenya",
+    "officialName": "Republic of Kenya",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇰🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      37.9076,
+      0.549
+    ],
+    "bbox": [
+      33.9,
+      -4.6924,
+      41.884,
+      5.4923
+    ]
+  },
+  {
+    "countryCode": "KI",
+    "iso3": "KIR",
+    "numericCode": "296",
+    "name": "Kiribati",
+    "officialName": "Republic of Kiribati",
+    "region": "Oceania",
+    "subregion": "Micronesia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇰🇮",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -157.3846,
+      1.8204
+    ],
+    "bbox": [
+      -180,
+      -11.4568,
+      -133.3846,
+      13.8204
+    ]
+  },
+  {
+    "countryCode": "XK",
+    "iso3": "XKX",
+    "numericCode": null,
+    "name": "Kosovo",
+    "officialName": "Republic of Kosovo",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "disputed",
+    "parentIso2": null,
+    "flag": "🇽🇰",
+    "isDisputed": true,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": false,
+    "centroid": [
+      20.8607,
+      42.5936
+    ],
+    "bbox": [
+      20.0295,
+      41.8538,
+      21.7529,
+      43.2611
+    ]
+  },
+  {
+    "countryCode": "KW",
+    "iso3": "KWT",
+    "numericCode": "414",
+    "name": "Kuwait",
+    "officialName": "State of Kuwait",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇰🇼",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      47.314,
+      29.4136
+    ],
+    "bbox": [
+      46.5314,
+      28.5332,
+      48.4425,
+      30.0973
+    ]
+  },
+  {
+    "countryCode": "KG",
+    "iso3": "KGZ",
+    "numericCode": "417",
+    "name": "Kyrgyzstan",
+    "officialName": "Kyrgyz Republic",
+    "region": "Asia",
+    "subregion": "Central Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇰🇬",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      74.5326,
+      41.6685
+    ],
+    "bbox": [
+      69.2291,
+      39.2075,
+      80.2462,
+      43.2404
+    ]
+  },
+  {
+    "countryCode": "LA",
+    "iso3": "LAO",
+    "numericCode": "418",
+    "name": "Laos",
+    "officialName": "Lao People's Democratic Republic",
+    "region": "Asia",
+    "subregion": "South-Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇱🇦",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      102.5339,
+      19.4318
+    ],
+    "bbox": [
+      100.1149,
+      13.9212,
+      107.6531,
+      22.4953
+    ]
+  },
+  {
+    "countryCode": "LV",
+    "iso3": "LVA",
+    "numericCode": "428",
+    "name": "Latvia",
+    "officialName": "Republic of Latvia",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇱🇻",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      25.4587,
+      57.0669
+    ],
+    "bbox": [
+      21.0149,
+      55.6675,
+      28.2021,
+      58.0634
+    ]
+  },
+  {
+    "countryCode": "LB",
+    "iso3": "LBN",
+    "numericCode": "422",
+    "name": "Lebanon",
+    "officialName": "Lebanese Republic",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇱🇧",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      35.9929,
+      34.1334
+    ],
+    "bbox": [
+      35.1086,
+      33.0757,
+      36.585,
+      34.6787
+    ]
+  },
+  {
+    "countryCode": "LS",
+    "iso3": "LSO",
+    "numericCode": "426",
+    "name": "Lesotho",
+    "officialName": "Kingdom of Lesotho",
+    "region": "Africa",
+    "subregion": "Southern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇱🇸",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      28.2466,
+      -29.4802
+    ],
+    "bbox": [
+      27.0518,
+      -30.6423,
+      29.3907,
+      -28.5817
+    ]
+  },
+  {
+    "countryCode": "LR",
+    "iso3": "LBR",
+    "numericCode": "430",
+    "name": "Liberia",
+    "officialName": "Republic of Liberia",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇱🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -9.4604,
+      6.4472
+    ],
+    "bbox": [
+      -11.5075,
+      4.3513,
+      -7.3999,
+      8.5377
+    ]
+  },
+  {
+    "countryCode": "LY",
+    "iso3": "LBY",
+    "numericCode": "434",
+    "name": "Libya",
+    "officialName": "Libya",
+    "region": "Africa",
+    "subregion": "Northern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇱🇾",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      18.011,
+      26.6389
+    ],
+    "bbox": [
+      9.3103,
+      19.4966,
+      25.1505,
+      33.1819
+    ]
+  },
+  {
+    "countryCode": "LI",
+    "iso3": "LIE",
+    "numericCode": "438",
+    "name": "Liechtenstein",
+    "officialName": "Principality of Liechtenstein",
+    "region": "Europe",
+    "subregion": "Western Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇱🇮",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      9.5594,
+      47.1114
+    ],
+    "bbox": [
+      9.4795,
+      47.0574,
+      9.6105,
+      47.2708
+    ]
+  },
+  {
+    "countryCode": "LT",
+    "iso3": "LTU",
+    "numericCode": "440",
+    "name": "Lithuania",
+    "officialName": "Republic of Lithuania",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇱🇹",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      24.0899,
+      55.1037
+    ],
+    "bbox": [
+      20.8998,
+      53.893,
+      26.7757,
+      56.4112
+    ]
+  },
+  {
+    "countryCode": "LU",
+    "iso3": "LUX",
+    "numericCode": "442",
+    "name": "Luxembourg",
+    "officialName": "Grand Duchy of Luxembourg",
+    "region": "Europe",
+    "subregion": "Western Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇱🇺",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      6.0776,
+      49.7337
+    ],
+    "bbox": [
+      5.725,
+      49.4455,
+      6.4938,
+      50.1672
+    ]
+  },
+  {
+    "countryCode": "MO",
+    "iso3": "MAC",
+    "numericCode": "446",
+    "name": "Macao",
+    "officialName": "Macao Special Administrative Region, PRC",
+    "region": "Asia",
+    "subregion": "Eastern Asia",
+    "entityType": "sar",
+    "parentIso2": "CN",
+    "flag": "🇲🇴",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      113.556,
+      22.1297
+    ],
+    "bbox": [
+      113.4789,
+      22.1956,
+      113.5481,
+      22.2459
+    ]
+  },
+  {
+    "countryCode": "MG",
+    "iso3": "MDG",
+    "numericCode": "450",
+    "name": "Madagascar",
+    "officialName": "Republic of Madagascar",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇬",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      46.7042,
+      -18.6283
+    ],
+    "bbox": [
+      43.2571,
+      -25.5705,
+      50.4827,
+      -12.0796
+    ]
+  },
+  {
+    "countryCode": "MW",
+    "iso3": "MWI",
+    "numericCode": "454",
+    "name": "Malawi",
+    "officialName": "Republic of Malawi",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇼",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      33.6081,
+      -13.3867
+    ],
+    "bbox": [
+      32.6704,
+      -17.1311,
+      35.8928,
+      -9.395
+    ]
+  },
+  {
+    "countryCode": "MY",
+    "iso3": "MYS",
+    "numericCode": "458",
+    "name": "Malaysia",
+    "officialName": "Malaysia",
+    "region": "Asia",
+    "subregion": "South-Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇾",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      113.8371,
+      2.5287
+    ],
+    "bbox": [
+      99.6463,
+      0.862,
+      119.2663,
+      7.3517
+    ]
+  },
+  {
+    "countryCode": "MV",
+    "iso3": "MDV",
+    "numericCode": "462",
+    "name": "Maldives",
+    "officialName": "Republic of Maldives",
+    "region": "Asia",
+    "subregion": "Southern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇻",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      73.5076,
+      4.1744
+    ],
+    "bbox": [
+      73.382,
+      3.2294,
+      73.5283,
+      4.2477
+    ]
+  },
+  {
+    "countryCode": "ML",
+    "iso3": "MLI",
+    "numericCode": "466",
+    "name": "Mali",
+    "officialName": "Republic of Mali",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇱",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -2.0385,
+      18.6927
+    ],
+    "bbox": [
+      -12.2806,
+      10.1433,
+      4.2347,
+      24.9956
+    ]
+  },
+  {
+    "countryCode": "MT",
+    "iso3": "MLT",
+    "numericCode": "470",
+    "name": "Malta",
+    "officialName": "Republic of Malta",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇹",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      14.433,
+      35.8929
+    ],
+    "bbox": [
+      14.1804,
+      35.8202,
+      14.5662,
+      36.0758
+    ]
+  },
+  {
+    "countryCode": "MH",
+    "iso3": "MHL",
+    "numericCode": "584",
+    "name": "Marshall Is.",
+    "officialName": "Republic of the Marshall Islands",
+    "region": "Oceania",
+    "subregion": "Micronesia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇭",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      171.1936,
+      7.0826
+    ],
+    "bbox": [
+      166.8447,
+      5.7998,
+      171.7568,
+      11.1687
+    ]
+  },
+  {
+    "countryCode": "MR",
+    "iso3": "MRT",
+    "numericCode": "478",
+    "name": "Mauritania",
+    "officialName": "Islamic Republic of Mauritania",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -9.7403,
+      19.5871
+    ],
+    "bbox": [
+      -17.064,
+      14.7454,
+      -4.8226,
+      27.2859
+    ]
+  },
+  {
+    "countryCode": "MU",
+    "iso3": "MUS",
+    "numericCode": "480",
+    "name": "Mauritius",
+    "officialName": "Republic of Mauritius",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇺",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      57.5658,
+      -20.2995
+    ],
+    "bbox": [
+      57.3177,
+      -20.5132,
+      57.792,
+      -19.9899
+    ]
+  },
+  {
+    "countryCode": "MX",
+    "iso3": "MEX",
+    "numericCode": "484",
+    "name": "Mexico",
+    "officialName": "United Mexican States",
+    "region": "Americas",
+    "subregion": "Central America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇽",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -102.2894,
+      23.92
+    ],
+    "bbox": [
+      -118.4014,
+      14.5454,
+      -86.6963,
+      32.7153
+    ]
+  },
+  {
+    "countryCode": "FM",
+    "iso3": "FSM",
+    "numericCode": "583",
+    "name": "Micronesia",
+    "officialName": "Federated States of Micronesia",
+    "region": "Oceania",
+    "subregion": "Micronesia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇫🇲",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      158.234,
+      6.8876
+    ],
+    "bbox": [
+      138.0619,
+      5.2772,
+      162.9935,
+      9.5933
+    ]
+  },
+  {
+    "countryCode": "MD",
+    "iso3": "MDA",
+    "numericCode": "498",
+    "name": "Moldova",
+    "officialName": "Republic of Moldova",
+    "region": "Europe",
+    "subregion": "Eastern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇩",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      28.4879,
+      47.435
+    ],
+    "bbox": [
+      26.6189,
+      45.4504,
+      30.1311,
+      48.4777
+    ]
+  },
+  {
+    "countryCode": "MC",
+    "iso3": "MCO",
+    "numericCode": "492",
+    "name": "Monaco",
+    "officialName": "Principality of Monaco",
+    "region": "Europe",
+    "subregion": "Western Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇨",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      7.3983,
+      43.7397
+    ],
+    "bbox": [
+      7.3777,
+      43.7317,
+      7.4387,
+      43.7709
+    ]
+  },
+  {
+    "countryCode": "MN",
+    "iso3": "MNG",
+    "numericCode": "496",
+    "name": "Mongolia",
+    "officialName": "Mongolia",
+    "region": "Asia",
+    "subregion": "Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇳",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      104.1504,
+      45.9975
+    ],
+    "bbox": [
+      87.7432,
+      41.5955,
+      119.8979,
+      52.1173
+    ]
+  },
+  {
+    "countryCode": "ME",
+    "iso3": "MNE",
+    "numericCode": "499",
+    "name": "Montenegro",
+    "officialName": "Montenegro",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      19.1437,
+      42.8031
+    ],
+    "bbox": [
+      18.4363,
+      41.8691,
+      20.3477,
+      43.5423
+    ]
+  },
+  {
+    "countryCode": "MS",
+    "iso3": "MSR",
+    "numericCode": "500",
+    "name": "Montserrat",
+    "officialName": "Montserrat",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "territory",
+    "parentIso2": "GB",
+    "flag": "🇲🇸",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -62.1883,
+      16.7372
+    ],
+    "bbox": [
+      -62.223,
+      16.6812,
+      -62.1484,
+      16.8096
+    ]
+  },
+  {
+    "countryCode": "MA",
+    "iso3": "MAR",
+    "numericCode": "504",
+    "name": "Morocco",
+    "officialName": "Kingdom of Morocco",
+    "region": "Africa",
+    "subregion": "Northern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇦",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -7.1873,
+      31.6507
+    ],
+    "bbox": [
+      -17.0031,
+      21.4207,
+      -1.0655,
+      35.9299
+    ]
+  },
+  {
+    "countryCode": "MZ",
+    "iso3": "MOZ",
+    "numericCode": "508",
+    "name": "Mozambique",
+    "officialName": "Republic of Mozambique",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇿",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      37.8379,
+      -13.9432
+    ],
+    "bbox": [
+      30.2218,
+      -26.8616,
+      40.8445,
+      -10.4644
+    ]
+  },
+  {
+    "countryCode": "MM",
+    "iso3": "MMR",
+    "numericCode": "104",
+    "name": "Myanmar",
+    "officialName": "Republic of the Union of Myanmar",
+    "region": "Asia",
+    "subregion": "South-Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇲",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      95.8045,
+      21.5739
+    ],
+    "bbox": [
+      92.1796,
+      9.8754,
+      101.1473,
+      28.517
+    ]
+  },
+  {
+    "countryCode": "XC-NCY",
+    "iso3": "CYN",
+    "numericCode": null,
+    "name": "N. Cyprus",
+    "officialName": "Turkish Republic of Northern Cyprus",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "disputed",
+    "parentIso2": null,
+    "flag": "🏳️",
+    "isDisputed": true,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": false,
+    "centroid": [
+      33.6924,
+      35.2161
+    ],
+    "bbox": [
+      32.7127,
+      35.0003,
+      34.5561,
+      35.6621
+    ]
+  },
+  {
+    "countryCode": "MP",
+    "iso3": "MNP",
+    "numericCode": "580",
+    "name": "N. Mariana Is.",
+    "officialName": "Commonwealth of the Northern Mariana Islands",
+    "region": "Oceania",
+    "subregion": "Micronesia",
+    "entityType": "territory",
+    "parentIso2": "US",
+    "flag": "🇲🇵",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      145.7344,
+      15.1882
+    ],
+    "bbox": [
+      145.1521,
+      14.1113,
+      145.8354,
+      18.8068
+    ]
+  },
+  {
+    "countryCode": "NA",
+    "iso3": "NAM",
+    "numericCode": "516",
+    "name": "Namibia",
+    "officialName": "Republic of Namibia",
+    "region": "Africa",
+    "subregion": "Southern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇳🇦",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      17.1082,
+      -20.5753
+    ],
+    "bbox": [
+      11.7217,
+      -28.9388,
+      25.2588,
+      -16.9677
+    ]
+  },
+  {
+    "countryCode": "NR",
+    "iso3": "NRU",
+    "numericCode": "520",
+    "name": "Nauru",
+    "officialName": "Republic of Nauru",
+    "region": "Oceania",
+    "subregion": "Micronesia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇳🇷",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      166.9326,
+      -0.5203
+    ],
+    "bbox": [
+      166.907,
+      -0.5508,
+      166.9584,
+      -0.4894
+    ]
+  },
+  {
+    "countryCode": "NP",
+    "iso3": "NPL",
+    "numericCode": "524",
+    "name": "Nepal",
+    "officialName": "Nepal",
+    "region": "Asia",
+    "subregion": "Southern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇳🇵",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      83.6399,
+      28.2979
+    ],
+    "bbox": [
+      80.0517,
+      26.3603,
+      88.1615,
+      30.3875
+    ]
+  },
+  {
+    "countryCode": "NL",
+    "iso3": "NLD",
+    "numericCode": "528",
+    "name": "Netherlands",
+    "officialName": "Kingdom of the Netherlands",
+    "region": "Europe",
+    "subregion": "Western Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇳🇱",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      5.6114,
+      52.4222
+    ],
+    "bbox": [
+      -68.3711,
+      12.0321,
+      7.1973,
+      53.6255
+    ]
+  },
+  {
+    "countryCode": "NC",
+    "iso3": "NCL",
+    "numericCode": "540",
+    "name": "New Caledonia",
+    "officialName": "New Caledonia",
+    "region": "Oceania",
+    "subregion": "Melanesia",
+    "entityType": "territory",
+    "parentIso2": "FR",
+    "flag": "🇳🇨",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      165.084,
+      -21.0647
+    ],
+    "bbox": [
+      159.9282,
+      -22.6611,
+      168.1391,
+      -19.1146
+    ]
+  },
+  {
+    "countryCode": "NZ",
+    "iso3": "NZL",
+    "numericCode": "554",
+    "name": "New Zealand",
+    "officialName": "New Zealand",
+    "region": "Oceania",
+    "subregion": "Australia and New Zealand",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇳🇿",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      172.787,
+      -39.759
+    ],
+    "bbox": [
+      148.787,
+      -52.5703,
+      180,
+      -8.5465
+    ]
+  },
+  {
+    "countryCode": "NI",
+    "iso3": "NIC",
+    "numericCode": "558",
+    "name": "Nicaragua",
+    "officialName": "Republic of Nicaragua",
+    "region": "Americas",
+    "subregion": "Central America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇳🇮",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -85.0693,
+      12.6707
+    ],
+    "bbox": [
+      -87.6702,
+      10.7354,
+      -83.1575,
+      15.0081
+    ]
+  },
+  {
+    "countryCode": "NE",
+    "iso3": "NER",
+    "numericCode": "562",
+    "name": "Niger",
+    "officialName": "Republic of Niger",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇳🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      9.5044,
+      17.4462
+    ],
+    "bbox": [
+      0.1639,
+      11.6963,
+      15.9632,
+      23.5179
+    ]
+  },
+  {
+    "countryCode": "NG",
+    "iso3": "NGA",
+    "numericCode": "566",
+    "name": "Nigeria",
+    "officialName": "Federal Republic of Nigeria",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇳🇬",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      7.5032,
+      9.4398
+    ],
+    "bbox": [
+      2.686,
+      4.2774,
+      14.6271,
+      13.8729
+    ]
+  },
+  {
+    "countryCode": "NU",
+    "iso3": "NIU",
+    "numericCode": "570",
+    "name": "Niue",
+    "officialName": "Niue",
+    "region": "Oceania",
+    "subregion": "Polynesia",
+    "entityType": "territory",
+    "parentIso2": "NZ",
+    "flag": "🇳🇺",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -169.8626,
+      -19.046
+    ],
+    "bbox": [
+      -169.9483,
+      -19.1379,
+      -169.7934,
+      -18.966
+    ]
+  },
+  {
+    "countryCode": "NF",
+    "iso3": "NFK",
+    "numericCode": "574",
+    "name": "Norfolk Island",
+    "officialName": "Territory of Norfolk Island",
+    "region": "Oceania",
+    "subregion": "Australia and New Zealand",
+    "entityType": "territory",
+    "parentIso2": "AU",
+    "flag": "🇳🇫",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      167.9545,
+      -29.033
+    ],
+    "bbox": [
+      167.9062,
+      -29.0963,
+      167.9904,
+      -29.014
+    ]
+  },
+  {
+    "countryCode": "KP",
+    "iso3": "PRK",
+    "numericCode": "408",
+    "name": "North Korea",
+    "officialName": "Democratic People's Republic of Korea",
+    "region": "Asia",
+    "subregion": "Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇰🇵",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      126.4445,
+      39.8853
+    ],
+    "bbox": [
+      124.3486,
+      37.719,
+      130.6873,
+      42.9981
+    ]
+  },
+  {
+    "countryCode": "MK",
+    "iso3": "MKD",
+    "numericCode": "807",
+    "name": "North Macedonia",
+    "officialName": "Republic of North Macedonia",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇲🇰",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      21.5558,
+      41.5582
+    ],
+    "bbox": [
+      20.4486,
+      40.8499,
+      23.0057,
+      42.3582
+    ]
+  },
+  {
+    "countryCode": "NO",
+    "iso3": "NOR",
+    "numericCode": null,
+    "name": "Norway",
+    "officialName": "Kingdom of Norway",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇳🇴",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      9.68,
+      61.3571
+    ],
+    "bbox": [
+      -9.0989,
+      58.0209,
+      33.6293,
+      80.4778
+    ]
+  },
+  {
+    "countryCode": "OM",
+    "iso3": "OMN",
+    "numericCode": "512",
+    "name": "Oman",
+    "officialName": "Sultanate of Oman",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇴🇲",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      57.3366,
+      22.1204
+    ],
+    "bbox": [
+      51.9776,
+      16.6484,
+      59.8375,
+      26.3563
+    ]
+  },
+  {
+    "countryCode": "PK",
+    "iso3": "PAK",
+    "numericCode": "586",
+    "name": "Pakistan",
+    "officialName": "Islamic Republic of Pakistan",
+    "region": "Asia",
+    "subregion": "Southern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇵🇰",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      68.5456,
+      29.3284
+    ],
+    "bbox": [
+      60.8434,
+      23.7534,
+      77.0486,
+      37.0367
+    ]
+  },
+  {
+    "countryCode": "PW",
+    "iso3": "PLW",
+    "numericCode": "585",
+    "name": "Palau",
+    "officialName": "Republic of Palau",
+    "region": "Oceania",
+    "subregion": "Micronesia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇵🇼",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      134.5802,
+      7.5183
+    ],
+    "bbox": [
+      131.135,
+      3.0219,
+      134.6596,
+      7.7121
+    ]
+  },
+  {
+    "countryCode": "PS",
+    "iso3": "PSE",
+    "numericCode": "275",
+    "name": "Palestine",
+    "officialName": "West Bank and Gaza",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "disputed",
+    "parentIso2": null,
+    "flag": "🇵🇸",
+    "isDisputed": true,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      35.2913,
+      32.0474
+    ],
+    "bbox": [
+      34.1981,
+      31.2083,
+      35.5721,
+      32.5344
+    ]
+  },
+  {
+    "countryCode": "PA",
+    "iso3": "PAN",
+    "numericCode": "591",
+    "name": "Panama",
+    "officialName": "Republic of Panama",
+    "region": "Americas",
+    "subregion": "Central America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇵🇦",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -80.3521,
+      8.722
+    ],
+    "bbox": [
+      -83.0273,
+      7.2201,
+      -77.196,
+      9.5979
+    ]
+  },
+  {
+    "countryCode": "PG",
+    "iso3": "PNG",
+    "numericCode": "598",
+    "name": "Papua New Guinea",
+    "officialName": "Independent State of Papua New Guinea",
+    "region": "Oceania",
+    "subregion": "Melanesia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇵🇬",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      143.9102,
+      -5.6953
+    ],
+    "bbox": [
+      140.8623,
+      -11.6306,
+      155.9576,
+      -1.3532
+    ]
+  },
+  {
+    "countryCode": "PY",
+    "iso3": "PRY",
+    "numericCode": "600",
+    "name": "Paraguay",
+    "officialName": "Republic of Paraguay",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇵🇾",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -60.1464,
+      -21.6745
+    ],
+    "bbox": [
+      -62.651,
+      -27.5538,
+      -54.2418,
+      -19.2862
+    ]
+  },
+  {
+    "countryCode": "PE",
+    "iso3": "PER",
+    "numericCode": "604",
+    "name": "Peru",
+    "officialName": "Republic of Peru",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇵🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -72.9002,
+      -12.9767
+    ],
+    "bbox": [
+      -81.3366,
+      -18.3456,
+      -68.6853,
+      -0.0417
+    ]
+  },
+  {
+    "countryCode": "PH",
+    "iso3": "PHL",
+    "numericCode": "608",
+    "name": "Philippines",
+    "officialName": "Republic of the Philippines",
+    "region": "Asia",
+    "subregion": "South-Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇵🇭",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      122.465,
+      11.198
+    ],
+    "bbox": [
+      116.9695,
+      5.0602,
+      126.5934,
+      20.8413
+    ]
+  },
+  {
+    "countryCode": "PN",
+    "iso3": "PCN",
+    "numericCode": "612",
+    "name": "Pitcairn Is.",
+    "officialName": "Pitcairn, Henderson, Ducie and Oeno Islands",
+    "region": "Oceania",
+    "subregion": "Polynesia",
+    "entityType": "territory",
+    "parentIso2": "GB",
+    "flag": "🇵🇳",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -128.3175,
+      -24.3646
+    ],
+    "bbox": [
+      -128.3502,
+      -24.4126,
+      -128.2901,
+      -24.3232
+    ]
+  },
+  {
+    "countryCode": "PL",
+    "iso3": "POL",
+    "numericCode": "616",
+    "name": "Poland",
+    "officialName": "Republic of Poland",
+    "region": "Europe",
+    "subregion": "Eastern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇵🇱",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      19.4905,
+      51.9903
+    ],
+    "bbox": [
+      14.1286,
+      49.0208,
+      24.1058,
+      54.8382
+    ]
+  },
+  {
+    "countryCode": "PT",
+    "iso3": "PRT",
+    "numericCode": "620",
+    "name": "Portugal",
+    "officialName": "Portuguese Republic",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇵🇹",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -8.2718,
+      39.6067
+    ],
+    "bbox": [
+      -31.283,
+      32.6483,
+      -6.2125,
+      42.1374
+    ]
+  },
+  {
+    "countryCode": "PR",
+    "iso3": "PRI",
+    "numericCode": "630",
+    "name": "Puerto Rico",
+    "officialName": "Commonwealth of Puerto Rico",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "territory",
+    "parentIso2": "US",
+    "flag": "🇵🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -66.4811,
+      18.2347
+    ],
+    "bbox": [
+      -67.9371,
+      17.9473,
+      -65.2949,
+      18.5222
+    ]
+  },
+  {
+    "countryCode": "QA",
+    "iso3": "QAT",
+    "numericCode": "634",
+    "name": "Qatar",
+    "officialName": "State of Qatar",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇶🇦",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      51.1435,
+      25.2374
+    ],
+    "bbox": [
+      50.7546,
+      24.5646,
+      51.6089,
+      26.1533
+    ]
+  },
+  {
+    "countryCode": "RO",
+    "iso3": "ROU",
+    "numericCode": "642",
+    "name": "Romania",
+    "officialName": "Romania",
+    "region": "Europe",
+    "subregion": "Eastern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇷🇴",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      24.9726,
+      45.7332
+    ],
+    "bbox": [
+      20.2418,
+      43.6708,
+      29.7059,
+      48.2635
+    ]
+  },
+  {
+    "countryCode": "RU",
+    "iso3": "RUS",
+    "numericCode": "643",
+    "name": "Russia",
+    "officialName": "Russian Federation",
+    "region": "Europe",
+    "subregion": "Eastern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇷🇺",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      44.6865,
+      58.2494
+    ],
+    "bbox": [
+      20.6865,
+      41.1993,
+      68.6865,
+      81.8542
+    ]
+  },
+  {
+    "countryCode": "RW",
+    "iso3": "RWA",
+    "numericCode": "646",
+    "name": "Rwanda",
+    "officialName": "Republic of Rwanda",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇷🇼",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      30.1039,
+      -1.8972
+    ],
+    "bbox": [
+      28.8576,
+      -2.8086,
+      30.8766,
+      -1.0631
+    ]
+  },
+  {
+    "countryCode": "GS",
+    "iso3": "SGS",
+    "numericCode": "239",
+    "name": "S. Geo. and the Is.",
+    "officialName": "South Georgia and the Islands",
+    "region": "Americas",
+    "subregion": "Seven seas (open ocean)",
+    "entityType": "territory",
+    "parentIso2": "GB",
+    "flag": "🇬🇸",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -31.0632,
+      -55.6834
+    ],
+    "bbox": [
+      -38.0174,
+      -58.4923,
+      -26.2599,
+      -53.9841
+    ]
+  },
+  {
+    "countryCode": "SS",
+    "iso3": "SSD",
+    "numericCode": "728",
+    "name": "S. Sudan",
+    "officialName": "Republic of South Sudan",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇸",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      30.3902,
+      7.2305
+    ],
+    "bbox": [
+      24.1474,
+      3.4907,
+      35.2684,
+      12.2231
+    ]
+  },
+  {
+    "countryCode": "SH",
+    "iso3": "SHN",
+    "numericCode": "654",
+    "name": "Saint Helena",
+    "officialName": "Saint Helena",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "territory",
+    "parentIso2": "GB",
+    "flag": "🇸🇭",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -5.7126,
+      -15.9505
+    ],
+    "bbox": [
+      -14.4149,
+      -16.004,
+      -5.6597,
+      -7.8826
+    ]
+  },
+  {
+    "countryCode": "LC",
+    "iso3": "LCA",
+    "numericCode": "662",
+    "name": "Saint Lucia",
+    "officialName": "Saint Lucia",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇱🇨",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -60.9801,
+      13.8924
+    ],
+    "bbox": [
+      -61.0731,
+      13.7176,
+      -60.8868,
+      14.0934
+    ]
+  },
+  {
+    "countryCode": "WS",
+    "iso3": "WSM",
+    "numericCode": "882",
+    "name": "Samoa",
+    "officialName": "Independent State of Samoa",
+    "region": "Oceania",
+    "subregion": "Polynesia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇼🇸",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -172.4382,
+      -13.6391
+    ],
+    "bbox": [
+      -172.7785,
+      -14.0473,
+      -171.4496,
+      -13.4652
+    ]
+  },
+  {
+    "countryCode": "SM",
+    "iso3": "SMR",
+    "numericCode": "674",
+    "name": "San Marino",
+    "officialName": "Republic of San Marino",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇲",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      12.4412,
+      43.9339
+    ],
+    "bbox": [
+      12.3969,
+      43.8941,
+      12.5146,
+      43.9897
+    ]
+  },
+  {
+    "countryCode": "ST",
+    "iso3": "STP",
+    "numericCode": "678",
+    "name": "São Tomé and Principe",
+    "officialName": "Democratic Republic of São Tomé and Principe",
+    "region": "Africa",
+    "subregion": "Middle Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇹",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      7.021,
+      0.9709
+    ],
+    "bbox": [
+      6.4682,
+      0.0474,
+      7.4523,
+      1.6991
+    ]
+  },
+  {
+    "countryCode": "SA",
+    "iso3": "SAU",
+    "numericCode": "682",
+    "name": "Saudi Arabia",
+    "officialName": "Kingdom of Saudi Arabia",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇦",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      44.6996,
+      23.8069
+    ],
+    "bbox": [
+      34.6162,
+      16.3718,
+      55.641,
+      32.1245
+    ]
+  },
+  {
+    "countryCode": "SN",
+    "iso3": "SEN",
+    "numericCode": "686",
+    "name": "Senegal",
+    "officialName": "Republic of Senegal",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇳",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -14.7786,
+      15.1381
+    ],
+    "bbox": [
+      -17.5356,
+      12.328,
+      -11.3824,
+      16.6789
+    ]
+  },
+  {
+    "countryCode": "RS",
+    "iso3": "SRB",
+    "numericCode": "688",
+    "name": "Serbia",
+    "officialName": "Republic of Serbia",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇷🇸",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      20.788,
+      44.1899
+    ],
+    "bbox": [
+      18.8391,
+      42.2421,
+      22.9769,
+      46.1692
+    ]
+  },
+  {
+    "countryCode": "SC",
+    "iso3": "SYC",
+    "numericCode": "690",
+    "name": "Seychelles",
+    "officialName": "Republic of Seychelles",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇨",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      55.4802,
+      -4.6767
+    ],
+    "bbox": [
+      55.3834,
+      -4.7855,
+      55.543,
+      -4.5588
+    ]
+  },
+  {
+    "countryCode": "XI-KAS",
+    "iso3": "KAS",
+    "numericCode": null,
+    "name": "Siachen Glacier",
+    "officialName": "Siachen Glacier",
+    "region": "Asia",
+    "subregion": "Southern Asia",
+    "entityType": "indeterminate",
+    "parentIso2": null,
+    "flag": "🏳️",
+    "isDisputed": true,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": false,
+    "centroid": [
+      77.1296,
+      35.3406
+    ],
+    "bbox": [
+      76.7669,
+      35.1099,
+      77.7994,
+      35.6617
+    ]
+  },
+  {
+    "countryCode": "SL",
+    "iso3": "SLE",
+    "numericCode": "694",
+    "name": "Sierra Leone",
+    "officialName": "Republic of Sierra Leone",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇱",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -11.7637,
+      8.6174
+    ],
+    "bbox": [
+      -13.2927,
+      6.9065,
+      -10.2832,
+      9.9965
+    ]
+  },
+  {
+    "countryCode": "SG",
+    "iso3": "SGP",
+    "numericCode": "702",
+    "name": "Singapore",
+    "officialName": "Republic of Singapore",
+    "region": "Asia",
+    "subregion": "South-Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇬",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      103.8169,
+      1.3666
+    ],
+    "bbox": [
+      103.6502,
+      1.2654,
+      103.9964,
+      1.4471
+    ]
+  },
+  {
+    "countryCode": "SX",
+    "iso3": "SXM",
+    "numericCode": "534",
+    "name": "Sint Maarten",
+    "officialName": "Sint Maarten (Dutch part)",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "territory",
+    "parentIso2": "NL",
+    "flag": "🇸🇽",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -63.0701,
+      18.0409
+    ],
+    "bbox": [
+      -63.1247,
+      18.0192,
+      -63.0112,
+      18.0689
+    ]
+  },
+  {
+    "countryCode": "SK",
+    "iso3": "SVK",
+    "numericCode": "703",
+    "name": "Slovakia",
+    "officialName": "Slovak Republic",
+    "region": "Europe",
+    "subregion": "Eastern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇰",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      19.0499,
+      48.734
+    ],
+    "bbox": [
+      16.8627,
+      47.7634,
+      22.5387,
+      49.5977
+    ]
+  },
+  {
+    "countryCode": "SI",
+    "iso3": "SVN",
+    "numericCode": "705",
+    "name": "Slovenia",
+    "officialName": "Republic of Slovenia",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇮",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      14.9153,
+      46.0608
+    ],
+    "bbox": [
+      13.3782,
+      45.4284,
+      16.5162,
+      46.8633
+    ]
+  },
+  {
+    "countryCode": "SB",
+    "iso3": "SLB",
+    "numericCode": "090",
+    "name": "Solomon Is.",
+    "officialName": "Solomon Islands",
+    "region": "Oceania",
+    "subregion": "Melanesia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇧",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      159.1705,
+      -8.0295
+    ],
+    "bbox": [
+      155.6775,
+      -11.8322,
+      166.9292,
+      -6.6089
+    ]
+  },
+  {
+    "countryCode": "SO",
+    "iso3": "SOM",
+    "numericCode": "706",
+    "name": "Somalia",
+    "officialName": "Federal Republic of Somalia",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇴",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      45.1924,
+      3.5689
+    ],
+    "bbox": [
+      40.9645,
+      -1.6953,
+      51.3902,
+      11.9837
+    ]
+  },
+  {
+    "countryCode": "XS-SOL",
+    "iso3": "SOL",
+    "numericCode": null,
+    "name": "Somaliland",
+    "officialName": "Republic of Somaliland",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "disputed",
+    "parentIso2": null,
+    "flag": "🏳️",
+    "isDisputed": true,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": false,
+    "centroid": [
+      46.7316,
+      9.4439
+    ],
+    "bbox": [
+      42.6564,
+      7.9971,
+      48.9386,
+      11.4998
+    ]
+  },
+  {
+    "countryCode": "ZA",
+    "iso3": "ZAF",
+    "numericCode": "710",
+    "name": "South Africa",
+    "officialName": "Republic of South Africa",
+    "region": "Africa",
+    "subregion": "Southern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇿🇦",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      23.6657,
+      -29.7088
+    ],
+    "bbox": [
+      16.4476,
+      -46.9629,
+      37.8877,
+      -22.1463
+    ]
+  },
+  {
+    "countryCode": "KR",
+    "iso3": "KOR",
+    "numericCode": "410",
+    "name": "South Korea",
+    "officialName": "Republic of Korea",
+    "region": "Asia",
+    "subregion": "Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇰🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      128.1295,
+      36.3849
+    ],
+    "bbox": [
+      126.0075,
+      33.2015,
+      130.9343,
+      38.6234
+    ]
+  },
+  {
+    "countryCode": "ES",
+    "iso3": "ESP",
+    "numericCode": "724",
+    "name": "Spain",
+    "officialName": "Kingdom of Spain",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇪🇸",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -3.4647,
+      40.091
+    ],
+    "bbox": [
+      -18.1605,
+      27.6464,
+      4.3221,
+      43.7646
+    ]
+  },
+  {
+    "countryCode": "LK",
+    "iso3": "LKA",
+    "numericCode": "144",
+    "name": "Sri Lanka",
+    "officialName": "Democratic Socialist Republic of Sri Lanka",
+    "region": "Asia",
+    "subregion": "Southern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇱🇰",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      80.7048,
+      7.5811
+    ],
+    "bbox": [
+      79.7078,
+      5.9494,
+      81.877,
+      9.8127
+    ]
+  },
+  {
+    "countryCode": "BL",
+    "iso3": "BLM",
+    "numericCode": "652",
+    "name": "St-Barthélemy",
+    "officialName": "Saint-Barthélemy",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "territory",
+    "parentIso2": "FR",
+    "flag": "🇧🇱",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -62.8332,
+      17.902
+    ],
+    "bbox": [
+      -62.8754,
+      17.8752,
+      -62.7997,
+      17.9223
+    ]
+  },
+  {
+    "countryCode": "MF",
+    "iso3": "MAF",
+    "numericCode": "663",
+    "name": "St-Martin",
+    "officialName": "Saint-Martin (French part)",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "territory",
+    "parentIso2": "FR",
+    "flag": "🇲🇫",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -63.0494,
+      18.0813
+    ],
+    "bbox": [
+      -63.123,
+      18.0689,
+      -63.0094,
+      18.1153
+    ]
+  },
+  {
+    "countryCode": "KN",
+    "iso3": "KNA",
+    "numericCode": "659",
+    "name": "St. Kitts and Nevis",
+    "officialName": "Federation of Saint Kitts and Nevis",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇰🇳",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -62.758,
+      17.3366
+    ],
+    "bbox": [
+      -62.8405,
+      17.1006,
+      -62.5322,
+      17.4026
+    ]
+  },
+  {
+    "countryCode": "PM",
+    "iso3": "SPM",
+    "numericCode": "666",
+    "name": "St. Pierre and Miquelon",
+    "officialName": "Saint Pierre and Miquelon",
+    "region": "Americas",
+    "subregion": "Northern America",
+    "entityType": "territory",
+    "parentIso2": "FR",
+    "flag": "🇵🇲",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -56.3324,
+      47.0403
+    ],
+    "bbox": [
+      -56.3869,
+      46.7528,
+      -56.1374,
+      47.099
+    ]
+  },
+  {
+    "countryCode": "VC",
+    "iso3": "VCT",
+    "numericCode": "670",
+    "name": "St. Vin. and Gren.",
+    "officialName": "Saint Vincent and the Grenadines",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇻🇨",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -61.3359,
+      13.0879
+    ],
+    "bbox": [
+      -61.3535,
+      12.6947,
+      -61.124,
+      13.3587
+    ]
+  },
+  {
+    "countryCode": "SD",
+    "iso3": "SDN",
+    "numericCode": "729",
+    "name": "Sudan",
+    "officialName": "Republic of the Sudan",
+    "region": "Africa",
+    "subregion": "Northern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇩",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      29.2607,
+      16.3307
+    ],
+    "bbox": [
+      21.8253,
+      8.6656,
+      38.6095,
+      22.2024
+    ]
+  },
+  {
+    "countryCode": "SR",
+    "iso3": "SUR",
+    "numericCode": "740",
+    "name": "Suriname",
+    "officialName": "Republic of Suriname",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -55.9109,
+      4.144
+    ],
+    "bbox": [
+      -58.0545,
+      1.8422,
+      -53.9905,
+      5.9935
+    ]
+  },
+  {
+    "countryCode": "SE",
+    "iso3": "SWE",
+    "numericCode": "752",
+    "name": "Sweden",
+    "officialName": "Kingdom of Sweden",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      19.0171,
+      65.8592
+    ],
+    "bbox": [
+      11.1472,
+      55.3464,
+      24.1555,
+      69.0369
+    ]
+  },
+  {
+    "countryCode": "CH",
+    "iso3": "CHE",
+    "numericCode": "756",
+    "name": "Switzerland",
+    "officialName": "Swiss Confederation",
+    "region": "Europe",
+    "subregion": "Western Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇨🇭",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      7.464,
+      46.7191
+    ],
+    "bbox": [
+      5.97,
+      45.83,
+      10.4546,
+      47.7756
+    ]
+  },
+  {
+    "countryCode": "SY",
+    "iso3": "SYR",
+    "numericCode": "760",
+    "name": "Syria",
+    "officialName": "Syrian Arab Republic",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇸🇾",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      38.2778,
+      35.0066
+    ],
+    "bbox": [
+      35.7645,
+      32.3173,
+      42.3591,
+      37.2973
+    ]
+  },
+  {
+    "countryCode": "TW",
+    "iso3": "TWN",
+    "numericCode": "158",
+    "name": "Taiwan",
+    "officialName": "Taiwan",
+    "region": "Asia",
+    "subregion": "Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇼",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      120.8682,
+      23.6524
+    ],
+    "bbox": [
+      118.2873,
+      21.925,
+      121.929,
+      25.2769
+    ]
+  },
+  {
+    "countryCode": "TJ",
+    "iso3": "TJK",
+    "numericCode": "762",
+    "name": "Tajikistan",
+    "officialName": "Republic of Tajikistan",
+    "region": "Asia",
+    "subregion": "Central Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇯",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      72.5873,
+      38.1998
+    ],
+    "bbox": [
+      67.3496,
+      36.684,
+      75.1188,
+      41.0351
+    ]
+  },
+  {
+    "countryCode": "TZ",
+    "iso3": "TZA",
+    "numericCode": "834",
+    "name": "Tanzania",
+    "officialName": "United Republic of Tanzania",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇿",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      34.9592,
+      -6.0519
+    ],
+    "bbox": [
+      29.3234,
+      -11.7162,
+      40.4636,
+      -0.9949
+    ]
+  },
+  {
+    "countryCode": "TH",
+    "iso3": "THA",
+    "numericCode": "764",
+    "name": "Thailand",
+    "officialName": "Kingdom of Thailand",
+    "region": "Asia",
+    "subregion": "South-Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇭",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      101.0732,
+      15.4597
+    ],
+    "bbox": [
+      97.3739,
+      5.6368,
+      105.641,
+      20.4244
+    ]
+  },
+  {
+    "countryCode": "TL",
+    "iso3": "TLS",
+    "numericCode": "626",
+    "name": "Timor-Leste",
+    "officialName": "Democratic Republic of Timor-Leste",
+    "region": "Asia",
+    "subregion": "South-Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇱",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      125.8547,
+      -8.8037
+    ],
+    "bbox": [
+      124.0363,
+      -9.5119,
+      127.2961,
+      -8.1399
+    ]
+  },
+  {
+    "countryCode": "TG",
+    "iso3": "TGO",
+    "numericCode": "768",
+    "name": "Togo",
+    "officialName": "Togolese Republic",
+    "region": "Africa",
+    "subregion": "Western Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇬",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      1.0581,
+      8.8072
+    ],
+    "bbox": [
+      -0.0902,
+      6.0894,
+      1.7779,
+      11.1156
+    ]
+  },
+  {
+    "countryCode": "TO",
+    "iso3": "TON",
+    "numericCode": "776",
+    "name": "Tonga",
+    "officialName": "Kingdom of Tonga",
+    "region": "Oceania",
+    "subregion": "Polynesia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇴",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -175.163,
+      -21.21
+    ],
+    "bbox": [
+      -175.3624,
+      -21.4506,
+      -173.9219,
+      -18.5653
+    ]
+  },
+  {
+    "countryCode": "TT",
+    "iso3": "TTO",
+    "numericCode": "780",
+    "name": "Trinidad and Tobago",
+    "officialName": "Republic of Trinidad and Tobago",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇹",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -60.9184,
+      10.9989
+    ],
+    "bbox": [
+      -61.9061,
+      10.0646,
+      -60.5255,
+      11.3254
+    ]
+  },
+  {
+    "countryCode": "TN",
+    "iso3": "TUN",
+    "numericCode": "788",
+    "name": "Tunisia",
+    "officialName": "Republic of Tunisia",
+    "region": "Africa",
+    "subregion": "Northern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇳",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      9.0079,
+      33.6873
+    ],
+    "bbox": [
+      7.4956,
+      30.2294,
+      11.5359,
+      37.3404
+    ]
+  },
+  {
+    "countryCode": "TR",
+    "iso3": "TUR",
+    "numericCode": "792",
+    "name": "Turkey",
+    "officialName": "Republic of Turkey",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇷",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      34.5083,
+      39.3454
+    ],
+    "bbox": [
+      25.6689,
+      35.8314,
+      44.8172,
+      42.0933
+    ]
+  },
+  {
+    "countryCode": "TM",
+    "iso3": "TKM",
+    "numericCode": "795",
+    "name": "Turkmenistan",
+    "officialName": "Turkmenistan",
+    "region": "Asia",
+    "subregion": "Central Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇲",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      58.6766,
+      39.8552
+    ],
+    "bbox": [
+      52.4938,
+      35.1708,
+      66.6293,
+      42.7785
+    ]
+  },
+  {
+    "countryCode": "TC",
+    "iso3": "TCA",
+    "numericCode": "796",
+    "name": "Turks and Caicos Is.",
+    "officialName": "Turks and Caicos Islands",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "territory",
+    "parentIso2": "GB",
+    "flag": "🇹🇨",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -71.7527,
+      21.8166
+    ],
+    "bbox": [
+      -72.3424,
+      21.7517,
+      -71.6369,
+      21.9519
+    ]
+  },
+  {
+    "countryCode": "TV",
+    "iso3": "TUV",
+    "numericCode": "798",
+    "name": "Tuvalu",
+    "officialName": "Tuvalu",
+    "region": "Oceania",
+    "subregion": "Polynesia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇹🇻",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      179.2096,
+      -8.5137
+    ],
+    "bbox": [
+      179.1957,
+      -8.535,
+      179.2166,
+      -8.4663
+    ]
+  },
+  {
+    "countryCode": "VI",
+    "iso3": "VIR",
+    "numericCode": "850",
+    "name": "U.S. Virgin Is.",
+    "officialName": "Virgin Islands of the United States",
+    "region": "Americas",
+    "subregion": "Caribbean",
+    "entityType": "territory",
+    "parentIso2": "US",
+    "flag": "🇻🇮",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -64.7792,
+      17.7467
+    ],
+    "bbox": [
+      -65.0236,
+      17.7017,
+      -64.5805,
+      18.3852
+    ]
+  },
+  {
+    "countryCode": "UG",
+    "iso3": "UGA",
+    "numericCode": "800",
+    "name": "Uganda",
+    "officialName": "Republic of Uganda",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇺🇬",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      32.9486,
+      1.9726
+    ],
+    "bbox": [
+      29.5619,
+      -1.4699,
+      34.9782,
+      4.2202
+    ]
+  },
+  {
+    "countryCode": "UA",
+    "iso3": "UKR",
+    "numericCode": "804",
+    "name": "Ukraine",
+    "officialName": "Ukraine",
+    "region": "Europe",
+    "subregion": "Eastern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇺🇦",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      32.1409,
+      49.7247
+    ],
+    "bbox": [
+      22.1318,
+      45.2341,
+      40.1283,
+      52.3536
+    ]
+  },
+  {
+    "countryCode": "AE",
+    "iso3": "ARE",
+    "numericCode": "784",
+    "name": "United Arab Emirates",
+    "officialName": "United Arab Emirates",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇦🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      54.5473,
+      23.4663
+    ],
+    "bbox": [
+      51.5684,
+      22.6215,
+      56.388,
+      26.0682
+    ]
+  },
+  {
+    "countryCode": "GB",
+    "iso3": "GBR",
+    "numericCode": "826",
+    "name": "United Kingdom",
+    "officialName": "United Kingdom of Great Britain and Northern Ireland",
+    "region": "Europe",
+    "subregion": "Northern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇬🇧",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -2.1163,
+      54.4027
+    ],
+    "bbox": [
+      -8.1448,
+      50.0214,
+      1.7466,
+      60.8319
+    ]
+  },
+  {
+    "countryCode": "US",
+    "iso3": "USA",
+    "numericCode": "840",
+    "name": "United States of America",
+    "officialName": "United States of America",
+    "region": "Americas",
+    "subregion": "Northern America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇺🇸",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -97.4826,
+      39.5385
+    ],
+    "bbox": [
+      -121.4826,
+      18.9639,
+      -73.4826,
+      71.4077
+    ]
+  },
+  {
+    "countryCode": "UY",
+    "iso3": "URY",
+    "numericCode": "858",
+    "name": "Uruguay",
+    "officialName": "Oriental Republic of Uruguay",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇺🇾",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -55.9669,
+      -32.9611
+    ],
+    "bbox": [
+      -58.4381,
+      -34.9328,
+      -53.1256,
+      -30.1011
+    ]
+  },
+  {
+    "countryCode": "UZ",
+    "iso3": "UZB",
+    "numericCode": "860",
+    "name": "Uzbekistan",
+    "officialName": "Republic of Uzbekistan",
+    "region": "Asia",
+    "subregion": "Central Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇺🇿",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      64.0054,
+      41.6936
+    ],
+    "bbox": [
+      55.9757,
+      37.1722,
+      73.1369,
+      45.5554
+    ]
+  },
+  {
+    "countryCode": "VU",
+    "iso3": "VUT",
+    "numericCode": "548",
+    "name": "Vanuatu",
+    "officialName": "Republic of Vanuatu",
+    "region": "Oceania",
+    "subregion": "Melanesia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇻🇺",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      166.9088,
+      -15.3715
+    ],
+    "bbox": [
+      166.5261,
+      -20.2418,
+      169.8963,
+      -13.7095
+    ]
+  },
+  {
+    "countryCode": "VA",
+    "iso3": "VAT",
+    "numericCode": "336",
+    "name": "Vatican",
+    "officialName": "State of the Vatican City",
+    "region": "Europe",
+    "subregion": "Southern Europe",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇻🇦",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      12.4534,
+      41.9033
+    ],
+    "bbox": [
+      12.4275,
+      41.8976,
+      12.4392,
+      41.9062
+    ]
+  },
+  {
+    "countryCode": "VE",
+    "iso3": "VEN",
+    "numericCode": "862",
+    "name": "Venezuela",
+    "officialName": "Bolivarian Republic of Venezuela",
+    "region": "Americas",
+    "subregion": "South America",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇻🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      -64.5994,
+      7.1825
+    ],
+    "bbox": [
+      -73.3662,
+      0.688,
+      -59.8289,
+      12.1779
+    ]
+  },
+  {
+    "countryCode": "VN",
+    "iso3": "VNM",
+    "numericCode": "704",
+    "name": "Vietnam",
+    "officialName": "Socialist Republic of Vietnam",
+    "region": "Asia",
+    "subregion": "South-Eastern Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇻🇳",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      105.3873,
+      21.7154
+    ],
+    "bbox": [
+      102.1274,
+      8.5833,
+      109.4449,
+      23.3452
+    ]
+  },
+  {
+    "countryCode": "EH",
+    "iso3": "ESH",
+    "numericCode": "732",
+    "name": "W. Sahara",
+    "officialName": "Sahrawi Arab Democratic Republic",
+    "region": "Africa",
+    "subregion": "Northern Africa",
+    "entityType": "disputed",
+    "parentIso2": null,
+    "flag": "🇪🇭",
+    "isDisputed": true,
+    "isMicrostate": false,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -12.6303,
+      23.9676
+    ],
+    "bbox": [
+      -17.0988,
+      20.8062,
+      -8.6821,
+      27.6564
+    ]
+  },
+  {
+    "countryCode": "WF",
+    "iso3": "WLF",
+    "numericCode": "876",
+    "name": "Wallis and Futuna Is.",
+    "officialName": "Wallis and Futuna Islands",
+    "region": "Oceania",
+    "subregion": "Polynesia",
+    "entityType": "territory",
+    "parentIso2": "FR",
+    "flag": "🇼🇫",
+    "isDisputed": false,
+    "isMicrostate": true,
+    "isSelectablePassport": false,
+    "isIsoStandard": true,
+    "centroid": [
+      -178.1374,
+      -14.2864
+    ],
+    "bbox": [
+      -178.1944,
+      -14.3249,
+      -176.1281,
+      -13.2217
+    ]
+  },
+  {
+    "countryCode": "YE",
+    "iso3": "YEM",
+    "numericCode": "887",
+    "name": "Yemen",
+    "officialName": "Republic of Yemen",
+    "region": "Asia",
+    "subregion": "Western Asia",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇾🇪",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      45.8744,
+      15.3282
+    ],
+    "bbox": [
+      42.549,
+      12.319,
+      54.5111,
+      18.9961
+    ]
+  },
+  {
+    "countryCode": "ZM",
+    "iso3": "ZMB",
+    "numericCode": "894",
+    "name": "Zambia",
+    "officialName": "Republic of Zambia",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇿🇲",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      26.3953,
+      -14.6608
+    ],
+    "bbox": [
+      21.9789,
+      -18.0415,
+      33.6615,
+      -8.1937
+    ]
+  },
+  {
+    "countryCode": "ZW",
+    "iso3": "ZWE",
+    "numericCode": "716",
+    "name": "Zimbabwe",
+    "officialName": "Republic of Zimbabwe",
+    "region": "Africa",
+    "subregion": "Eastern Africa",
+    "entityType": "sovereign",
+    "parentIso2": null,
+    "flag": "🇿🇼",
+    "isDisputed": false,
+    "isMicrostate": false,
+    "isSelectablePassport": true,
+    "isIsoStandard": true,
+    "centroid": [
+      29.9254,
+      -18.9116
+    ],
+    "bbox": [
+      25.224,
+      -22.4021,
+      33.0067,
+      -15.6431
+    ]
+  }
+]
