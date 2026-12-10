@@ -38,6 +38,9 @@ const backend = spawn('npm', ['--prefix', 'backend', 'run', 'dev'], {
   stdio: 'inherit',
   env: {
     ...process.env,
+    ...(process.env.SQL_HOST && !process.env.DATABASE_PROVIDER
+      ? { DATABASE_PROVIDER: 'cloudsql' }
+      : {}),
     PORT: backendPort,
     CORS_ALLOWED_ORIGINS:
       process.env.CORS_ALLOWED_ORIGINS ||

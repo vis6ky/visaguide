@@ -1,4 +1,8 @@
 import { Router } from 'express';
+import {
+  checkDatabaseHealth,
+  getDatabaseDiagnosticsSummary,
+} from '../../../src/db/index.ts';
 import { VisaGovernanceStore } from '../governance/governanceStore.ts';
 
 export function createHealthRouter(store: VisaGovernanceStore): Router {
@@ -24,7 +28,21 @@ export function createHealthRouter(store: VisaGovernanceStore): Router {
       schedulerRuntimeStatus:
         state.manifest.schedulerRuntimeStatus ?? 'manual_or_external_cron_required',
       lastMonitorReport: state.manifest.lastMonitorReport ?? null,
+      database: getDatabaseDiagnosticsSummary(),
     });
+  });
+
+  router.get('/health/database', async (_req, res, next) => {
+    try {
+      const diagnostics = await checkDatabaseHealth();
+      const statusCode = diagnostics.status === 'unreachable' ? 503 : 200;
+      res.status(statusCode).json({
+        timestamp: new Date().toISOString(),
+        ...diagnostics,
+      });
+    } catch (error) {
+      next(error);
+    }
   });
 
   return router;

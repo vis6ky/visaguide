@@ -109,7 +109,7 @@ const AdditionalTravelDocumentSchema = z.object({
   progressiveMode: z.boolean().optional(),
 });
 
-const EvaluateEligibilityBodySchema = z.object({
+export const EvaluateEligibilityBodySchema = z.object({
   citizenshipCode: CountryIso2Schema,
   passportValidity: PassportValiditySchema,
   residenceCode: CountryIso2Schema.nullable().optional(),

@@ -14,17 +14,23 @@
     "ingest:passports": "tsx scripts/ingest-passport-rules.ts",
     "ingest:residence": "tsx scripts/ingest-residence-rules.ts",
     "ingest:documents": "tsx scripts/ingest-document-rules.ts",
-    "verify:sources": "tsx scripts/verify-sources.ts"
+    "verify:sources": "tsx scripts/verify-sources.ts",
+    "backup:commercial": "tsx scripts/commercial-backup-restore.ts"
   },
   "dependencies": {
     "@visaguide/shared-types": "file:../shared/types",
     "dotenv": "^17.2.3",
+    "drizzle-orm": "^0.45.4",
     "express": "^4.21.2",
+    "firebase-admin": "^14.6.0",
+    "pg": "^8.23.1",
+    "stripe": "^23.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
+    "@types/pg": "^8.23.1",
     "esbuild": "^0.28.0",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
