@@ -1,7 +1,9 @@
 import 'dotenv/config';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import express from 'express';
 import { createGovernanceApp } from './app.ts';
 import { VisaGovernanceStore } from './governance/governanceStore.ts';
 import { startMonitoringScheduler } from './monitoring/scheduler.ts';
@@ -16,6 +18,28 @@ export async function startServer() {
   }
 
   const app = createGovernanceApp(store);
+
+  // Mount built frontend static assets if available (production / full-stack deployment)
+  const candidateDistDirs = [
+    path.resolve(process.cwd(), 'dist'),
+    path.resolve(process.cwd(), 'frontend/dist'),
+    path.resolve(process.cwd(), '../frontend/dist'),
+    path.resolve(import.meta.dirname, '../../dist'),
+    path.resolve(import.meta.dirname, '../../frontend/dist'),
+    path.resolve(import.meta.dirname, '../dist'),
+  ];
+  const distDir = candidateDistDirs.find((d) => fs.existsSync(path.join(d, 'index.html')));
+  if (distDir) {
+    console.log(`[server] Serving static frontend from ${distDir}`);
+    app.use(express.static(distDir));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api')) {
+        return next();
+      }
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
   const port = Number(process.env.PORT) || 3001;
   const httpServer = http.createServer(app);
   const schedulerHandle = startMonitoringScheduler(store);
