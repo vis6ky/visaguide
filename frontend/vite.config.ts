@@ -39,7 +39,10 @@ export default defineConfig(() => {
       emptyOutDir: true,
     },
     server: {
-      port: Number(process.env.PORT) || 3000,
+      port:
+        process.env.PORT && process.env.PORT !== '8080'
+          ? Number(process.env.PORT)
+          : 3000,
       host: '0.0.0.0',
       allowedHosts: true as const,
       hmr: process.env.DISABLE_HMR !== 'true',

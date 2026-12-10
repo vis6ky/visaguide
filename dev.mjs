@@ -1,8 +1,24 @@
-import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import { execSync, spawn } from 'node:child_process';
 import process from 'node:process';
 
+const rootDir = process.cwd();
+if (
+  !fs.existsSync(`${rootDir}/shared/types/dist`) ||
+  !fs.existsSync(`${rootDir}/backend/node_modules`) ||
+  !fs.existsSync(`${rootDir}/frontend/node_modules`)
+) {
+  console.log('[dev.mjs] Missing dependencies or shared build. Initializing...');
+  execSync('npm run install:all && npm run build:shared', {
+    stdio: 'inherit',
+    cwd: rootDir,
+  });
+}
+
 const backendPort = process.env.BACKEND_PORT?.trim() || '3001';
-const frontendPort = process.env.PORT?.trim() || '3000';
+const frontendPort =
+  process.env.FRONTEND_PORT?.trim() ||
+  (process.env.PORT && process.env.PORT !== '8080' ? process.env.PORT.trim() : '3000');
 
 const children = [];
 let shuttingDown = false;

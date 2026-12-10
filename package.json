@@ -8,6 +8,7 @@
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
     "start": "npm --prefix backend start",
+    "postinstall": "npm run install:all && npm run build:shared",
     "install:all": "npm --prefix shared/types install && npm --prefix backend install && npm --prefix frontend install",
     "build": "npm --prefix shared/types run build && npm --prefix backend run build && npm --prefix frontend run build",
     "build:shared": "npm --prefix shared/types run build",
