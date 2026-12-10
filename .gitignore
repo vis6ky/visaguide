@@ -12,3 +12,4 @@ coverage/
 !backend/.env.example
 backend/data/db/
 backend/data/rules/*.lock
+public/

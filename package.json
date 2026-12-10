@@ -19,6 +19,7 @@
     "test:backend": "npm --prefix backend test",
     "test:frontend": "npm --prefix frontend test",
     "clean": "npm --prefix shared/types run clean && npm --prefix backend run clean && npm --prefix frontend run clean",
+    "reset:checkpoint": "git reset --hard checkpoint-stable && git clean -fd && npm run build",
     "normalize:geo": "npm --prefix backend run normalize:geo",
     "ingest:passports": "npm --prefix backend run ingest:passports",
     "ingest:residence": "npm --prefix backend run ingest:residence",
