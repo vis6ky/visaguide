@@ -1,4 +1,5 @@
 import express from 'express';
+import { hasDatabaseConfig } from '../../src/db/index.ts';
 import {
   PostgresCommercialRepository,
   StagingSessionTokenService,
@@ -13,6 +14,7 @@ import { createAdminRouter } from './routes/adminRoutes.ts';
 import {
   createCommercialStagingRouter,
   createStripeWebhookRouter,
+  type IssuedAccountTokenNotice,
 } from './routes/commercialStagingRoutes.ts';
 import { createDestinationRouter } from './routes/destinationRoutes.ts';
 import { createEligibilityRouter } from './routes/eligibilityRoutes.ts';
@@ -27,6 +29,7 @@ export interface GovernanceAppOptions {
     repository: PostgresCommercialRepository;
     billingService: StripeTestModeBillingService;
     sessionAuth?: StagingSessionTokenService;
+    onAccountTokenIssued?: (notice: IssuedAccountTokenNotice) => void | Promise<void>;
   };
 }
 
@@ -50,9 +53,13 @@ export function createGovernanceApp(
     })
   );
 
+  const shouldEnableCommercial =
+    process.env.COMMERCIAL_STAGING_ENABLED !== 'false' &&
+    (process.env.COMMERCIAL_STAGING_ENABLED === 'true' || hasDatabaseConfig(process.env));
+
   const commercialConfig =
     options.commercial ??
-    (process.env.COMMERCIAL_STAGING_ENABLED === 'true'
+    (shouldEnableCommercial
       ? (() => {
           const repository = new PostgresCommercialRepository();
           const billingService = new StripeTestModeBillingService({ repository });
@@ -60,6 +67,7 @@ export function createGovernanceApp(
             repository,
             billingService,
             sessionAuth: new StagingSessionTokenService(),
+            onAccountTokenIssued: undefined,
           };
         })()
       : null);
@@ -108,6 +116,7 @@ export function createGovernanceApp(
         billingService: commercialConfig.billingService,
         sessionAuth: commercialConfig.sessionAuth ?? new StagingSessionTokenService(),
         governanceStore: store,
+        onAccountTokenIssued: commercialConfig.onAccountTokenIssued,
       })
     );
   }

@@ -29,6 +29,8 @@ import {
   type SubscriptionPlanCode,
   type SubscriptionRecord,
   type TravellerProfileRecord,
+  type TravellerRelationship,
+  type TravellerDefaultPreferences,
 } from '@visaguide/shared-types';
 import type {
   AdditionalTravelDocument,
@@ -38,7 +40,9 @@ import type {
 } from '@visaguide/shared-types';
 
 const FORBIDDEN_PII_KEY_PATTERN =
-  /^(passport_?number|passport_?scan|national_?id|date_?of_?birth|dob|card_?number|pan|cvv|cvc|ssn)$/i;
+  /^(passport_?number|passport_?scan|passport_?photo|passport_?image|document_?upload|document_?scan|file_?data|national_?id|id_?number|date_?of_?birth|birth_?date|dob|card_?number|credit_?card|pan|cvv|cvc|ssn|tax_?id)$/i;
+
+const FORBIDDEN_UPLOAD_DATA_URI_PATTERN = /^data:(image|application\/pdf|application\/octet-stream)/i;
 
 export class CommercialValidationError extends Error {
   readonly statusCode = 400;
@@ -89,6 +93,14 @@ const PaymentWebhookPayloadSchema = z.object({
 });
 
 export function assertNoSensitivePii(value: unknown, pathLabel = 'payload'): void {
+  if (typeof value === 'string') {
+    if (FORBIDDEN_UPLOAD_DATA_URI_PATTERN.test(value.trim())) {
+      throw new CommercialValidationError(
+        `Document or image upload payload at ${pathLabel} is strictly prohibited by Visaguide privacy policy.`
+      );
+    }
+    return;
+  }
   if (value === null || value === undefined || typeof value !== 'object') {
     return;
   }
@@ -336,12 +348,16 @@ export class CommercialFoundationStore {
     input: {
       profileId?: string;
       label: string;
+      relationship?: TravellerRelationship;
       citizenshipCode: string;
       passportValidity?: PassportValidityProfile | null;
       residenceCode?: string | null;
       residencePermit?: ResidencePermitProfile | null;
       additionalDocuments?: AdditionalTravelDocument[];
       purposeOfTravel?: TravelPurposeScope;
+      preferredCurrency?: string;
+      isPrimary?: boolean;
+      defaultPreferences?: TravellerDefaultPreferences;
     }
   ): TravellerProfileRecord {
     this.requireActiveUser(actingUserId);
@@ -388,12 +404,16 @@ export class CommercialFoundationStore {
       profileId: crypto.randomUUID(),
       userId: actingUserId,
       label,
+      relationship: input.relationship ?? 'self',
       citizenshipCode: citizenship,
       passportValidity: input.passportValidity ?? null,
       residenceCode: residence,
       residencePermit: input.residencePermit ?? null,
       additionalDocuments: input.additionalDocuments ?? [],
       purposeOfTravel: input.purposeOfTravel ?? 'short_term_tourism_visitor',
+      preferredCurrency: input.preferredCurrency ?? 'USD',
+      isPrimary: input.isPrimary ?? false,
+      defaultPreferences: input.defaultPreferences ?? {},
       createdAt: now,
       updatedAt: now,
     };
@@ -421,11 +441,15 @@ export class CommercialFoundationStore {
     actingUserId: string,
     input: {
       title: string;
+      originCode?: string | null;
       passportCode: string;
       residenceCode?: string | null;
       destinationCodes: string[];
+      travellerProfileIds?: string[];
       plannedStayDays?: number | null;
       departureWindowStart?: string | null;
+      departureDate?: string | null;
+      returnDate?: string | null;
       notes?: string | null;
     }
   ): SavedTripRecord {
@@ -455,12 +479,19 @@ export class CommercialFoundationStore {
       tripId: crypto.randomUUID(),
       userId: actingUserId,
       title,
+      originCode: input.originCode ?? null,
       passportCode,
       residenceCode,
       destinationCodes,
+      travellerProfileIds: input.travellerProfileIds ?? [],
       plannedStayDays: input.plannedStayDays ?? null,
       departureWindowStart: input.departureWindowStart ?? null,
+      departureDate: input.departureDate ?? null,
+      returnDate: input.returnDate ?? null,
       notes: input.notes ?? null,
+      lastEvaluatedAt: null,
+      lastDatasetVersion: null,
+      savedEligibilitySnapshot: null,
       createdAt: now,
       updatedAt: now,
     };

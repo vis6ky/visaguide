@@ -6,6 +6,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -22,6 +23,17 @@ export const commercialUsers = pgTable(
     firebaseUid: text('firebase_uid').unique(),
     email: text('email').notNull().unique(),
     passwordHash: text('password_hash'),
+    displayName: text('display_name'),
+    preferredCurrency: text('preferred_currency').notNull().default('USD'),
+    defaultPurposeOfTravel: text('default_purpose_of_travel')
+      .notNull()
+      .default('short_term_tourism_visitor'),
+    defaultPassportCode: text('default_passport_code'),
+    defaultResidenceCode: text('default_residence_code'),
+    emailVerified: boolean('email_verified').notNull().default(false),
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+    lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+    sessionRevokedBefore: timestamp('session_revoked_before', { withTimezone: true }),
     role: text('role').notNull().default('user'),
     accountStatus: text('account_status').notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -38,6 +50,32 @@ export const commercialUsers = pgTable(
   ]
 );
 
+export const accountTokens = pgTable(
+  'commercial_account_tokens',
+  {
+    tokenId: uuid('token_id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => commercialUsers.userId, { onDelete: 'cascade' }),
+    tokenType: text('token_type').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'chk_commercial_account_tokens_type',
+      sql`${table.tokenType} IN ('email_verification', 'password_reset')`
+    ),
+    index('idx_commercial_account_tokens_user_type').on(
+      table.userId,
+      table.tokenType,
+      table.expiresAt
+    ),
+  ]
+);
+
 export const travellerProfiles = pgTable(
   'commercial_traveller_profiles',
   {
@@ -46,6 +84,7 @@ export const travellerProfiles = pgTable(
       .notNull()
       .references(() => commercialUsers.userId, { onDelete: 'cascade' }),
     label: text('label').notNull(),
+    relationship: text('relationship').notNull().default('self'),
     citizenshipCode: text('citizenship_code').notNull(),
     passportValidityJson: jsonb('passport_validity_json'),
     residenceCode: text('residence_code'),
@@ -54,6 +93,12 @@ export const travellerProfiles = pgTable(
     purposeOfTravel: text('purpose_of_travel')
       .notNull()
       .default('short_term_tourism_visitor'),
+    preferredCurrency: text('preferred_currency').notNull().default('USD'),
+    isPrimary: boolean('is_primary').notNull().default(false),
+    defaultPreferencesJson: jsonb('default_preferences_json')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -63,11 +108,16 @@ export const travellerProfiles = pgTable(
       sql`char_length(${table.label}) BETWEEN 1 AND 80`
     ),
     check(
+      'chk_traveller_profiles_relationship',
+      sql`${table.relationship} IN ('self', 'spouse', 'child', 'other')`
+    ),
+    check(
       'chk_traveller_profiles_no_sensitive_pii',
       sql`NOT (
-        COALESCE(${table.passportValidityJson}::text, '') ~* '"(passport_?number|passport_?scan|national_?id|date_?of_?birth|dob)"'
-        OR COALESCE(${table.residencePermitJson}::text, '') ~* '"(passport_?number|passport_?scan|national_?id|date_?of_?birth|dob)"'
-        OR COALESCE(${table.additionalDocumentsJson}::text, '') ~* '"(passport_?number|passport_?scan|national_?id|date_?of_?birth|dob)"'
+        COALESCE(${table.passportValidityJson}::text, '') ~* '"(passport_?number|passport_?scan|national_?id|date_?of_?birth|dob|card_?number|pan|cvv|cvc|ssn)"'
+        OR COALESCE(${table.residencePermitJson}::text, '') ~* '"(passport_?number|passport_?scan|national_?id|date_?of_?birth|dob|card_?number|pan|cvv|cvc|ssn)"'
+        OR COALESCE(${table.additionalDocumentsJson}::text, '') ~* '"(passport_?number|passport_?scan|national_?id|date_?of_?birth|dob|card_?number|pan|cvv|cvc|ssn)"'
+        OR COALESCE(${table.defaultPreferencesJson}::text, '') ~* '"(passport_?number|passport_?scan|national_?id|date_?of_?birth|dob|card_?number|pan|cvv|cvc|ssn)"'
       )`
     ),
     index('idx_commercial_traveller_profiles_user').on(table.userId),
@@ -82,12 +132,22 @@ export const savedTrips = pgTable(
       .notNull()
       .references(() => commercialUsers.userId, { onDelete: 'cascade' }),
     title: text('title').notNull(),
+    originCode: text('origin_code'),
     passportCode: text('passport_code').notNull(),
     residenceCode: text('residence_code'),
     destinationCodes: jsonb('destination_codes').$type<string[]>().notNull().default([]),
+    travellerProfileIds: jsonb('traveller_profile_ids')
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     plannedStayDays: integer('planned_stay_days'),
     departureWindowStart: text('departure_window_start'),
+    departureDate: text('departure_date'),
+    returnDate: text('return_date'),
     notes: text('notes'),
+    lastEvaluatedAt: timestamp('last_evaluated_at', { withTimezone: true }),
+    lastDatasetVersion: text('last_dataset_version'),
+    savedEligibilitySnapshotJson: jsonb('saved_eligibility_snapshot_json'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -96,7 +156,48 @@ export const savedTrips = pgTable(
       'chk_saved_trips_stay_days',
       sql`${table.plannedStayDays} IS NULL OR (${table.plannedStayDays} >= 1 AND ${table.plannedStayDays} <= 365)`
     ),
+    check(
+      'chk_saved_trips_date_order',
+      sql`${table.departureDate} IS NULL OR ${table.returnDate} IS NULL OR ${table.returnDate} >= ${table.departureDate}`
+    ),
     index('idx_commercial_saved_trips_user_created').on(table.userId, table.createdAt),
+    index('idx_commercial_saved_trips_user_departure').on(table.userId, table.departureDate),
+  ]
+);
+
+export const savedTripTravellers = pgTable(
+  'commercial_saved_trip_travellers',
+  {
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => savedTrips.tripId, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => travellerProfiles.profileId, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.tripId, table.profileId], name: 'pk_commercial_saved_trip_travellers' }),
+    index('idx_commercial_saved_trip_travellers_profile').on(table.profileId),
+  ]
+);
+
+export const savedTripDestinations = pgTable(
+  'commercial_saved_trip_destinations',
+  {
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => savedTrips.tripId, { onDelete: 'cascade' }),
+    destinationCode: text('destination_code').notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.tripId, table.destinationCode],
+      name: 'pk_commercial_saved_trip_destinations',
+    }),
+    index('idx_commercial_saved_trip_destinations_order').on(table.tripId, table.sortOrder),
   ]
 );
 

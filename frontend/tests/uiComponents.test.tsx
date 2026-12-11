@@ -192,9 +192,6 @@ describe('Frontend UI Components — Legend, Detail Panel, Toolbar & Governance 
           onSelectSearchCountry={vi.fn()}
           onSelectPassportFromSearch={onSelectPassport}
           onOpenGovernance={onOpenGov}
-          onZoomIn={vi.fn()}
-          onZoomOut={vi.fn()}
-          onResetView={vi.fn()}
         />
         <CountryDetailPanel
           country={countryTh}

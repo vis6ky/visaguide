@@ -5,6 +5,8 @@ export interface StagingSessionClaims {
   sub: string;
   email: string;
   role: CommercialActorRole;
+  iat: number;
+  iatMs: number;
   exp: number;
   scope: 'commercial_user';
 }
@@ -23,11 +25,15 @@ export class StagingSessionTokenService {
     user: { userId: string; email: string; role: CommercialActorRole },
     ttlSeconds = 3600
   ): string {
+    const nowMs = Date.now();
+    const nowSec = Math.floor(nowMs / 1000);
     const claims: StagingSessionClaims = {
       sub: user.userId,
       email: user.email,
       role: user.role,
-      exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+      iat: nowSec,
+      iatMs: nowMs,
+      exp: nowSec + ttlSeconds,
       scope: 'commercial_user',
     };
     const body = Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url');
@@ -59,7 +65,9 @@ export class StagingSessionTokenService {
         Buffer.from(body, 'base64url').toString('utf8')
       ) as StagingSessionClaims;
       if (parsed.scope !== 'commercial_user' || !parsed.sub) return null;
-      if (parsed.exp <= Math.floor(Date.now() / 1000)) return null;
+      if (typeof parsed.exp !== 'number' || parsed.exp <= Math.floor(Date.now() / 1000)) {
+        return null;
+      }
       return parsed;
     } catch {
       return null;

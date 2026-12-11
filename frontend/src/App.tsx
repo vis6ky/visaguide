@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Compass, Loader2, Minus, Plus, RefreshCw } from 'lucide-react';
 import type {
   AdditionalTravelDocument,
   EligibilityEvaluationSummary,
@@ -10,6 +10,7 @@ import type {
   ResidencePermitProfile,
   SourceRegistryRecord,
   TravelPurposeScope,
+  TravellerProfileRecord,
 } from '@visaguide/shared-types';
 import { loadGeospatialData, type LoadedGeospatialData } from './lib/geo/loadBoundaries';
 import type { NormalizedCountryProperties } from './lib/geo/normalizeCountry';
@@ -22,6 +23,7 @@ import {
   VisaguideApiClient,
   apiClient as defaultApiClient,
   hydrateDatasetSnapshot,
+  type AccountAuthSessionPayload,
 } from './services/apiClient';
 import type {
   CountryVisualState,
@@ -39,6 +41,7 @@ import { CategoryLegend } from './components/CategoryLegend';
 import { CountryDetailPanel } from './components/CountryDetailPanel';
 import { CountryTooltip } from './components/CountryTooltip';
 import { AdminGovernanceModal } from './components/AdminGovernanceModal';
+import { AccountModal, type AccountWorkspaceTab } from './components/AccountModal';
 
 export interface AppProps {
   initialGeoData?: LoadedGeospatialData;
@@ -92,6 +95,9 @@ export default function App({
   >({});
   const [governanceOpen, setGovernanceOpen] = useState(false);
   const [governanceRevision, setGovernanceRevision] = useState(0);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountInitialTab, setAccountInitialTab] = useState<AccountWorkspaceTab>('account');
+  const [accountSession, setAccountSession] = useState<AccountAuthSessionPayload | null>(null);
   const [isMobileProfileOpen, setIsMobileProfileOpen] = useState(false);
   const citizenshipRef = useRef<string | null>(profile.citizenshipIso2);
   citizenshipRef.current = profile.citizenshipIso2;
@@ -581,6 +587,25 @@ export default function App({
     setGovernanceRevision((v) => v + 1);
   }, []);
 
+  const handleApplyTravellerToMap = useCallback((traveller: TravellerProfileRecord) => {
+    setProfile({
+      citizenshipIso2: traveller.citizenshipCode,
+      passportValidity: traveller.passportValidity ?? null,
+      residenceIso2: traveller.residenceCode ?? null,
+      residencePermit: traveller.residencePermit ?? null,
+      additionalDocuments: traveller.additionalDocuments ?? [],
+      purposeOfTravel: traveller.purposeOfTravel ?? 'short_term_tourism_visitor',
+      plannedStayDays: traveller.defaultPreferences?.defaultStayDays ?? null,
+    });
+    setOverlayMode('engine');
+    setActiveFilterCategory(null);
+  }, []);
+
+  const handleOpenAccount = useCallback((tab: AccountWorkspaceTab = 'account') => {
+    setAccountInitialTab(tab);
+    setAccountOpen(true);
+  }, []);
+
   const handleResetProfile = useCallback(() => {
     setProfile({
       citizenshipIso2: null,
@@ -719,14 +744,52 @@ export default function App({
             projection={projection}
             eligibilityResults={evaluationSummary?.results ?? null}
             sources={sourcesRegistry}
+            accountUserLabel={
+              accountSession?.user.displayName || accountSession?.user.email || null
+            }
             onChangeProjection={setProjection}
             onSelectSearchCountry={handleSelectSearchCountry}
             onSelectPassportFromSearch={handleChangeCitizenship}
+            onOpenAccount={handleOpenAccount}
             onOpenGovernance={() => setGovernanceOpen(true)}
-            onZoomIn={() => mapHandleRef.current?.zoomIn()}
-            onZoomOut={() => mapHandleRef.current?.zoomOut()}
-            onResetView={() => mapHandleRef.current?.resetView()}
           />
+        </div>
+      </div>
+
+      {/* Bottom Right Vertical Map Zoom & Reset Controls */}
+      <div className="pointer-events-none fixed bottom-6 right-4 z-20 flex items-end">
+        <div
+          className={`flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white/95 shadow-md shadow-slate-950/15 backdrop-blur-md transition-transform duration-200 pointer-events-auto ${
+            selectedCountry ? 'md:mr-[416px]' : ''
+          }`}
+          role="group"
+          aria-label="Map zoom controls"
+        >
+          <button
+            type="button"
+            onClick={() => mapHandleRef.current?.zoomIn()}
+            aria-label="Zoom in"
+            className="flex h-10 w-10 items-center justify-center border-b border-slate-200/80 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => mapHandleRef.current?.zoomOut()}
+            aria-label="Zoom out"
+            className="flex h-10 w-10 items-center justify-center border-b border-slate-200/80 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
+          >
+            <Minus className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => mapHandleRef.current?.resetView()}
+            aria-label="Reset world map view"
+            title="Reset world view"
+            className="flex h-10 w-10 items-center justify-center text-slate-700 hover:bg-slate-100 hover:text-slate-950"
+          >
+            <Compass className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       </div>
 
@@ -823,6 +886,25 @@ export default function App({
         apiClient={apiClient}
         onClose={() => setGovernanceOpen(false)}
         onGovernanceMutation={handleGovernanceMutation}
+      />
+
+      {/* User Accounts, Traveller Profiles & Saved Trips Modal */}
+      <AccountModal
+        isOpen={accountOpen}
+        catalog={geoData.catalog}
+        currentMapProfile={profile}
+        selectedMapDestinationCode={selectedCountry?.countryCode ?? null}
+        apiClient={apiClient}
+        initialTab={accountInitialTab}
+        sessionToken={accountSession?.token ?? null}
+        sessionUser={accountSession?.user ?? null}
+        sessionEntitlements={accountSession?.entitlements ?? null}
+        onSessionChange={setAccountSession}
+        onUserUpdated={(updatedUser) =>
+          setAccountSession((prev) => (prev ? { ...prev, user: updatedUser } : prev))
+        }
+        onApplyTravellerToMap={handleApplyTravellerToMap}
+        onClose={() => setAccountOpen(false)}
       />
     </main>
   );

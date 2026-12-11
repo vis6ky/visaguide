@@ -97,7 +97,10 @@ export type RuleSourceType =
 
 export type StayDurationUnit = 'days' | 'months' | 'unlimited' | 'unspecified';
 
-export type TravelPurposeScope = 'short_term_tourism_visitor';
+export type TravelPurposeScope =
+  | 'short_term_tourism_visitor'
+  | 'short_term_business_visitor'
+  | 'airport_transit';
 
 export type EligibilityPhaseMode =
   | 'phase1_passport_only'

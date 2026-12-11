@@ -1,7 +1,10 @@
 import type {
+  AccountExportPayload,
+  AdditionalTravelDocument,
   AdminAuthStatusResponse,
   AdminSessionResponse,
   ApiErrorResponse,
+  CommercialUserRecord,
   DestinationsResponse,
   EligibilityEvaluationSummary,
   EligibilityResult,
@@ -13,13 +16,18 @@ import type {
   HealthResponse,
   ImpactPreviewRequest,
   MonitorRunRequest,
+  PassportValidityProfile,
   PendingRuleUpdate,
   RefreshResult,
+  ResidencePermitProfile,
+  ResolvedUserEntitlements,
   ReverifyRuleRequest,
   RuleApprovalWorkflowStatus,
   RuleStateResponse,
   RuleVersionComparison,
   RuleVersionSnapshot,
+  SavedTripRecheckResponse,
+  SavedTripRecord,
   ScheduledMonitoringJobReport,
   SerializedEligibilityEvaluationSummary,
   SourceRegistryBundle,
@@ -27,8 +35,69 @@ import type {
   SourceRegisterRequest,
   SourceStatusRequest,
   SubmitUpdateRequest,
+  TravelPurposeScope,
+  TravellerDefaultPreferences,
+  TravellerProfileRecord,
+  TravellerRelationship,
   UpdateImpactAnalysis,
 } from '@visaguide/shared-types';
+
+export interface AccountAuthSessionPayload {
+  token: string;
+  user: CommercialUserRecord;
+  entitlements: ResolvedUserEntitlements;
+}
+
+export interface AccountMeResponse {
+  user: CommercialUserRecord;
+  entitlements: ResolvedUserEntitlements;
+  travellerProfilesCount: number;
+  savedTripsCount: number;
+}
+
+export interface SaveTravellerProfilePayload {
+  profileId?: string;
+  label: string;
+  relationship?: TravellerRelationship;
+  citizenshipCode: string;
+  passportValidity?: PassportValidityProfile | null;
+  residenceCode?: string | null;
+  residencePermit?: ResidencePermitProfile | null;
+  additionalDocuments?: AdditionalTravelDocument[];
+  purposeOfTravel?: TravelPurposeScope;
+  preferredCurrency?: string;
+  isPrimary?: boolean;
+  defaultPreferences?: TravellerDefaultPreferences;
+}
+
+export interface CreateSavedTripPayload {
+  title: string;
+  originCode?: string | null;
+  passportCode: string;
+  residenceCode?: string | null;
+  destinationCodes: string[];
+  travellerProfileIds?: string[];
+  plannedStayDays?: number | null;
+  departureWindowStart?: string | null;
+  departureDate?: string | null;
+  returnDate?: string | null;
+  notes?: string | null;
+  evaluateInitial?: boolean;
+}
+
+export interface UpdateSavedTripPayload {
+  title?: string;
+  originCode?: string | null;
+  passportCode?: string;
+  residenceCode?: string | null;
+  destinationCodes?: string[];
+  travellerProfileIds?: string[];
+  plannedStayDays?: number | null;
+  departureWindowStart?: string | null;
+  departureDate?: string | null;
+  returnDate?: string | null;
+  notes?: string | null;
+}
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -139,6 +208,10 @@ export class VisaguideApiClient {
         headers,
         signal: init.signal ?? controller.signal,
       });
+
+      if (response.status === 204) {
+        return undefined as T;
+      }
 
       const contentType = response.headers?.get?.('content-type') ?? '';
       let parsedBody: unknown = null;
@@ -461,6 +534,213 @@ export class VisaguideApiClient {
       token,
       body: JSON.stringify({ versionId }),
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Commercial Phase 2: User Accounts, Traveller Profiles & Saved Trips
+  // ---------------------------------------------------------------------------
+
+  public registerAccount(payload: {
+    email: string;
+    password: string;
+    displayName?: string | null;
+    preferredCurrency?: string;
+  }): Promise<AccountAuthSessionPayload> {
+    return this.request<AccountAuthSessionPayload>('/api/account/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public loginAccount(payload: {
+    email: string;
+    password: string;
+  }): Promise<AccountAuthSessionPayload> {
+    return this.request<AccountAuthSessionPayload>('/api/account/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public logoutAccount(token: string): Promise<{ ok: boolean }> {
+    return this.request<{ ok: boolean }>('/api/account/logout', {
+      method: 'POST',
+      token,
+    });
+  }
+
+  public requestEmailVerification(email: string): Promise<{ accepted: boolean; message: string }> {
+    return this.request<{ accepted: boolean; message: string }>(
+      '/api/account/verify-email/request',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }
+    );
+  }
+
+  public confirmEmailVerification(
+    token: string
+  ): Promise<{ verified: boolean; user: CommercialUserRecord }> {
+    return this.request<{ verified: boolean; user: CommercialUserRecord }>(
+      '/api/account/verify-email/confirm',
+      {
+        method: 'POST',
+        body: JSON.stringify({ token }),
+      }
+    );
+  }
+
+  public requestPasswordRecovery(email: string): Promise<{ accepted: boolean; message: string }> {
+    return this.request<{ accepted: boolean; message: string }>(
+      '/api/account/password-recovery/request',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }
+    );
+  }
+
+  public confirmPasswordReset(
+    token: string,
+    newPassword: string
+  ): Promise<{ reset: boolean; user: CommercialUserRecord }> {
+    return this.request<{ reset: boolean; user: CommercialUserRecord }>(
+      '/api/account/password-recovery/confirm',
+      {
+        method: 'POST',
+        body: JSON.stringify({ token, newPassword }),
+      }
+    );
+  }
+
+  public getAccountMe(token: string): Promise<AccountMeResponse> {
+    return this.request<AccountMeResponse>('/api/account/me', { token });
+  }
+
+  public updateAccountMe(
+    token: string,
+    payload: {
+      displayName?: string | null;
+      preferredCurrency?: string;
+      defaultPurposeOfTravel?: TravelPurposeScope;
+      defaultPassportCode?: string | null;
+      defaultResidenceCode?: string | null;
+    }
+  ): Promise<{ user: CommercialUserRecord }> {
+    return this.request<{ user: CommercialUserRecord }>('/api/account/me', {
+      method: 'PATCH',
+      token,
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public exportAccountData(token: string): Promise<AccountExportPayload> {
+    return this.request<AccountExportPayload>('/api/account/export', {
+      method: 'POST',
+      token,
+    });
+  }
+
+  public deleteAccount(token: string, confirmEmail: string): Promise<void> {
+    return this.request<void>('/api/account/me', {
+      method: 'DELETE',
+      token,
+      body: JSON.stringify({ confirmEmail }),
+    });
+  }
+
+  public listTravellers(
+    token: string
+  ): Promise<{ profiles: TravellerProfileRecord[]; travellers: TravellerProfileRecord[] }> {
+    return this.request<{ profiles: TravellerProfileRecord[]; travellers: TravellerProfileRecord[] }>(
+      '/api/account/travellers',
+      { token }
+    );
+  }
+
+  public saveTraveller(
+    token: string,
+    payload: SaveTravellerProfilePayload
+  ): Promise<{ profile: TravellerProfileRecord; traveller: TravellerProfileRecord }> {
+    if (payload.profileId) {
+      return this.request<{ profile: TravellerProfileRecord; traveller: TravellerProfileRecord }>(
+        `/api/account/travellers/${encodeURIComponent(payload.profileId)}`,
+        {
+          method: 'PATCH',
+          token,
+          body: JSON.stringify(payload),
+        }
+      );
+    }
+    return this.request<{ profile: TravellerProfileRecord; traveller: TravellerProfileRecord }>(
+      '/api/account/travellers',
+      {
+        method: 'POST',
+        token,
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  public deleteTraveller(token: string, profileId: string): Promise<void> {
+    return this.request<void>(
+      `/api/account/travellers/${encodeURIComponent(profileId)}`,
+      {
+        method: 'DELETE',
+        token,
+      }
+    );
+  }
+
+  public listTrips(token: string): Promise<{ trips: SavedTripRecord[] }> {
+    return this.request<{ trips: SavedTripRecord[] }>('/api/account/trips', { token });
+  }
+
+  public createTrip(
+    token: string,
+    payload: CreateSavedTripPayload
+  ): Promise<{ trip: SavedTripRecord }> {
+    return this.request<{ trip: SavedTripRecord }>('/api/account/trips', {
+      method: 'POST',
+      token,
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public updateTrip(
+    token: string,
+    tripId: string,
+    payload: UpdateSavedTripPayload
+  ): Promise<{ trip: SavedTripRecord }> {
+    return this.request<{ trip: SavedTripRecord }>(
+      `/api/account/trips/${encodeURIComponent(tripId)}`,
+      {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  public deleteTrip(token: string, tripId: string): Promise<void> {
+    return this.request<void>(
+      `/api/account/trips/${encodeURIComponent(tripId)}`,
+      {
+        method: 'DELETE',
+        token,
+      }
+    );
+  }
+
+  public recheckTrip(token: string, tripId: string): Promise<SavedTripRecheckResponse> {
+    return this.request<SavedTripRecheckResponse>(
+      `/api/account/trips/${encodeURIComponent(tripId)}/recheck`,
+      {
+        method: 'POST',
+        token,
+      }
+    );
   }
 }
 

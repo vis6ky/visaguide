@@ -1,6 +1,15 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { SUBSCRIPTION_PLAN_CATALOG } from '@visaguide/shared-types';
+import {
+  SUBSCRIPTION_PLAN_CATALOG,
+  type SavedTripCategoryChange,
+  type SavedTripDestinationSnapshot,
+  type SavedTripEligibilitySnapshot,
+  type SavedTripRecheckResponse,
+  type SavedTripRecord,
+  type SavedTripTravellerEvaluation,
+  type TravellerProfileRecord,
+} from '@visaguide/shared-types';
 import { adminAuth } from '../../../src/lib/firebase-admin.ts';
 import {
   CommercialAccessError,
@@ -21,6 +30,14 @@ export interface CommercialAuthenticatedRequest extends Request {
     email: string;
     role: 'user' | 'b2b_customer';
   };
+}
+
+export interface IssuedAccountTokenNotice {
+  userId: string;
+  email: string;
+  tokenType: 'email_verification' | 'password_reset';
+  rawToken: string;
+  expiresAt: string;
 }
 
 function handleCommercialError(res: Response, err: unknown): void {
@@ -81,11 +98,214 @@ export function createCommercialStagingRouter(deps: {
   billingService: StripeTestModeBillingService;
   sessionAuth: StagingSessionTokenService;
   governanceStore: VisaGovernanceStore;
+  onAccountTokenIssued?: (notice: IssuedAccountTokenNotice) => void | Promise<void>;
 }): Router {
   const router = Router();
-  const { repo, billingService, sessionAuth, governanceStore } = deps;
+  const { repo, billingService, sessionAuth, governanceStore, onAccountTokenIssued } = deps;
   const eligibilityService = new ServerEligibilityService(governanceStore);
   const authRateLimiter = new IpRateLimiter({ maxRequests: 30, windowMs: 60_000 });
+
+  const resolveCountryValidators = () => {
+    const catalog = governanceStore.getDestinationCatalog();
+    const allDestinationCodes = new Set(catalog.map((c) => c.countryCode.toUpperCase()));
+    const selectablePassportCodes = new Set(
+      catalog.filter((c) => c.isSelectablePassport).map((c) => c.countryCode.toUpperCase())
+    );
+    return { allDestinationCodes, selectablePassportCodes };
+  };
+
+  const assertValidPassportCode = (rawCode: string, fieldLabel = 'citizenshipCode'): string => {
+    const normalized = rawCode.trim().toUpperCase();
+    const { allDestinationCodes, selectablePassportCodes } = resolveCountryValidators();
+    if (selectablePassportCodes.size > 0) {
+      if (!selectablePassportCodes.has(normalized)) {
+        throw new CommercialValidationError(
+          `Unsupported ${fieldLabel} "${normalized}". Must be an active passport in Visaguide's catalog.`
+        );
+      }
+      return normalized;
+    }
+    if (allDestinationCodes.size > 0 && !allDestinationCodes.has(normalized)) {
+      throw new CommercialValidationError(`Unsupported ${fieldLabel} "${normalized}".`);
+    }
+    return normalized;
+  };
+
+  const assertValidCatalogCode = (rawCode: string, fieldLabel: string): string => {
+    const normalized = rawCode.trim().toUpperCase();
+    const { allDestinationCodes } = resolveCountryValidators();
+    if (allDestinationCodes.size > 0 && !allDestinationCodes.has(normalized)) {
+      throw new CommercialValidationError(
+        `Unsupported ${fieldLabel} "${normalized}". Must exist in Visaguide's country catalog.`
+      );
+    }
+    return normalized;
+  };
+
+  const evaluateTripSnapshot = async (
+    actingUserId: string,
+    trip: SavedTripRecord
+  ): Promise<SavedTripEligibilitySnapshot> => {
+    const userProfiles = await repo.listTravellerProfilesForUser(actingUserId);
+    const profilesById = new Map(userProfiles.map((p) => [p.profileId, p]));
+
+    const attachedProfiles: TravellerProfileRecord[] = trip.travellerProfileIds
+      .map((id) => profilesById.get(id))
+      .filter((p): p is TravellerProfileRecord => Boolean(p));
+
+    const evaluationTargets: Array<{
+      profileId: string;
+      label: string;
+      relationship: TravellerProfileRecord['relationship'];
+      citizenshipCode: string;
+      passportValidity: TravellerProfileRecord['passportValidity'];
+      residenceCode: string | null;
+      residencePermit: TravellerProfileRecord['residencePermit'];
+      additionalDocuments: TravellerProfileRecord['additionalDocuments'];
+      purposeOfTravel: TravellerProfileRecord['purposeOfTravel'];
+    }> =
+      attachedProfiles.length > 0
+        ? attachedProfiles.map((p) => ({
+            profileId: p.profileId,
+            label: p.label,
+            relationship: p.relationship,
+            citizenshipCode: p.citizenshipCode,
+            passportValidity: p.passportValidity ?? null,
+            residenceCode: p.residenceCode ?? null,
+            residencePermit: p.residencePermit ?? null,
+            additionalDocuments: p.additionalDocuments ?? [],
+            purposeOfTravel: p.purposeOfTravel ?? 'short_term_tourism_visitor',
+          }))
+        : [
+            {
+              profileId: `trip-primary-${trip.tripId}`,
+              label: `Primary Traveller (${trip.passportCode})`,
+              relationship: 'self',
+              citizenshipCode: trip.passportCode,
+              passportValidity: null,
+              residenceCode: trip.residenceCode ?? null,
+              residencePermit: null,
+              additionalDocuments: [],
+              purposeOfTravel: 'short_term_tourism_visitor',
+            },
+          ];
+
+    let datasetVersion = governanceStore.loadState().manifest.currentVersion ?? 'v2.6.0';
+    const byTraveller: SavedTripTravellerEvaluation[] = [];
+
+    for (const target of evaluationTargets) {
+      const response = await eligibilityService.evaluate({
+        citizenshipCode: target.citizenshipCode,
+        passportValidity: target.passportValidity,
+        residenceCode: target.residenceCode,
+        residencePermit: target.residencePermit,
+        additionalDocuments: target.additionalDocuments,
+        purposeOfTravel: target.purposeOfTravel,
+        plannedStayDays: trip.plannedStayDays,
+        destinationCodes: trip.destinationCodes,
+        phaseMode: 'combined',
+      });
+      if (response.datasetVersion) {
+        datasetVersion = response.datasetVersion;
+      }
+
+      const results: SavedTripDestinationSnapshot[] = trip.destinationCodes.map((destCode) => {
+        const res = response.summary.results[destCode];
+        if (!res) {
+          return {
+            destinationCode: destCode,
+            category: 'unknown',
+            confidenceStatus: 'unverified',
+            freshnessStatus: 'no_data_available',
+            maxStayDays: null,
+            eligibilityBasis: 'unknown',
+            appliedBenefitLayer: 'none',
+            qualifyingDocumentLabel: null,
+            stayPeriodNotes: null,
+            unknownReason: 'no_rule_available',
+            unknownExplanation:
+              'No verified official eligibility rule was returned for this destination.',
+            sources: [],
+          };
+        }
+        return {
+          destinationCode: destCode,
+          category: res.category,
+          confidenceStatus: res.confidenceStatus,
+          freshnessStatus: res.freshnessStatus ?? 'unverified',
+          maxStayDays: res.maxStayDays ?? null,
+          eligibilityBasis: res.eligibilityBasis,
+          appliedBenefitLayer: res.appliedBenefitLayer ?? 'none',
+          qualifyingDocumentLabel: res.qualifyingDocumentLabel ?? null,
+          stayPeriodNotes: res.stayPeriodNotes ?? null,
+          unknownReason: res.unknownReason ?? null,
+          unknownExplanation: res.unknownExplanation ?? null,
+          sources: (res.sources ?? []).map((src) => ({
+            sourceId: src.sourceId,
+            sourceName: src.authorityName,
+            url: src.url,
+            tier: 1,
+          })),
+        };
+      });
+
+      byTraveller.push({
+        profileId: target.profileId,
+        label: target.label,
+        relationship: target.relationship,
+        citizenshipCode: target.citizenshipCode,
+        residenceCode: target.residenceCode,
+        purposeOfTravel: target.purposeOfTravel,
+        results,
+      });
+    }
+
+    return {
+      evaluatedAt: new Date().toISOString(),
+      datasetVersion,
+      byTraveller,
+    };
+  };
+
+  const diffSnapshots = (
+    previousSnapshot: SavedTripEligibilitySnapshot | null,
+    currentSnapshot: SavedTripEligibilitySnapshot
+  ): SavedTripCategoryChange[] => {
+    if (!previousSnapshot) return [];
+    const changes: SavedTripCategoryChange[] = [];
+    const prevByTraveller = new Map(
+      previousSnapshot.byTraveller.map((t) => [t.profileId, t])
+    );
+
+    for (const currTraveller of currentSnapshot.byTraveller) {
+      const prevTraveller = prevByTraveller.get(currTraveller.profileId);
+      const prevResults = new Map(
+        (prevTraveller?.results ?? []).map((r) => [r.destinationCode, r])
+      );
+      for (const currDest of currTraveller.results) {
+        const prevDest = prevResults.get(currDest.destinationCode);
+        if (
+          !prevDest ||
+          prevDest.category !== currDest.category ||
+          prevDest.maxStayDays !== currDest.maxStayDays ||
+          prevDest.confidenceStatus !== currDest.confidenceStatus
+        ) {
+          changes.push({
+            profileId: currTraveller.profileId,
+            travellerLabel: currTraveller.label,
+            destinationCode: currDest.destinationCode,
+            previousCategory: prevDest ? prevDest.category : null,
+            currentCategory: currDest.category,
+            previousMaxStayDays: prevDest ? prevDest.maxStayDays : null,
+            currentMaxStayDays: currDest.maxStayDays,
+            previousConfidenceStatus: prevDest ? prevDest.confidenceStatus : null,
+            currentConfidenceStatus: currDest.confidenceStatus,
+          });
+        }
+      }
+    }
+    return changes;
+  };
 
   const requireCommercialUser = async (
     req: CommercialAuthenticatedRequest,
@@ -123,11 +343,22 @@ export function createCommercialStagingRouter(deps: {
     const stagingClaims = sessionAuth.verifyToken(token);
     if (stagingClaims) {
       try {
-        const activeUser = await repo.getActiveUserById(stagingClaims.sub);
+        const activeState = await repo.getActiveUserWithSecurityState(stagingClaims.sub);
+        const tokenIssuedMs =
+          typeof stagingClaims.iatMs === 'number'
+            ? stagingClaims.iatMs
+            : stagingClaims.iat * 1000;
+        if (
+          activeState.sessionRevokedBefore &&
+          tokenIssuedMs <= activeState.sessionRevokedBefore.getTime()
+        ) {
+          res.status(401).json({ error: 'Session has been logged out or revoked. Please sign in again.' });
+          return;
+        }
         req.commercialAuth = {
-          userId: activeUser.userId,
-          email: activeUser.email,
-          role: activeUser.role,
+          userId: activeState.user.userId,
+          email: activeState.user.email,
+          role: activeState.user.role,
         };
         next();
         return;
@@ -140,7 +371,20 @@ export function createCommercialStagingRouter(deps: {
     try {
       const decoded = await adminAuth.verifyIdToken(token);
       const email = decoded.email ?? `${decoded.uid}@firebase-user.local`;
-      const syncedUser = await repo.upsertFirebaseUser(decoded.uid, email, 'user');
+      const syncedUser = await repo.upsertFirebaseUser(decoded.uid, email, 'user', {
+        displayName: typeof decoded.name === 'string' ? decoded.name : null,
+        emailVerified: Boolean(decoded.email_verified),
+      });
+      const activeState = await repo.getActiveUserWithSecurityState(syncedUser.userId);
+      const authTimeMs =
+        typeof decoded.auth_time === 'number' ? decoded.auth_time * 1000 : Date.now();
+      if (
+        activeState.sessionRevokedBefore &&
+        authTimeMs < activeState.sessionRevokedBefore.getTime() - 1000
+      ) {
+        res.status(401).json({ error: 'Session has been revoked. Please sign in again.' });
+        return;
+      }
       req.commercialAuth = {
         userId: syncedUser.userId,
         email: syncedUser.email,
@@ -153,7 +397,7 @@ export function createCommercialStagingRouter(deps: {
   };
 
   // ---------------------------------------------------------------------------
-  // Account & Profile Management
+  // Authentication, Verification, Password Recovery & Session Revocation
   // ---------------------------------------------------------------------------
 
   router.post('/account/register', async (req, res) => {
@@ -167,6 +411,8 @@ export function createCommercialStagingRouter(deps: {
         .object({
           email: z.string(),
           password: z.string(),
+          displayName: z.string().nullable().optional(),
+          preferredCurrency: z.string().optional(),
           role: z.enum(['user', 'b2b_customer']).optional(),
         })
         .parse(req.body);
@@ -174,6 +420,18 @@ export function createCommercialStagingRouter(deps: {
       const user = await repo.registerUser(parsed);
       const token = sessionAuth.issueToken(user);
       const entitlements = await repo.resolveUserEntitlements(user.userId);
+
+      const verificationNotice = await repo.issueAccountToken(user.email, 'email_verification', 60);
+      if (verificationNotice.issued && onAccountTokenIssued) {
+        await onAccountTokenIssued({
+          userId: verificationNotice.userId,
+          email: verificationNotice.email,
+          tokenType: 'email_verification',
+          rawToken: verificationNotice.rawToken,
+          expiresAt: verificationNotice.expiresAt,
+        });
+      }
+
       res.status(201).json({ token, user, entitlements });
     } catch (err) {
       handleCommercialError(res, err);
@@ -203,14 +461,172 @@ export function createCommercialStagingRouter(deps: {
     }
   });
 
+  router.post(
+    '/account/logout',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      try {
+        const { firebaseUid } = await repo.revokeUserSessions(req.commercialAuth!.userId);
+        if (firebaseUid) {
+          await adminAuth.revokeRefreshTokens(firebaseUid).catch(() => {
+            // Non-fatal in offline/local environments without Google IAM service credentials
+          });
+        }
+        res.json({ ok: true });
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  // Anti-enumeration: always returns identical HTTP 202 payload whether email exists or not
+  router.post('/account/verify-email/request', async (req, res) => {
+    const ip = req.ip || 'unknown';
+    if (!authRateLimiter.check(ip)) {
+      res.status(429).json({ error: 'Too many verification requests. Please try again later.' });
+      return;
+    }
+    try {
+      const parsed = z.object({ email: z.string().trim().email() }).safeParse(req.body);
+      if (parsed.success) {
+        const issued = await repo.issueAccountToken(parsed.data.email, 'email_verification', 60);
+        if (issued.issued && onAccountTokenIssued) {
+          await onAccountTokenIssued({
+            userId: issued.userId,
+            email: issued.email,
+            tokenType: 'email_verification',
+            rawToken: issued.rawToken,
+            expiresAt: issued.expiresAt,
+          });
+        }
+      }
+      res.status(202).json({
+        accepted: true,
+        message: 'If an eligible account exists, a verification link has been issued.',
+      });
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  });
+
+  router.post('/account/verify-email/confirm', async (req, res) => {
+    const ip = req.ip || 'unknown';
+    if (!authRateLimiter.check(ip)) {
+      res.status(429).json({ error: 'Too many verification attempts. Please try again later.' });
+      return;
+    }
+    try {
+      const parsed = z.object({ token: z.string() }).parse(req.body);
+      const user = await repo.confirmEmailVerificationToken(parsed.token);
+      res.json({ verified: true, user });
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  });
+
+  // Anti-enumeration: always returns identical HTTP 202 payload whether email exists or not
+  router.post('/account/password-recovery/request', async (req, res) => {
+    const ip = req.ip || 'unknown';
+    if (!authRateLimiter.check(ip)) {
+      res.status(429).json({ error: 'Too many password recovery requests. Please try again later.' });
+      return;
+    }
+    try {
+      const parsed = z.object({ email: z.string().trim().email() }).safeParse(req.body);
+      if (parsed.success) {
+        const issued = await repo.issueAccountToken(parsed.data.email, 'password_reset', 30);
+        if (issued.issued && onAccountTokenIssued) {
+          await onAccountTokenIssued({
+            userId: issued.userId,
+            email: issued.email,
+            tokenType: 'password_reset',
+            rawToken: issued.rawToken,
+            expiresAt: issued.expiresAt,
+          });
+        }
+      }
+      res.status(202).json({
+        accepted: true,
+        message: 'If an eligible account exists, password recovery instructions have been issued.',
+      });
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  });
+
+  router.post('/account/password-recovery/confirm', async (req, res) => {
+    const ip = req.ip || 'unknown';
+    if (!authRateLimiter.check(ip)) {
+      res.status(429).json({ error: 'Too many password reset attempts. Please try again later.' });
+      return;
+    }
+    try {
+      const parsed = z
+        .object({
+          token: z.string(),
+          newPassword: z.string(),
+        })
+        .parse(req.body);
+      const user = await repo.confirmPasswordResetToken(parsed.token, parsed.newPassword);
+      res.json({ reset: true, user });
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Account Profile, Export & Deletion
+  // ---------------------------------------------------------------------------
+
   router.get('/account/me', requireCommercialUser, async (req: CommercialAuthenticatedRequest, res) => {
     try {
       const userId = req.commercialAuth!.userId;
-      const [user, entitlements] = await Promise.all([
+      const [user, entitlements, profiles, trips] = await Promise.all([
         repo.getActiveUserById(userId),
         repo.resolveUserEntitlements(userId),
+        repo.listTravellerProfilesForUser(userId),
+        repo.listSavedTripsForUser(userId),
       ]);
-      res.json({ user, entitlements });
+      res.json({
+        user,
+        entitlements,
+        travellerProfilesCount: profiles.length,
+        savedTripsCount: trips.length,
+      });
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  });
+
+  router.patch('/account/me', requireCommercialUser, async (req: CommercialAuthenticatedRequest, res) => {
+    try {
+      const body = z
+        .object({
+          displayName: z.string().nullable().optional(),
+          preferredCurrency: z.string().optional(),
+          defaultPurposeOfTravel: z
+            .enum(['short_term_tourism_visitor', 'short_term_business_visitor', 'airport_transit'])
+            .optional(),
+          defaultPassportCode: z.string().nullable().optional(),
+          defaultResidenceCode: z.string().nullable().optional(),
+        })
+        .parse(req.body);
+
+      if (body.defaultPassportCode) {
+        body.defaultPassportCode = assertValidPassportCode(
+          body.defaultPassportCode,
+          'defaultPassportCode'
+        );
+      }
+      if (body.defaultResidenceCode) {
+        body.defaultResidenceCode = assertValidCatalogCode(
+          body.defaultResidenceCode,
+          'defaultResidenceCode'
+        );
+      }
+
+      const user = await repo.updateUserProfile(req.commercialAuth!.userId, body);
+      res.json({ user });
     } catch (err) {
       handleCommercialError(res, err);
     }
@@ -229,49 +645,156 @@ export function createCommercialStagingRouter(deps: {
     }
   );
 
-  router.delete(
-    '/account',
-    requireCommercialUser,
-    async (req: CommercialAuthenticatedRequest, res) => {
-      try {
-        const body = z.object({ confirmEmail: z.string().email() }).parse(req.body);
-        if (body.confirmEmail.trim().toLowerCase() !== req.commercialAuth!.email.toLowerCase()) {
-          res.status(400).json({ error: 'Confirmation email does not match authenticated account.' });
-          return;
-        }
-        await repo.deleteUserAccount(req.commercialAuth!.userId);
-        res.status(204).send();
-      } catch (err) {
-        handleCommercialError(res, err);
+  const handleAccountDelete = async (
+    req: CommercialAuthenticatedRequest,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const body = z.object({ confirmEmail: z.string().email() }).parse(req.body);
+      if (body.confirmEmail.trim().toLowerCase() !== req.commercialAuth!.email.toLowerCase()) {
+        res.status(400).json({ error: 'Confirmation email does not match authenticated account.' });
+        return;
       }
+      await repo.deleteUserAccount(req.commercialAuth!.userId);
+      res.status(204).send();
+    } catch (err) {
+      handleCommercialError(res, err);
     }
-  );
+  };
 
-  router.get(
-    '/account/profiles',
-    requireCommercialUser,
-    async (req: CommercialAuthenticatedRequest, res) => {
-      try {
-        const profiles = await repo.listTravellerProfilesForUser(req.commercialAuth!.userId);
-        res.json({ profiles });
-      } catch (err) {
-        handleCommercialError(res, err);
-      }
+  router.delete('/account', requireCommercialUser, handleAccountDelete);
+  router.delete('/account/me', requireCommercialUser, handleAccountDelete);
+
+  // ---------------------------------------------------------------------------
+  // Personal & Family Traveller Profiles (/account/profiles & /account/travellers)
+  // ---------------------------------------------------------------------------
+
+  const handleListTravellers = async (
+    req: CommercialAuthenticatedRequest,
+    res: Response
+  ): Promise<void> => {
+    try {
+      const profiles = await repo.listTravellerProfilesForUser(req.commercialAuth!.userId);
+      res.json({ profiles, travellers: profiles });
+    } catch (err) {
+      handleCommercialError(res, err);
     }
-  );
+  };
+
+  const handleSaveTraveller = async (
+    req: CommercialAuthenticatedRequest,
+    res: Response,
+    overrideProfileId?: string
+  ): Promise<void> => {
+    try {
+      const payload = { ...(req.body as Record<string, unknown>) };
+      if (overrideProfileId) {
+        payload.profileId = overrideProfileId;
+      }
+      const rawPassport =
+        typeof payload.citizenshipCode === 'string'
+          ? payload.citizenshipCode
+          : typeof payload.passportCode === 'string'
+            ? payload.passportCode
+            : null;
+      if (rawPassport) {
+        payload.citizenshipCode = assertValidPassportCode(rawPassport, 'citizenshipCode');
+      }
+      if (typeof payload.residenceCode === 'string' && payload.residenceCode.trim()) {
+        payload.residenceCode = assertValidCatalogCode(payload.residenceCode, 'residenceCode');
+      }
+
+      const profile = await repo.saveTravellerProfile(
+        req.commercialAuth!.userId,
+        payload as Parameters<PostgresCommercialRepository['saveTravellerProfile']>[1]
+      );
+      res.status(overrideProfileId || payload.profileId ? 200 : 201).json({
+        profile,
+        traveller: profile,
+      });
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  };
+
+  router.get('/account/profiles', requireCommercialUser, handleListTravellers);
+  router.get('/account/travellers', requireCommercialUser, handleListTravellers);
 
   router.put(
     '/account/profiles',
     requireCommercialUser,
     async (req: CommercialAuthenticatedRequest, res) => {
+      // Keep status 200 on PUT /api/account/profiles for Phase 1 test compatibility
       try {
-        const profile = await repo.saveTravellerProfile(req.commercialAuth!.userId, req.body);
-        res.json({ profile });
+        const payload = { ...(req.body as Record<string, unknown>) };
+        const rawPassport =
+          typeof payload.citizenshipCode === 'string'
+            ? payload.citizenshipCode
+            : typeof payload.passportCode === 'string'
+              ? payload.passportCode
+              : null;
+        if (rawPassport) {
+          payload.citizenshipCode = assertValidPassportCode(rawPassport, 'citizenshipCode');
+        }
+        if (typeof payload.residenceCode === 'string' && payload.residenceCode.trim()) {
+          payload.residenceCode = assertValidCatalogCode(payload.residenceCode, 'residenceCode');
+        }
+        const profile = await repo.saveTravellerProfile(
+          req.commercialAuth!.userId,
+          payload as Parameters<PostgresCommercialRepository['saveTravellerProfile']>[1]
+        );
+        res.json({ profile, traveller: profile });
       } catch (err) {
         handleCommercialError(res, err);
       }
     }
   );
+
+  router.post('/account/travellers', requireCommercialUser, (req, res) =>
+    handleSaveTraveller(req, res)
+  );
+
+  router.get(
+    '/account/travellers/:profileId',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      try {
+        const profile = await repo.getTravellerProfileByIdForUser(
+          req.commercialAuth!.userId,
+          String(req.params.profileId)
+        );
+        res.json({ profile, traveller: profile });
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  router.patch('/account/travellers/:profileId', requireCommercialUser, (req, res) =>
+    handleSaveTraveller(req, res, String(req.params.profileId))
+  );
+
+  const handleDeleteTraveller = async (
+    req: CommercialAuthenticatedRequest,
+    res: Response
+  ): Promise<void> => {
+    try {
+      await repo.deleteTravellerProfileForUser(
+        req.commercialAuth!.userId,
+        String(req.params.profileId)
+      );
+      res.status(204).send();
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  };
+
+  router.delete('/account/travellers/:profileId', requireCommercialUser, handleDeleteTraveller);
+  router.delete('/account/profiles/:profileId', requireCommercialUser, handleDeleteTraveller);
+
+  // ---------------------------------------------------------------------------
+  // Saved Trips & Live Eligibility Recheck
+  // ---------------------------------------------------------------------------
 
   router.get(
     '/account/trips',
@@ -291,8 +814,39 @@ export function createCommercialStagingRouter(deps: {
     requireCommercialUser,
     async (req: CommercialAuthenticatedRequest, res) => {
       try {
-        const trip = await repo.createSavedTrip(req.commercialAuth!.userId, req.body);
-        res.status(201).json({ trip });
+        const payload = { ...(req.body as Record<string, unknown>) };
+        if (typeof payload.passportCode === 'string' && payload.passportCode.trim()) {
+          payload.passportCode = assertValidPassportCode(payload.passportCode, 'passportCode');
+        }
+        if (typeof payload.residenceCode === 'string' && payload.residenceCode.trim()) {
+          payload.residenceCode = assertValidCatalogCode(payload.residenceCode, 'residenceCode');
+        }
+        if (typeof payload.originCode === 'string' && payload.originCode.trim()) {
+          payload.originCode = assertValidCatalogCode(payload.originCode, 'originCode');
+        }
+        if (Array.isArray(payload.destinationCodes)) {
+          payload.destinationCodes = payload.destinationCodes.map((code) =>
+            assertValidCatalogCode(String(code), 'destinationCode')
+          );
+        }
+
+        const created = await repo.createSavedTrip(
+          req.commercialAuth!.userId,
+          payload as Parameters<PostgresCommercialRepository['createSavedTrip']>[1]
+        );
+
+        let finalTrip = created;
+        if (payload.evaluateInitial !== false && !created.savedEligibilitySnapshot) {
+          const snapshot = await evaluateTripSnapshot(req.commercialAuth!.userId, created);
+          finalTrip = await repo.saveTripEligibilitySnapshot(
+            req.commercialAuth!.userId,
+            created.tripId,
+            snapshot,
+            0
+          );
+        }
+
+        res.status(201).json({ trip: finalTrip });
       } catch (err) {
         handleCommercialError(res, err);
       }
@@ -309,6 +863,72 @@ export function createCommercialStagingRouter(deps: {
           String(req.params.tripId)
         );
         res.json({ trip });
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  router.patch(
+    '/account/trips/:tripId',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      try {
+        const payload = { ...(req.body as Record<string, unknown>) };
+        if (typeof payload.passportCode === 'string' && payload.passportCode.trim()) {
+          payload.passportCode = assertValidPassportCode(payload.passportCode, 'passportCode');
+        }
+        if (typeof payload.residenceCode === 'string' && payload.residenceCode.trim()) {
+          payload.residenceCode = assertValidCatalogCode(payload.residenceCode, 'residenceCode');
+        }
+        if (typeof payload.originCode === 'string' && payload.originCode.trim()) {
+          payload.originCode = assertValidCatalogCode(payload.originCode, 'originCode');
+        }
+        if (Array.isArray(payload.destinationCodes)) {
+          payload.destinationCodes = payload.destinationCodes.map((code) =>
+            assertValidCatalogCode(String(code), 'destinationCode')
+          );
+        }
+
+        const updated = await repo.updateSavedTripForUser(
+          req.commercialAuth!.userId,
+          String(req.params.tripId),
+          payload as Parameters<PostgresCommercialRepository['updateSavedTripForUser']>[2]
+        );
+        res.json({ trip: updated });
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  router.post(
+    '/account/trips/:tripId/recheck',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      try {
+        const actingUserId = req.commercialAuth!.userId;
+        const trip = await repo.getSavedTripByIdForUser(
+          actingUserId,
+          String(req.params.tripId)
+        );
+        const previousSnapshot = trip.savedEligibilitySnapshot ?? null;
+        const snapshot = await evaluateTripSnapshot(actingUserId, trip);
+        const changesDetected = diffSnapshots(previousSnapshot, snapshot);
+        const updatedTrip = await repo.saveTripEligibilitySnapshot(
+          actingUserId,
+          trip.tripId,
+          snapshot,
+          changesDetected.length
+        );
+
+        const responsePayload: SavedTripRecheckResponse = {
+          trip: updatedTrip,
+          snapshot,
+          previousSnapshot,
+          changesDetected,
+        };
+        res.json(responsePayload);
       } catch (err) {
         handleCommercialError(res, err);
       }

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, desc, eq, gte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   SUBSCRIPTION_PLAN_CATALOG,
@@ -17,11 +17,14 @@ import {
   type NotificationPreferenceRecord,
   type PaymentProviderName,
   type ResolvedUserEntitlements,
+  type SavedTripEligibilitySnapshot,
   type SavedTripRecord,
   type SubscriptionPlanCode,
   type SubscriptionRecord,
   type SubscriptionStatus,
+  type TravellerDefaultPreferences,
   type TravellerProfileRecord,
+  type TravellerRelationship,
 } from '@visaguide/shared-types';
 import type {
   AdditionalTravelDocument,
@@ -31,6 +34,7 @@ import type {
 } from '@visaguide/shared-types';
 import { db as defaultDb, type createPool } from '../../../src/db/index.ts';
 import {
+  accountTokens,
   affiliateClicks,
   affiliatePartners,
   b2bApiKeys,
@@ -40,7 +44,9 @@ import {
   commercialUsers,
   notificationPreferences,
   paymentWebhookEvents,
+  savedTripDestinations,
   savedTrips,
+  savedTripTravellers,
   subscriptionPlans,
   travellerProfiles,
   userSubscriptions,
@@ -66,6 +72,35 @@ const IsoCountryCodeSchema = z
   .trim()
   .toUpperCase()
   .regex(/^[A-Z]{2}(-[A-Z0-9]{2,4})?$/);
+const CurrencyCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3}$/);
+const IsoDateSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/);
+const TravelPurposeSchema = z.enum([
+  'short_term_tourism_visitor',
+  'short_term_business_visitor',
+  'airport_transit',
+]);
+const RelationshipSchema = z.enum(['self', 'spouse', 'child', 'other']);
+
+function computeStayDaysInclusive(departureDate: string, returnDate: string): number | null {
+  const start = Date.parse(`${departureDate}T00:00:00Z`);
+  const end = Date.parse(`${returnDate}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    return null;
+  }
+  const days = Math.round((end - start) / 86_400_000) + 1;
+  return days >= 1 && days <= 365 ? days : null;
+}
+
+function hashAccountToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken, 'utf8').digest('hex');
+}
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -92,14 +127,17 @@ function monthKeyFromDate(date: Date): string {
 }
 
 export interface CommercialBackupSnapshot {
-  schemaVersion: '1.0';
+  schemaVersion: '1.0' | '2.0';
   exportedAt: string;
   checksumSha256: string;
   tables: {
     subscriptionPlans: Array<typeof subscriptionPlans.$inferSelect>;
     users: Array<typeof commercialUsers.$inferSelect>;
+    accountTokens?: Array<typeof accountTokens.$inferSelect>;
     travellerProfiles: Array<typeof travellerProfiles.$inferSelect>;
     savedTrips: Array<typeof savedTrips.$inferSelect>;
+    savedTripTravellers?: Array<typeof savedTripTravellers.$inferSelect>;
+    savedTripDestinations?: Array<typeof savedTripDestinations.$inferSelect>;
     notificationPreferences: Array<typeof notificationPreferences.$inferSelect>;
     userSubscriptions: Array<typeof userSubscriptions.$inferSelect>;
     paymentWebhookEvents: Array<typeof paymentWebhookEvents.$inferSelect>;
@@ -217,13 +255,14 @@ export class PostgresCommercialRepository {
   }
 
   // ---------------------------------------------------------------------------
-  // Users (Firebase Auth Upsert + Local Staging Password Support)
+  // Users (Firebase Auth Upsert + Local Staging Password, Verification & Sessions)
   // ---------------------------------------------------------------------------
 
   async upsertFirebaseUser(
     firebaseUid: string,
     email: string,
-    role: CommercialActorRole = 'user'
+    role: CommercialActorRole = 'user',
+    options: { displayName?: string | null; emailVerified?: boolean } = {}
   ): Promise<CommercialUserRecord> {
     const cleanEmail = EmailSchema.parse(email);
     const now = this.nowDate();
@@ -235,12 +274,43 @@ export class PostgresCommercialRepository {
         .limit(1);
 
       if (existing[0]) {
+        const shouldVerify = Boolean(options.emailVerified && !existing[0].emailVerified);
         const [updated] = await this.db
           .update(commercialUsers)
-          .set({ email: cleanEmail, updatedAt: now })
+          .set({
+            email: cleanEmail,
+            lastLoginAt: now,
+            ...(existing[0].displayName ? {} : { displayName: options.displayName ?? null }),
+            ...(shouldVerify ? { emailVerified: true, emailVerifiedAt: now } : {}),
+            updatedAt: now,
+          })
           .where(eq(commercialUsers.firebaseUid, firebaseUid))
           .returning();
         return this.toUserRecord(updated);
+      }
+
+      // Safely link an existing verified-email local account only when Firebase confirms emailVerified
+      if (options.emailVerified) {
+        const byEmail = await this.db
+          .select()
+          .from(commercialUsers)
+          .where(and(eq(commercialUsers.email, cleanEmail), eq(commercialUsers.accountStatus, 'active')))
+          .limit(1);
+        if (byEmail[0] && !byEmail[0].firebaseUid) {
+          const [linked] = await this.db
+            .update(commercialUsers)
+            .set({
+              firebaseUid,
+              emailVerified: true,
+              emailVerifiedAt: byEmail[0].emailVerifiedAt ?? now,
+              lastLoginAt: now,
+              ...(byEmail[0].displayName ? {} : { displayName: options.displayName ?? null }),
+              updatedAt: now,
+            })
+            .where(eq(commercialUsers.userId, byEmail[0].userId))
+            .returning();
+          return this.toUserRecord(linked);
+        }
       }
 
       const userId = crypto.randomUUID();
@@ -250,7 +320,11 @@ export class PostgresCommercialRepository {
           userId,
           firebaseUid,
           email: cleanEmail,
+          displayName: options.displayName ? options.displayName.trim().slice(0, 80) : null,
           passwordHash: null,
+          emailVerified: Boolean(options.emailVerified),
+          emailVerifiedAt: options.emailVerified ? now : null,
+          lastLoginAt: now,
           role,
           accountStatus: 'active',
           createdAt: now,
@@ -258,13 +332,17 @@ export class PostgresCommercialRepository {
         })
         .onConflictDoUpdate({
           target: commercialUsers.firebaseUid,
-          set: { email: cleanEmail, updatedAt: now },
+          set: { email: cleanEmail, lastLoginAt: now, updatedAt: now },
         })
         .returning();
 
       await this.db
         .insert(notificationPreferences)
-        .values({ userId: inserted.userId, updatedAt: now })
+        .values({
+          userId: inserted.userId,
+          emailVerifiedForAlerts: Boolean(options.emailVerified),
+          updatedAt: now,
+        })
         .onConflictDoNothing();
 
       await this.recordAudit({
@@ -285,8 +363,11 @@ export class PostgresCommercialRepository {
   async registerUser(input: {
     email: string;
     password: string;
+    displayName?: string | null;
+    preferredCurrency?: string;
     role?: CommercialActorRole;
   }): Promise<CommercialUserRecord> {
+    assertNoSensitivePii(input, 'registerUser');
     const emailCheck = EmailSchema.safeParse(input.email);
     if (!emailCheck.success) {
       throw new CommercialValidationError('Valid email address is required.');
@@ -294,6 +375,12 @@ export class PostgresCommercialRepository {
     if (!input.password || input.password.length < 10) {
       throw new CommercialValidationError('Password must be at least 10 characters.');
     }
+    const displayName = input.displayName
+      ? z.string().trim().min(1).max(80).parse(input.displayName)
+      : null;
+    const preferredCurrency = input.preferredCurrency
+      ? CurrencyCodeSchema.parse(input.preferredCurrency)
+      : 'USD';
     const role: CommercialActorRole = input.role ?? 'user';
 
     try {
@@ -314,7 +401,11 @@ export class PostgresCommercialRepository {
           userId,
           firebaseUid: null,
           email: emailCheck.data,
+          displayName,
+          preferredCurrency,
           passwordHash: hashPassword(input.password),
+          emailVerified: false,
+          lastLoginAt: now,
           role,
           accountStatus: 'active',
           createdAt: now,
@@ -360,13 +451,30 @@ export class PostgresCommercialRepository {
       if (!verifyPassword(password, user.passwordHash)) {
         throw new CommercialAccessError('Invalid credentials.', 401);
       }
-      return this.toUserRecord(user);
+      const now = this.nowDate();
+      const [updated] = await this.db
+        .update(commercialUsers)
+        .set({ lastLoginAt: now, updatedAt: now })
+        .where(eq(commercialUsers.userId, user.userId))
+        .returning();
+      await this.recordAudit({
+        actorType: 'user',
+        actorId: user.userId,
+        action: 'user.logged_in',
+        targetType: 'user',
+        targetId: user.userId,
+      });
+      return this.toUserRecord(updated);
     } catch (error) {
       this.wrapDbError('authenticateUser', error);
     }
   }
 
-  async getActiveUserById(userId: string): Promise<CommercialUserRecord> {
+  async getActiveUserWithSecurityState(userId: string): Promise<{
+    user: CommercialUserRecord;
+    sessionRevokedBefore: Date | null;
+    firebaseUid: string | null;
+  }> {
     try {
       const rows = await this.db
         .select()
@@ -376,9 +484,312 @@ export class PostgresCommercialRepository {
       if (!rows[0]) {
         throw new CommercialNotFoundError('User account not found.');
       }
-      return this.toUserRecord(rows[0]);
+      return {
+        user: this.toUserRecord(rows[0]),
+        sessionRevokedBefore: rows[0].sessionRevokedBefore ?? null,
+        firebaseUid: rows[0].firebaseUid ?? null,
+      };
     } catch (error) {
-      this.wrapDbError('getActiveUserById', error);
+      this.wrapDbError('getActiveUserWithSecurityState', error);
+    }
+  }
+
+  async getActiveUserById(userId: string): Promise<CommercialUserRecord> {
+    const state = await this.getActiveUserWithSecurityState(userId);
+    return state.user;
+  }
+
+  async updateUserProfile(
+    actingUserId: string,
+    patch: {
+      displayName?: string | null;
+      preferredCurrency?: string;
+      defaultPurposeOfTravel?: TravelPurposeScope;
+      defaultPassportCode?: string | null;
+      defaultResidenceCode?: string | null;
+    }
+  ): Promise<CommercialUserRecord> {
+    await this.getActiveUserById(actingUserId);
+    assertNoSensitivePii(patch, 'updateUserProfile');
+
+    const updateSet: Partial<typeof commercialUsers.$inferInsert> = {
+      updatedAt: this.nowDate(),
+    };
+
+    if (patch.displayName !== undefined) {
+      updateSet.displayName =
+        patch.displayName === null || patch.displayName.trim() === ''
+          ? null
+          : z.string().trim().min(1).max(80).parse(patch.displayName);
+    }
+    if (patch.preferredCurrency !== undefined) {
+      updateSet.preferredCurrency = CurrencyCodeSchema.parse(patch.preferredCurrency);
+    }
+    if (patch.defaultPurposeOfTravel !== undefined) {
+      updateSet.defaultPurposeOfTravel = TravelPurposeSchema.parse(patch.defaultPurposeOfTravel);
+    }
+    if (patch.defaultPassportCode !== undefined) {
+      updateSet.defaultPassportCode = patch.defaultPassportCode
+        ? IsoCountryCodeSchema.parse(patch.defaultPassportCode)
+        : null;
+    }
+    if (patch.defaultResidenceCode !== undefined) {
+      updateSet.defaultResidenceCode = patch.defaultResidenceCode
+        ? IsoCountryCodeSchema.parse(patch.defaultResidenceCode)
+        : null;
+    }
+
+    try {
+      const [updated] = await this.db
+        .update(commercialUsers)
+        .set(updateSet)
+        .where(and(eq(commercialUsers.userId, actingUserId), eq(commercialUsers.accountStatus, 'active')))
+        .returning();
+
+      await this.recordAudit({
+        actorType: 'user',
+        actorId: actingUserId,
+        action: 'user.profile_updated',
+        targetType: 'user',
+        targetId: actingUserId,
+      });
+
+      return this.toUserRecord(updated);
+    } catch (error) {
+      this.wrapDbError('updateUserProfile', error);
+    }
+  }
+
+  async revokeUserSessions(actingUserId: string): Promise<{ firebaseUid: string | null }> {
+    const state = await this.getActiveUserWithSecurityState(actingUserId);
+    const now = this.nowDate();
+    try {
+      await this.db
+        .update(commercialUsers)
+        .set({ sessionRevokedBefore: now, updatedAt: now })
+        .where(eq(commercialUsers.userId, actingUserId));
+
+      await this.recordAudit({
+        actorType: 'user',
+        actorId: actingUserId,
+        action: 'user.logged_out',
+        targetType: 'user',
+        targetId: actingUserId,
+      });
+
+      return { firebaseUid: state.firebaseUid };
+    } catch (error) {
+      this.wrapDbError('revokeUserSessions', error);
+    }
+  }
+
+  async issueAccountToken(
+    email: string,
+    tokenType: 'email_verification' | 'password_reset',
+    ttlMinutes = 30
+  ): Promise<
+    | { issued: false }
+    | { issued: true; userId: string; email: string; rawToken: string; expiresAt: string }
+  > {
+    const emailCheck = EmailSchema.safeParse(email);
+    if (!emailCheck.success) {
+      return { issued: false };
+    }
+
+    try {
+      const rows = await this.db
+        .select()
+        .from(commercialUsers)
+        .where(and(eq(commercialUsers.email, emailCheck.data), eq(commercialUsers.accountStatus, 'active')))
+        .limit(1);
+      const user = rows[0];
+      if (!user) {
+        return { issued: false };
+      }
+
+      const rawToken = `vg_tok_${crypto.randomBytes(32).toString('base64url')}`;
+      const tokenHash = hashAccountToken(rawToken);
+      const now = this.nowDate();
+      const expiresAt = new Date(now.getTime() + ttlMinutes * 60_000);
+
+      await this.db.transaction(async (tx) => {
+        await tx
+          .update(accountTokens)
+          .set({ usedAt: now })
+          .where(
+            and(
+              eq(accountTokens.userId, user.userId),
+              eq(accountTokens.tokenType, tokenType),
+              isNull(accountTokens.usedAt)
+            )
+          );
+
+        await tx.insert(accountTokens).values({
+          tokenId: crypto.randomUUID(),
+          userId: user.userId,
+          tokenType,
+          tokenHash,
+          expiresAt,
+          createdAt: now,
+        });
+      });
+
+      if (tokenType === 'password_reset') {
+        await this.recordAudit({
+          actorType: 'user',
+          actorId: user.userId,
+          action: 'user.password_reset_requested',
+          targetType: 'user',
+          targetId: user.userId,
+        });
+      }
+
+      return {
+        issued: true,
+        userId: user.userId,
+        email: user.email,
+        rawToken,
+        expiresAt: expiresAt.toISOString(),
+      };
+    } catch (error) {
+      this.wrapDbError('issueAccountToken', error);
+    }
+  }
+
+  async confirmEmailVerificationToken(rawToken: string): Promise<CommercialUserRecord> {
+    const trimmed = z.string().trim().min(10).max(256).parse(rawToken);
+    const tokenHash = hashAccountToken(trimmed);
+    const now = this.nowDate();
+
+    try {
+      return await this.db.transaction(async (tx) => {
+        const rows = await tx
+          .select()
+          .from(accountTokens)
+          .where(
+            and(
+              eq(accountTokens.tokenHash, tokenHash),
+              eq(accountTokens.tokenType, 'email_verification'),
+              isNull(accountTokens.usedAt)
+            )
+          )
+          .limit(1);
+        const tokenRow = rows[0];
+        if (!tokenRow || tokenRow.expiresAt.getTime() <= now.getTime()) {
+          throw new CommercialValidationError('Invalid or expired verification token.');
+        }
+
+        await tx
+          .update(accountTokens)
+          .set({ usedAt: now })
+          .where(eq(accountTokens.tokenId, tokenRow.tokenId));
+
+        const [updated] = await tx
+          .update(commercialUsers)
+          .set({ emailVerified: true, emailVerifiedAt: now, updatedAt: now })
+          .where(
+            and(
+              eq(commercialUsers.userId, tokenRow.userId),
+              eq(commercialUsers.accountStatus, 'active')
+            )
+          )
+          .returning();
+
+        if (!updated) {
+          throw new CommercialNotFoundError('User account not found.');
+        }
+
+        await tx
+          .update(notificationPreferences)
+          .set({ emailVerifiedForAlerts: true, updatedAt: now })
+          .where(eq(notificationPreferences.userId, updated.userId));
+
+        await tx.insert(commercialAuditLogs).values({
+          auditId: crypto.randomUUID(),
+          actorType: 'user',
+          actorId: updated.userId,
+          action: 'user.email_verified',
+          targetType: 'user',
+          targetId: updated.userId,
+          metadata: {},
+          createdAt: now,
+        });
+
+        return this.toUserRecord(updated);
+      });
+    } catch (error) {
+      this.wrapDbError('confirmEmailVerificationToken', error);
+    }
+  }
+
+  async confirmPasswordResetToken(
+    rawToken: string,
+    newPassword: string
+  ): Promise<CommercialUserRecord> {
+    const trimmed = z.string().trim().min(10).max(256).parse(rawToken);
+    if (!newPassword || newPassword.length < 10) {
+      throw new CommercialValidationError('Password must be at least 10 characters.');
+    }
+    const tokenHash = hashAccountToken(trimmed);
+    const now = this.nowDate();
+
+    try {
+      return await this.db.transaction(async (tx) => {
+        const rows = await tx
+          .select()
+          .from(accountTokens)
+          .where(
+            and(
+              eq(accountTokens.tokenHash, tokenHash),
+              eq(accountTokens.tokenType, 'password_reset'),
+              isNull(accountTokens.usedAt)
+            )
+          )
+          .limit(1);
+        const tokenRow = rows[0];
+        if (!tokenRow || tokenRow.expiresAt.getTime() <= now.getTime()) {
+          throw new CommercialValidationError('Invalid or expired password recovery token.');
+        }
+
+        await tx
+          .update(accountTokens)
+          .set({ usedAt: now })
+          .where(eq(accountTokens.tokenId, tokenRow.tokenId));
+
+        const [updated] = await tx
+          .update(commercialUsers)
+          .set({
+            passwordHash: hashPassword(newPassword),
+            sessionRevokedBefore: now,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(commercialUsers.userId, tokenRow.userId),
+              eq(commercialUsers.accountStatus, 'active')
+            )
+          )
+          .returning();
+
+        if (!updated) {
+          throw new CommercialNotFoundError('User account not found.');
+        }
+
+        await tx.insert(commercialAuditLogs).values({
+          auditId: crypto.randomUUID(),
+          actorType: 'user',
+          actorId: updated.userId,
+          action: 'user.password_reset_completed',
+          targetType: 'user',
+          targetId: updated.userId,
+          metadata: { sessionsRevoked: true },
+          createdAt: now,
+        });
+
+        return this.toUserRecord(updated);
+      });
+    } catch (error) {
+      this.wrapDbError('confirmPasswordResetToken', error);
     }
   }
 
@@ -386,6 +797,15 @@ export class PostgresCommercialRepository {
     return {
       userId: row.userId,
       email: row.email,
+      displayName: row.displayName ?? null,
+      preferredCurrency: row.preferredCurrency ?? 'USD',
+      defaultPurposeOfTravel:
+        (row.defaultPurposeOfTravel as TravelPurposeScope) ?? 'short_term_tourism_visitor',
+      defaultPassportCode: row.defaultPassportCode ?? null,
+      defaultResidenceCode: row.defaultResidenceCode ?? null,
+      emailVerified: Boolean(row.emailVerified),
+      emailVerifiedAt: row.emailVerifiedAt ? row.emailVerifiedAt.toISOString() : null,
+      lastLoginAt: row.lastLoginAt ? row.lastLoginAt.toISOString() : null,
       role: row.role as CommercialActorRole,
       accountStatus: row.accountStatus as 'active' | 'deleted',
       createdAt: row.createdAt.toISOString(),
@@ -395,7 +815,7 @@ export class PostgresCommercialRepository {
   }
 
   // ---------------------------------------------------------------------------
-  // Traveller Profiles & Saved Trips (Ownership Enforced + PII Guard)
+  // Traveller & Family Profiles (Ownership Enforced + Strict PII Guard)
   // ---------------------------------------------------------------------------
 
   async saveTravellerProfile(
@@ -403,19 +823,49 @@ export class PostgresCommercialRepository {
     input: {
       profileId?: string;
       label: string;
-      citizenshipCode: string;
+      relationship?: TravellerRelationship;
+      citizenshipCode?: string;
+      passportCode?: string;
       passportValidity?: PassportValidityProfile | null;
       residenceCode?: string | null;
       residencePermit?: ResidencePermitProfile | null;
       additionalDocuments?: AdditionalTravelDocument[];
       purposeOfTravel?: TravelPurposeScope;
+      preferredCurrency?: string;
+      isPrimary?: boolean;
+      defaultPreferences?: TravellerDefaultPreferences;
     }
   ): Promise<TravellerProfileRecord> {
     await this.getActiveUserById(actingUserId);
     assertNoSensitivePii(input, 'travellerProfile');
-    const citizenship = IsoCountryCodeSchema.parse(input.citizenshipCode);
+    const rawCitizenship = input.citizenshipCode ?? input.passportCode;
+    if (!rawCitizenship) {
+      throw new CommercialValidationError('Passport citizenshipCode is required.');
+    }
+    const citizenship = IsoCountryCodeSchema.parse(rawCitizenship);
     const residence = input.residenceCode ? IsoCountryCodeSchema.parse(input.residenceCode) : null;
     const label = z.string().trim().min(1).max(80).parse(input.label);
+    const relationship: TravellerRelationship = input.relationship
+      ? RelationshipSchema.parse(input.relationship)
+      : 'self';
+    const purposeOfTravel: TravelPurposeScope = input.purposeOfTravel
+      ? TravelPurposeSchema.parse(input.purposeOfTravel)
+      : 'short_term_tourism_visitor';
+    const preferredCurrency = input.preferredCurrency
+      ? CurrencyCodeSchema.parse(input.preferredCurrency)
+      : 'USD';
+    const defaultPreferences: TravellerDefaultPreferences = input.defaultPreferences
+      ? {
+          notes: input.defaultPreferences.notes
+            ? z.string().trim().max(500).parse(input.defaultPreferences.notes)
+            : null,
+          defaultStayDays:
+            input.defaultPreferences.defaultStayDays != null
+              ? z.number().int().min(1).max(365).parse(input.defaultPreferences.defaultStayDays)
+              : null,
+        }
+      : {};
+
     const entitlements = (await this.resolveUserEntitlements(actingUserId)).entitlements;
     const now = this.nowDate();
 
@@ -432,30 +882,70 @@ export class PostgresCommercialRepository {
         if (existing[0].userId !== actingUserId) {
           throw new CommercialAccessError('Forbidden: cannot modify another user profile.', 403);
         }
-        const [updated] = await this.db
-          .update(travellerProfiles)
-          .set({
-            label,
-            citizenshipCode: citizenship,
-            passportValidityJson: input.passportValidity ?? null,
-            residenceCode: residence,
-            residencePermitJson: input.residencePermit ?? null,
-            additionalDocumentsJson: input.additionalDocuments ?? [],
-            purposeOfTravel: input.purposeOfTravel ?? 'short_term_tourism_visitor',
-            updatedAt: now,
-          })
-          .where(
-            and(
-              eq(travellerProfiles.profileId, input.profileId),
-              eq(travellerProfiles.userId, actingUserId)
+
+        const updated = await this.db.transaction(async (tx) => {
+          if (input.isPrimary === true) {
+            await tx
+              .update(travellerProfiles)
+              .set({ isPrimary: false, updatedAt: now })
+              .where(eq(travellerProfiles.userId, actingUserId));
+          }
+          const [row] = await tx
+            .update(travellerProfiles)
+            .set({
+              label,
+              relationship: input.relationship ? relationship : existing[0].relationship,
+              citizenshipCode: citizenship,
+              passportValidityJson:
+                input.passportValidity !== undefined
+                  ? input.passportValidity
+                  : existing[0].passportValidityJson,
+              residenceCode:
+                input.residenceCode !== undefined ? residence : existing[0].residenceCode,
+              residencePermitJson:
+                input.residencePermit !== undefined
+                  ? input.residencePermit
+                  : existing[0].residencePermitJson,
+              additionalDocumentsJson:
+                input.additionalDocuments !== undefined
+                  ? input.additionalDocuments
+                  : existing[0].additionalDocumentsJson,
+              purposeOfTravel: input.purposeOfTravel
+                ? purposeOfTravel
+                : (existing[0].purposeOfTravel as TravelPurposeScope),
+              preferredCurrency: input.preferredCurrency
+                ? preferredCurrency
+                : existing[0].preferredCurrency,
+              isPrimary: input.isPrimary ?? existing[0].isPrimary,
+              defaultPreferencesJson: input.defaultPreferences
+                ? (defaultPreferences as Record<string, unknown>)
+                : (existing[0].defaultPreferencesJson as Record<string, unknown>),
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(travellerProfiles.profileId, input.profileId!),
+                eq(travellerProfiles.userId, actingUserId)
+              )
             )
-          )
-          .returning();
+            .returning();
+          return row;
+        });
+
+        await this.recordAudit({
+          actorType: 'user',
+          actorId: actingUserId,
+          action: 'profile.saved',
+          targetType: 'traveller_profile',
+          targetId: updated.profileId,
+          metadata: { citizenshipCode: citizenship, relationship: updated.relationship, updated: true },
+        });
+
         return this.toProfileRecord(updated);
       }
 
       const existingCount = await this.db
-        .select({ profileId: travellerProfiles.profileId })
+        .select({ profileId: travellerProfiles.profileId, isPrimary: travellerProfiles.isPrimary })
         .from(travellerProfiles)
         .where(eq(travellerProfiles.userId, actingUserId));
       if (existingCount.length >= entitlements.maxSavedProfiles) {
@@ -465,22 +955,39 @@ export class PostgresCommercialRepository {
         );
       }
 
-      const [created] = await this.db
-        .insert(travellerProfiles)
-        .values({
-          profileId: crypto.randomUUID(),
-          userId: actingUserId,
-          label,
-          citizenshipCode: citizenship,
-          passportValidityJson: input.passportValidity ?? null,
-          residenceCode: residence,
-          residencePermitJson: input.residencePermit ?? null,
-          additionalDocumentsJson: input.additionalDocuments ?? [],
-          purposeOfTravel: input.purposeOfTravel ?? 'short_term_tourism_visitor',
-          createdAt: now,
-          updatedAt: now,
-        })
-        .returning();
+      const shouldBePrimary =
+        input.isPrimary === true ||
+        (input.isPrimary === undefined && existingCount.length === 0 && relationship === 'self');
+
+      const created = await this.db.transaction(async (tx) => {
+        if (shouldBePrimary) {
+          await tx
+            .update(travellerProfiles)
+            .set({ isPrimary: false, updatedAt: now })
+            .where(eq(travellerProfiles.userId, actingUserId));
+        }
+        const [row] = await tx
+          .insert(travellerProfiles)
+          .values({
+            profileId: crypto.randomUUID(),
+            userId: actingUserId,
+            label,
+            relationship,
+            citizenshipCode: citizenship,
+            passportValidityJson: input.passportValidity ?? null,
+            residenceCode: residence,
+            residencePermitJson: input.residencePermit ?? null,
+            additionalDocumentsJson: input.additionalDocuments ?? [],
+            purposeOfTravel,
+            preferredCurrency,
+            isPrimary: shouldBePrimary,
+            defaultPreferencesJson: defaultPreferences as Record<string, unknown>,
+            createdAt: now,
+            updatedAt: now,
+          } as any)
+          .returning();
+        return row;
+      });
 
       await this.recordAudit({
         actorType: 'user',
@@ -488,7 +995,7 @@ export class PostgresCommercialRepository {
         action: 'profile.saved',
         targetType: 'traveller_profile',
         targetId: created.profileId,
-        metadata: { citizenshipCode: citizenship },
+        metadata: { citizenshipCode: citizenship, relationship: created.relationship },
       });
 
       return this.toProfileRecord(created);
@@ -503,10 +1010,82 @@ export class PostgresCommercialRepository {
       const rows = await this.db
         .select()
         .from(travellerProfiles)
-        .where(eq(travellerProfiles.userId, actingUserId));
+        .where(eq(travellerProfiles.userId, actingUserId))
+        .orderBy(desc(travellerProfiles.isPrimary), asc(travellerProfiles.createdAt));
       return rows.map((r) => this.toProfileRecord(r));
     } catch (error) {
       this.wrapDbError('listTravellerProfilesForUser', error);
+    }
+  }
+
+  async getTravellerProfileByIdForUser(
+    actingUserId: string,
+    profileId: string
+  ): Promise<TravellerProfileRecord> {
+    await this.getActiveUserById(actingUserId);
+    try {
+      const rows = await this.db
+        .select()
+        .from(travellerProfiles)
+        .where(eq(travellerProfiles.profileId, profileId))
+        .limit(1);
+      if (!rows[0]) {
+        throw new CommercialNotFoundError('Traveller profile not found.');
+      }
+      if (rows[0].userId !== actingUserId) {
+        throw new CommercialAccessError('Forbidden: cross-user traveller profile access denied.', 403);
+      }
+      return this.toProfileRecord(rows[0]);
+    } catch (error) {
+      this.wrapDbError('getTravellerProfileByIdForUser', error);
+    }
+  }
+
+  async deleteTravellerProfileForUser(actingUserId: string, profileId: string): Promise<void> {
+    const profile = await this.getTravellerProfileByIdForUser(actingUserId, profileId);
+    const now = this.nowDate();
+    try {
+      await this.db.transaction(async (tx) => {
+        const userTrips = await tx
+          .select()
+          .from(savedTrips)
+          .where(eq(savedTrips.userId, actingUserId));
+
+        for (const trip of userTrips) {
+          const ids = Array.isArray(trip.travellerProfileIds) ? trip.travellerProfileIds : [];
+          if (ids.includes(profile.profileId)) {
+            await tx
+              .update(savedTrips)
+              .set({
+                travellerProfileIds: ids.filter((id) => id !== profile.profileId),
+                updatedAt: now,
+              })
+              .where(eq(savedTrips.tripId, trip.tripId));
+          }
+        }
+
+        await tx
+          .delete(travellerProfiles)
+          .where(
+            and(
+              eq(travellerProfiles.profileId, profile.profileId),
+              eq(travellerProfiles.userId, actingUserId)
+            )
+          );
+
+        await tx.insert(commercialAuditLogs).values({
+          auditId: crypto.randomUUID(),
+          actorType: 'user',
+          actorId: actingUserId,
+          action: 'profile.deleted',
+          targetType: 'traveller_profile',
+          targetId: profile.profileId,
+          metadata: { relationship: profile.relationship },
+          createdAt: now,
+        });
+      });
+    } catch (error) {
+      this.wrapDbError('deleteTravellerProfileForUser', error);
     }
   }
 
@@ -515,6 +1094,7 @@ export class PostgresCommercialRepository {
       profileId: row.profileId,
       userId: row.userId,
       label: row.label,
+      relationship: (row.relationship as TravellerRelationship) ?? 'self',
       citizenshipCode: row.citizenshipCode,
       passportValidity: (row.passportValidityJson as PassportValidityProfile | null) ?? null,
       residenceCode: row.residenceCode,
@@ -522,29 +1102,106 @@ export class PostgresCommercialRepository {
       additionalDocuments:
         (row.additionalDocumentsJson as AdditionalTravelDocument[]) ?? [],
       purposeOfTravel: row.purposeOfTravel as TravelPurposeScope,
+      preferredCurrency: row.preferredCurrency ?? 'USD',
+      isPrimary: Boolean(row.isPrimary),
+      defaultPreferences: (row.defaultPreferencesJson as TravellerDefaultPreferences) ?? {},
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Saved Trips (Multi-Destination, Multi-Traveller, Relational + Snapshot Diff)
+  // ---------------------------------------------------------------------------
+
+  private async validateTripTravellerIds(
+    actingUserId: string,
+    travellerProfileIds: string[]
+  ): Promise<TravellerProfileRecord[]> {
+    const uniqueIds = Array.from(new Set(travellerProfileIds));
+    if (uniqueIds.length === 0) return [];
+    const uuidSchema = z.string().uuid();
+    for (const id of uniqueIds) {
+      if (!uuidSchema.safeParse(id).success) {
+        throw new CommercialValidationError(`Invalid traveller profile ID "${id}".`);
+      }
+    }
+    const rows = await this.db
+      .select()
+      .from(travellerProfiles)
+      .where(inArray(travellerProfiles.profileId, uniqueIds));
+
+    if (rows.length !== uniqueIds.length) {
+      throw new CommercialNotFoundError('One or more traveller profiles were not found.');
+    }
+    for (const row of rows) {
+      if (row.userId !== actingUserId) {
+        throw new CommercialAccessError(
+          'Forbidden: cannot attach another user traveller profile to a trip.',
+          403
+        );
+      }
+    }
+    const byId = new Map(rows.map((r) => [r.profileId, this.toProfileRecord(r)]));
+    return uniqueIds.map((id) => byId.get(id)!);
   }
 
   async createSavedTrip(
     actingUserId: string,
     input: {
       title: string;
-      passportCode: string;
+      originCode?: string | null;
+      passportCode?: string;
       residenceCode?: string | null;
       destinationCodes: string[];
+      travellerProfileIds?: string[];
       plannedStayDays?: number | null;
       departureWindowStart?: string | null;
+      departureDate?: string | null;
+      returnDate?: string | null;
       notes?: string | null;
+      savedEligibilitySnapshot?: SavedTripEligibilitySnapshot | null;
     }
   ): Promise<SavedTripRecord> {
     await this.getActiveUserById(actingUserId);
     assertNoSensitivePii(input, 'savedTrip');
     const title = z.string().trim().min(1).max(120).parse(input.title);
-    const passportCode = IsoCountryCodeSchema.parse(input.passportCode);
-    const residenceCode = input.residenceCode ? IsoCountryCodeSchema.parse(input.residenceCode) : null;
-    const destinationCodes = z.array(IsoCountryCodeSchema).min(1).max(50).parse(input.destinationCodes);
+    const originCode = input.originCode ? IsoCountryCodeSchema.parse(input.originCode) : null;
+    const rawDestinations = z.array(IsoCountryCodeSchema).min(1).max(50).parse(input.destinationCodes);
+    const destinationCodes = Array.from(new Set(rawDestinations));
+
+    const travellerProfileIds = Array.from(new Set(input.travellerProfileIds ?? []));
+    const attachedProfiles = await this.validateTripTravellerIds(actingUserId, travellerProfileIds);
+
+    const resolvedPassportCode = input.passportCode
+      ? IsoCountryCodeSchema.parse(input.passportCode)
+      : attachedProfiles[0]?.citizenshipCode;
+    if (!resolvedPassportCode) {
+      throw new CommercialValidationError(
+        'Trip requires passportCode or at least one attached traveller profile.'
+      );
+    }
+    const residenceCode =
+      input.residenceCode !== undefined
+        ? input.residenceCode
+          ? IsoCountryCodeSchema.parse(input.residenceCode)
+          : null
+        : (attachedProfiles[0]?.residenceCode ?? null);
+
+    const departureDate = input.departureDate ? IsoDateSchema.parse(input.departureDate) : null;
+    const returnDate = input.returnDate ? IsoDateSchema.parse(input.returnDate) : null;
+    if (departureDate && returnDate && returnDate < departureDate) {
+      throw new CommercialValidationError('returnDate must be on or after departureDate.');
+    }
+
+    let plannedStayDays = input.plannedStayDays ?? null;
+    if (plannedStayDays !== null) {
+      plannedStayDays = z.number().int().min(1).max(365).parse(plannedStayDays);
+    } else if (departureDate && returnDate) {
+      plannedStayDays = computeStayDaysInclusive(departureDate, returnDate);
+    }
+
+    const notes = input.notes ? z.string().trim().max(1000).parse(input.notes) : null;
     const entitlements = (await this.resolveUserEntitlements(actingUserId)).entitlements;
 
     try {
@@ -557,22 +1214,54 @@ export class PostgresCommercialRepository {
       }
 
       const now = this.nowDate();
-      const [created] = await this.db
-        .insert(savedTrips)
-        .values({
-          tripId: crypto.randomUUID(),
-          userId: actingUserId,
-          title,
-          passportCode,
-          residenceCode,
-          destinationCodes,
-          plannedStayDays: input.plannedStayDays ?? null,
-          departureWindowStart: input.departureWindowStart ?? null,
-          notes: input.notes ?? null,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .returning();
+      const tripId = crypto.randomUUID();
+      const created = await this.db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(savedTrips)
+          .values({
+            tripId,
+            userId: actingUserId,
+            title,
+            originCode,
+            passportCode: resolvedPassportCode,
+            residenceCode,
+            destinationCodes,
+            travellerProfileIds,
+            plannedStayDays,
+            departureWindowStart: input.departureWindowStart ?? departureDate ?? null,
+            departureDate,
+            returnDate,
+            notes,
+            lastEvaluatedAt: input.savedEligibilitySnapshot
+              ? new Date(input.savedEligibilitySnapshot.evaluatedAt)
+              : null,
+            lastDatasetVersion: input.savedEligibilitySnapshot?.datasetVersion ?? null,
+            savedEligibilitySnapshotJson: input.savedEligibilitySnapshot ?? null,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+
+        for (const profileId of travellerProfileIds) {
+          await tx
+            .insert(savedTripTravellers)
+            .values({ tripId, profileId, createdAt: now })
+            .onConflictDoNothing();
+        }
+        for (let idx = 0; idx < destinationCodes.length; idx++) {
+          await tx
+            .insert(savedTripDestinations)
+            .values({
+              tripId,
+              destinationCode: destinationCodes[idx],
+              sortOrder: idx,
+              createdAt: now,
+            })
+            .onConflictDoNothing();
+        }
+
+        return row;
+      });
 
       await this.recordAudit({
         actorType: 'user',
@@ -580,7 +1269,10 @@ export class PostgresCommercialRepository {
         action: 'trip.saved',
         targetType: 'saved_trip',
         targetId: created.tripId,
-        metadata: { destinationCount: destinationCodes.length },
+        metadata: {
+          destinationCount: destinationCodes.length,
+          travellerCount: travellerProfileIds.length,
+        },
       });
 
       return this.toTripRecord(created);
@@ -596,7 +1288,7 @@ export class PostgresCommercialRepository {
         .select()
         .from(savedTrips)
         .where(eq(savedTrips.userId, actingUserId))
-        .orderBy(desc(savedTrips.createdAt));
+        .orderBy(sql`${savedTrips.departureDate} ASC NULLS LAST`, desc(savedTrips.createdAt));
       return rows.map((r) => this.toTripRecord(r));
     } catch (error) {
       this.wrapDbError('listSavedTripsForUser', error);
@@ -623,6 +1315,203 @@ export class PostgresCommercialRepository {
     }
   }
 
+  async updateSavedTripForUser(
+    actingUserId: string,
+    tripId: string,
+    patch: {
+      title?: string;
+      originCode?: string | null;
+      passportCode?: string;
+      residenceCode?: string | null;
+      destinationCodes?: string[];
+      travellerProfileIds?: string[];
+      plannedStayDays?: number | null;
+      departureWindowStart?: string | null;
+      departureDate?: string | null;
+      returnDate?: string | null;
+      notes?: string | null;
+    }
+  ): Promise<SavedTripRecord> {
+    const existing = await this.getSavedTripByIdForUser(actingUserId, tripId);
+    assertNoSensitivePii(patch, 'updateSavedTrip');
+
+    const title =
+      patch.title !== undefined ? z.string().trim().min(1).max(120).parse(patch.title) : existing.title;
+    const originCode =
+      patch.originCode !== undefined
+        ? patch.originCode
+          ? IsoCountryCodeSchema.parse(patch.originCode)
+          : null
+        : existing.originCode;
+    const destinationCodes =
+      patch.destinationCodes !== undefined
+        ? Array.from(new Set(z.array(IsoCountryCodeSchema).min(1).max(50).parse(patch.destinationCodes)))
+        : existing.destinationCodes;
+
+    const travellerProfileIds =
+      patch.travellerProfileIds !== undefined
+        ? Array.from(new Set(patch.travellerProfileIds))
+        : existing.travellerProfileIds;
+    const attachedProfiles = await this.validateTripTravellerIds(actingUserId, travellerProfileIds);
+
+    const passportCode = patch.passportCode
+      ? IsoCountryCodeSchema.parse(patch.passportCode)
+      : attachedProfiles[0]?.citizenshipCode ?? existing.passportCode;
+    const residenceCode =
+      patch.residenceCode !== undefined
+        ? patch.residenceCode
+          ? IsoCountryCodeSchema.parse(patch.residenceCode)
+          : null
+        : existing.residenceCode;
+
+    const departureDate =
+      patch.departureDate !== undefined
+        ? patch.departureDate
+          ? IsoDateSchema.parse(patch.departureDate)
+          : null
+        : existing.departureDate;
+    const returnDate =
+      patch.returnDate !== undefined
+        ? patch.returnDate
+          ? IsoDateSchema.parse(patch.returnDate)
+          : null
+        : existing.returnDate;
+    if (departureDate && returnDate && returnDate < departureDate) {
+      throw new CommercialValidationError('returnDate must be on or after departureDate.');
+    }
+
+    let plannedStayDays =
+      patch.plannedStayDays !== undefined
+        ? patch.plannedStayDays !== null
+          ? z.number().int().min(1).max(365).parse(patch.plannedStayDays)
+          : null
+        : existing.plannedStayDays;
+    if (
+      patch.plannedStayDays === undefined &&
+      (patch.departureDate !== undefined || patch.returnDate !== undefined) &&
+      departureDate &&
+      returnDate
+    ) {
+      plannedStayDays = computeStayDaysInclusive(departureDate, returnDate) ?? plannedStayDays;
+    }
+
+    const notes =
+      patch.notes !== undefined
+        ? patch.notes
+          ? z.string().trim().max(1000).parse(patch.notes)
+          : null
+        : existing.notes;
+    const now = this.nowDate();
+
+    try {
+      const updated = await this.db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(savedTrips)
+          .set({
+            title,
+            originCode,
+            passportCode,
+            residenceCode,
+            destinationCodes,
+            travellerProfileIds,
+            plannedStayDays,
+            departureWindowStart:
+              patch.departureWindowStart !== undefined
+                ? patch.departureWindowStart
+                : (departureDate ?? existing.departureWindowStart),
+            departureDate,
+            returnDate,
+            notes,
+            updatedAt: now,
+          })
+          .where(and(eq(savedTrips.tripId, tripId), eq(savedTrips.userId, actingUserId)))
+          .returning();
+
+        if (patch.travellerProfileIds !== undefined) {
+          await tx.delete(savedTripTravellers).where(eq(savedTripTravellers.tripId, tripId));
+          for (const profileId of travellerProfileIds) {
+            await tx
+              .insert(savedTripTravellers)
+              .values({ tripId, profileId, createdAt: now })
+              .onConflictDoNothing();
+          }
+        }
+
+        if (patch.destinationCodes !== undefined) {
+          await tx.delete(savedTripDestinations).where(eq(savedTripDestinations.tripId, tripId));
+          for (let idx = 0; idx < destinationCodes.length; idx++) {
+            await tx
+              .insert(savedTripDestinations)
+              .values({
+                tripId,
+                destinationCode: destinationCodes[idx],
+                sortOrder: idx,
+                createdAt: now,
+              })
+              .onConflictDoNothing();
+          }
+        }
+
+        return row;
+      });
+
+      await this.recordAudit({
+        actorType: 'user',
+        actorId: actingUserId,
+        action: 'trip.updated',
+        targetType: 'saved_trip',
+        targetId: updated.tripId,
+        metadata: {
+          destinationCount: destinationCodes.length,
+          travellerCount: travellerProfileIds.length,
+        },
+      });
+
+      return this.toTripRecord(updated);
+    } catch (error) {
+      this.wrapDbError('updateSavedTripForUser', error);
+    }
+  }
+
+  async saveTripEligibilitySnapshot(
+    actingUserId: string,
+    tripId: string,
+    snapshot: SavedTripEligibilitySnapshot,
+    changesCount: number
+  ): Promise<SavedTripRecord> {
+    await this.getSavedTripByIdForUser(actingUserId, tripId);
+    const now = this.nowDate();
+    try {
+      const [updated] = await this.db
+        .update(savedTrips)
+        .set({
+          lastEvaluatedAt: new Date(snapshot.evaluatedAt),
+          lastDatasetVersion: snapshot.datasetVersion,
+          savedEligibilitySnapshotJson: snapshot,
+          updatedAt: now,
+        })
+        .where(and(eq(savedTrips.tripId, tripId), eq(savedTrips.userId, actingUserId)))
+        .returning();
+
+      await this.recordAudit({
+        actorType: 'user',
+        actorId: actingUserId,
+        action: 'trip.rechecked',
+        targetType: 'saved_trip',
+        targetId: tripId,
+        metadata: {
+          datasetVersion: snapshot.datasetVersion,
+          travellerCount: snapshot.byTraveller.length,
+          changesCount,
+        },
+      });
+
+      return this.toTripRecord(updated);
+    } catch (error) {
+      this.wrapDbError('saveTripEligibilitySnapshot', error);
+    }
+  }
+
   async deleteSavedTripForUser(actingUserId: string, tripId: string): Promise<void> {
     const trip = await this.getSavedTripByIdForUser(actingUserId, tripId);
     try {
@@ -646,12 +1535,20 @@ export class PostgresCommercialRepository {
       tripId: row.tripId,
       userId: row.userId,
       title: row.title,
+      originCode: row.originCode ?? null,
       passportCode: row.passportCode,
       residenceCode: row.residenceCode,
       destinationCodes: row.destinationCodes,
+      travellerProfileIds: Array.isArray(row.travellerProfileIds) ? row.travellerProfileIds : [],
       plannedStayDays: row.plannedStayDays,
       departureWindowStart: row.departureWindowStart,
+      departureDate: row.departureDate ?? null,
+      returnDate: row.returnDate ?? null,
       notes: row.notes,
+      lastEvaluatedAt: row.lastEvaluatedAt ? row.lastEvaluatedAt.toISOString() : null,
+      lastDatasetVersion: row.lastDatasetVersion ?? null,
+      savedEligibilitySnapshot:
+        (row.savedEligibilitySnapshotJson as SavedTripEligibilitySnapshot | null) ?? null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -801,13 +1698,40 @@ export class PostgresCommercialRepository {
 
   /**
    * Deletes user row inside PostgreSQL transaction, validating cascade deletion across
-   * profiles, saved trips, preferences, subscriptions, and B2B clients while preserving
-   * anonymized affiliate click records (user_id SET NULL).
+   * profiles, saved trips, preferences, tokens, and B2B clients while preserving
+   * anonymized affiliate click records (user_id SET NULL) and billing/refund compliance audit trail.
    */
-  async deleteUserAccount(actingUserId: string): Promise<void> {
+  async deleteUserAccount(actingUserId: string): Promise<{ hadActivePaidSubscription: boolean }> {
     await this.getActiveUserById(actingUserId);
     try {
+      const latestSub = await this.getLatestSubscriptionForUser(actingUserId);
+      const hadActivePaidSubscription = Boolean(
+        latestSub &&
+          latestSub.planCode !== 'free' &&
+          latestSub.status === 'active' &&
+          !latestSub.cancelAtPeriodEnd
+      );
+      const now = this.nowDate();
       await this.db.transaction(async (tx) => {
+        if (latestSub) {
+          await tx.insert(commercialAuditLogs).values({
+            auditId: crypto.randomUUID(),
+            actorType: 'system',
+            actorId: 'billing_compliance',
+            action: 'subscription.canceled',
+            targetType: 'subscription',
+            targetId: latestSub.subscriptionId,
+            metadata: {
+              reason: 'account_deleted_by_user',
+              planCode: latestSub.planCode,
+              provider: latestSub.provider,
+              providerCustomerId: latestSub.providerCustomerId,
+              providerSubscriptionId: latestSub.providerSubscriptionId,
+              compliancePreserved: true,
+            },
+            createdAt: now,
+          });
+        }
         await tx.delete(commercialUsers).where(eq(commercialUsers.userId, actingUserId));
         await tx.insert(commercialAuditLogs).values({
           auditId: crypto.randomUUID(),
@@ -816,10 +1740,15 @@ export class PostgresCommercialRepository {
           action: 'user.deleted',
           targetType: 'user',
           targetId: actingUserId,
-          metadata: { hardCascadeDeleted: true },
-          createdAt: this.nowDate(),
+          metadata: {
+            hardCascadeDeleted: true,
+            hadActivePaidSubscription,
+            billingComplianceAuditPreserved: Boolean(latestSub),
+          },
+          createdAt: now,
         });
       });
+      return { hadActivePaidSubscription };
     } catch (error) {
       this.wrapDbError('deleteUserAccount', error);
     }
@@ -1103,6 +2032,82 @@ export class PostgresCommercialRepository {
       });
     } catch (error) {
       this.wrapDbError('upsertSubscriptionFromWebhook', error);
+    }
+  }
+
+  async upsertSubscriptionState(input: {
+    userId: string;
+    planCode: SubscriptionPlanCode;
+    status: SubscriptionStatus;
+    provider?: PaymentProviderName;
+    providerCustomerId?: string | null;
+    providerSubscriptionId?: string | null;
+    currentPeriodStart: Date;
+    currentPeriodEnd: Date;
+    cancelAtPeriodEnd?: boolean;
+    graceUntil?: Date | null;
+    lastInvoiceId?: string | null;
+    refundedAt?: Date | null;
+  }): Promise<SubscriptionRecord> {
+    const now = this.nowDate();
+    try {
+      return await this.db.transaction(async (tx) => {
+        await this.ensurePlanExistsInTx(tx, input.planCode, now);
+        const existing = await tx
+          .select()
+          .from(userSubscriptions)
+          .where(eq(userSubscriptions.userId, input.userId))
+          .orderBy(desc(userSubscriptions.updatedAt))
+          .limit(1);
+
+        let saved: typeof userSubscriptions.$inferSelect;
+        if (existing[0]) {
+          const [updated] = await tx
+            .update(userSubscriptions)
+            .set({
+              planCode: input.planCode,
+              provider: input.provider ?? existing[0].provider,
+              providerCustomerId: input.providerCustomerId ?? existing[0].providerCustomerId,
+              providerSubscriptionId: input.providerSubscriptionId ?? existing[0].providerSubscriptionId,
+              status: input.status,
+              currentPeriodStart: input.currentPeriodStart,
+              currentPeriodEnd: input.currentPeriodEnd,
+              cancelAtPeriodEnd: input.cancelAtPeriodEnd ?? existing[0].cancelAtPeriodEnd,
+              graceUntil: input.graceUntil ?? null,
+              lastInvoiceId: input.lastInvoiceId ?? existing[0].lastInvoiceId,
+              refundedAt: input.refundedAt ?? existing[0].refundedAt,
+              updatedAt: now,
+            })
+            .where(eq(userSubscriptions.subscriptionId, existing[0].subscriptionId))
+            .returning();
+          saved = updated;
+        } else {
+          const [inserted] = await tx
+            .insert(userSubscriptions)
+            .values({
+              subscriptionId: crypto.randomUUID(),
+              userId: input.userId,
+              planCode: input.planCode,
+              provider: input.provider ?? 'stripe',
+              providerCustomerId: input.providerCustomerId ?? null,
+              providerSubscriptionId: input.providerSubscriptionId ?? null,
+              status: input.status,
+              currentPeriodStart: input.currentPeriodStart,
+              currentPeriodEnd: input.currentPeriodEnd,
+              cancelAtPeriodEnd: input.cancelAtPeriodEnd ?? false,
+              graceUntil: input.graceUntil ?? null,
+              lastInvoiceId: input.lastInvoiceId ?? null,
+              refundedAt: input.refundedAt ?? null,
+              createdAt: now,
+              updatedAt: now,
+            })
+            .returning();
+          saved = inserted;
+        }
+        return this.toSubscriptionRecord(saved);
+      });
+    } catch (error) {
+      this.wrapDbError('upsertSubscriptionState', error);
     }
   }
 
@@ -1676,8 +2681,11 @@ export class PostgresCommercialRepository {
       const tables = {
         subscriptionPlans: await this.db.select().from(subscriptionPlans),
         users: await this.db.select().from(commercialUsers),
+        accountTokens: await this.db.select().from(accountTokens),
         travellerProfiles: await this.db.select().from(travellerProfiles),
         savedTrips: await this.db.select().from(savedTrips),
+        savedTripTravellers: await this.db.select().from(savedTripTravellers),
+        savedTripDestinations: await this.db.select().from(savedTripDestinations),
         notificationPreferences: await this.db.select().from(notificationPreferences),
         userSubscriptions: await this.db.select().from(userSubscriptions),
         paymentWebhookEvents: await this.db.select().from(paymentWebhookEvents),
@@ -1694,7 +2702,7 @@ export class PostgresCommercialRepository {
         .digest('hex');
 
       return {
-        schemaVersion: '1.0',
+        schemaVersion: '2.0',
         exportedAt: this.nowDate().toISOString(),
         checksumSha256,
         tables,
@@ -1746,13 +2754,37 @@ export class PostgresCommercialRepository {
         for (const u of snapshot.tables.users) {
           await tx
             .insert(commercialUsers)
-            .values(hydrateDates(u, ['createdAt', 'updatedAt', 'deletedAt']))
+            .values(
+              hydrateDates(u, [
+                'emailVerifiedAt',
+                'lastLoginAt',
+                'sessionRevokedBefore',
+                'createdAt',
+                'updatedAt',
+                'deletedAt',
+              ])
+            )
             .onConflictDoUpdate({
               target: commercialUsers.userId,
-              set: hydrateDates(u, ['createdAt', 'updatedAt', 'deletedAt']),
+              set: hydrateDates(u, [
+                'emailVerifiedAt',
+                'lastLoginAt',
+                'sessionRevokedBefore',
+                'createdAt',
+                'updatedAt',
+                'deletedAt',
+              ]),
             });
         }
         restoredCounts.users = snapshot.tables.users.length;
+
+        for (const tok of snapshot.tables.accountTokens ?? []) {
+          await tx
+            .insert(accountTokens)
+            .values(hydrateDates(tok, ['expiresAt', 'usedAt', 'createdAt']))
+            .onConflictDoNothing();
+        }
+        restoredCounts.accountTokens = snapshot.tables.accountTokens?.length ?? 0;
 
         for (const tp of snapshot.tables.travellerProfiles) {
           await tx
@@ -1768,13 +2800,29 @@ export class PostgresCommercialRepository {
         for (const st of snapshot.tables.savedTrips) {
           await tx
             .insert(savedTrips)
-            .values(hydrateDates(st, ['createdAt', 'updatedAt']))
+            .values(hydrateDates(st, ['lastEvaluatedAt', 'createdAt', 'updatedAt']))
             .onConflictDoUpdate({
               target: savedTrips.tripId,
-              set: hydrateDates(st, ['createdAt', 'updatedAt']),
+              set: hydrateDates(st, ['lastEvaluatedAt', 'createdAt', 'updatedAt']),
             });
         }
         restoredCounts.savedTrips = snapshot.tables.savedTrips.length;
+
+        for (const stt of snapshot.tables.savedTripTravellers ?? []) {
+          await tx
+            .insert(savedTripTravellers)
+            .values(hydrateDates(stt, ['createdAt']))
+            .onConflictDoNothing();
+        }
+        restoredCounts.savedTripTravellers = snapshot.tables.savedTripTravellers?.length ?? 0;
+
+        for (const std of snapshot.tables.savedTripDestinations ?? []) {
+          await tx
+            .insert(savedTripDestinations)
+            .values(hydrateDates(std, ['createdAt']))
+            .onConflictDoNothing();
+        }
+        restoredCounts.savedTripDestinations = snapshot.tables.savedTripDestinations?.length ?? 0;
 
         for (const np of snapshot.tables.notificationPreferences) {
           await tx

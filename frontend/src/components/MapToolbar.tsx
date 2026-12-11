@@ -1,12 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  Compass,
   Globe,
   Map as MapIcon,
-  Minus,
-  Plus,
   Search,
   ShieldCheck,
+  User,
   X,
 } from 'lucide-react';
 import type {
@@ -23,13 +21,12 @@ interface MapToolbarProps {
   projection: ProjectionMode;
   eligibilityResults?: ReadonlyMap<string, EligibilityResult> | null;
   sources?: readonly SourceRegistryRecord[];
+  accountUserLabel?: string | null;
   onChangeProjection: (projection: ProjectionMode) => void;
   onSelectSearchCountry: (country: NormalizedCountryProperties) => void;
   onSelectPassportFromSearch?: (iso2: string) => void;
+  onOpenAccount?: (tab?: 'account' | 'travellers' | 'trips' | 'privacy') => void;
   onOpenGovernance?: () => void;
-  onZoomIn: () => void;
-  onZoomOut: () => void;
-  onResetView: () => void;
 }
 
 export function MapToolbar({
@@ -37,13 +34,12 @@ export function MapToolbar({
   projection,
   eligibilityResults = null,
   sources = [],
+  accountUserLabel = null,
   onChangeProjection,
   onSelectSearchCountry,
   onSelectPassportFromSearch,
+  onOpenAccount,
   onOpenGovernance,
-  onZoomIn,
-  onZoomOut,
-  onResetView,
 }: MapToolbarProps) {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -80,8 +76,82 @@ export function MapToolbar({
   };
 
   return (
-    <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
-      {/* Global Search Box (Destinations, Passports, Eligibility & Sources) */}
+    <div className="pointer-events-auto flex flex-row-reverse flex-wrap items-center justify-end gap-2">
+      {/* 1. User Profile Icon (First on the right) */}
+      {onOpenAccount && (
+        <div className="flex items-center">
+          <button
+            type="button"
+            onClick={() => onOpenAccount('account')}
+            aria-label={accountUserLabel ? `Account & Trips: ${accountUserLabel}` : 'Sign in, saved trips and account'}
+            title={accountUserLabel ? `Signed in as ${accountUserLabel}` : 'Sign in / Saved Trips'}
+            className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200/90 bg-white/95 text-slate-700 shadow-md shadow-slate-950/15 backdrop-blur-md transition-transform hover:scale-105 hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          >
+            {accountUserLabel ? (
+              <span className="text-xs font-semibold uppercase text-blue-700">
+                {accountUserLabel.trim().charAt(0)}
+              </span>
+            ) : (
+              <User className="h-4 w-4 text-slate-600" aria-hidden="true" />
+            )}
+            {accountUserLabel && (
+              <span
+                className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500"
+                aria-hidden="true"
+              />
+            )}
+          </button>
+        </div>
+      )}
+
+      {/* 2. Data Governance / Admin Review Entry */}
+      {onOpenGovernance && (
+        <button
+          type="button"
+          onClick={onOpenGovernance}
+          aria-label="Open data governance and admin review"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-md shadow-slate-950/15 backdrop-blur-md hover:bg-slate-50 hover:text-slate-950"
+        >
+          <ShieldCheck className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+          <span className="hidden lg:inline">Governance</span>
+        </button>
+      )}
+
+      {/* 3. Projection Switcher (Mercator default vs 3D Globe) */}
+      <div
+        role="group"
+        aria-label="Map projection mode"
+        className="flex items-center rounded-xl border border-slate-200/90 bg-white/95 p-1 shadow-md shadow-slate-950/15 backdrop-blur-md"
+      >
+        <button
+          type="button"
+          onClick={() => onChangeProjection('mercator')}
+          aria-pressed={projection === 'mercator'}
+          className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+            projection === 'mercator'
+              ? 'bg-slate-900 text-white'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
+          Mercator
+        </button>
+        <button
+          type="button"
+          onClick={() => onChangeProjection('globe')}
+          aria-pressed={projection === 'globe'}
+          className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+            projection === 'globe'
+              ? 'bg-slate-900 text-white'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+          Globe
+        </button>
+      </div>
+
+      {/* 4. Global Search Box (Destinations, Passports, Eligibility & Sources) */}
       <div className="relative w-full min-w-[200px] sm:w-[290px]">
         <div className="relative flex items-center">
           <Search
@@ -205,86 +275,6 @@ export function MapToolbar({
             )}
           </ul>
         )}
-      </div>
-
-      {/* Projection Switcher (Mercator default vs 3D Globe) */}
-      <div
-        role="group"
-        aria-label="Map projection mode"
-        className="flex items-center rounded-xl border border-slate-200/90 bg-white/95 p-1 shadow-md shadow-slate-950/15 backdrop-blur-md"
-      >
-        <button
-          type="button"
-          onClick={() => onChangeProjection('mercator')}
-          aria-pressed={projection === 'mercator'}
-          className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
-            projection === 'mercator'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
-          Mercator
-        </button>
-        <button
-          type="button"
-          onClick={() => onChangeProjection('globe')}
-          aria-pressed={projection === 'globe'}
-          className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
-            projection === 'globe'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-          Globe
-        </button>
-      </div>
-
-      {/* Data Governance / Admin Review Entry */}
-      {onOpenGovernance && (
-        <button
-          type="button"
-          onClick={onOpenGovernance}
-          aria-label="Open data governance and admin review"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-md shadow-slate-950/15 backdrop-blur-md hover:bg-slate-50 hover:text-slate-950"
-        >
-          <ShieldCheck className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
-          <span className="hidden lg:inline">Governance</span>
-        </button>
-      )}
-
-      {/* Zoom & Reset Controls */}
-      <div
-        role="group"
-        aria-label="Map zoom controls"
-        className="hidden items-center overflow-hidden rounded-xl border border-slate-200/90 bg-white/95 shadow-md shadow-slate-950/15 backdrop-blur-md sm:flex"
-      >
-        <button
-          type="button"
-          onClick={onZoomIn}
-          aria-label="Zoom in"
-          className="flex h-10 w-10 items-center justify-center border-r border-slate-200/80 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={onZoomOut}
-          aria-label="Zoom out"
-          className="flex h-10 w-10 items-center justify-center border-r border-slate-200/80 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
-        >
-          <Minus className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={onResetView}
-          aria-label="Reset world map view"
-          title="Reset world view"
-          className="flex h-10 w-10 items-center justify-center text-slate-700 hover:bg-slate-100 hover:text-slate-950"
-        >
-          <Compass className="h-4 w-4" aria-hidden="true" />
-        </button>
       </div>
     </div>
   );

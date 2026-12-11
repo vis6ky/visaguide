@@ -47,10 +47,19 @@ export type B2BApiScope =
 
 export type CommercialAuditAction =
   | 'user.registered'
+  | 'user.logged_in'
+  | 'user.logged_out'
+  | 'user.profile_updated'
+  | 'user.email_verified'
+  | 'user.password_reset_requested'
+  | 'user.password_reset_completed'
   | 'user.exported'
   | 'user.deleted'
   | 'profile.saved'
+  | 'profile.deleted'
   | 'trip.saved'
+  | 'trip.updated'
+  | 'trip.rechecked'
   | 'trip.deleted'
   | 'notifications.updated'
   | 'subscription.updated'
@@ -68,6 +77,13 @@ export type CommercialAuditAction =
   | 'b2b.key_revoked'
   | 'b2b.quota_exceeded'
   | 'b2b.unauthorized_scope_blocked';
+
+export type TravellerRelationship = 'self' | 'spouse' | 'child' | 'other';
+
+export interface TravellerDefaultPreferences {
+  notes?: string | null;
+  defaultStayDays?: number | null;
+}
 
 export interface PlanEntitlements {
   planCode: SubscriptionPlanCode;
@@ -132,6 +148,14 @@ export const SUBSCRIPTION_PLAN_CATALOG: Record<SubscriptionPlanCode, PlanEntitle
 export interface CommercialUserRecord {
   userId: string;
   email: string;
+  displayName?: string | null;
+  preferredCurrency?: string;
+  defaultPurposeOfTravel?: TravelPurposeScope;
+  defaultPassportCode?: string | null;
+  defaultResidenceCode?: string | null;
+  emailVerified?: boolean;
+  emailVerifiedAt?: string | null;
+  lastLoginAt?: string | null;
   role: CommercialActorRole;
   accountStatus: 'active' | 'deleted';
   createdAt: string;
@@ -143,28 +167,94 @@ export interface TravellerProfileRecord {
   profileId: string;
   userId: string;
   label: string;
+  relationship: TravellerRelationship;
   citizenshipCode: string;
   passportValidity?: PassportValidityProfile | null;
   residenceCode?: string | null;
   residencePermit?: ResidencePermitProfile | null;
   additionalDocuments: AdditionalTravelDocument[];
   purposeOfTravel: TravelPurposeScope;
+  preferredCurrency: string;
+  isPrimary: boolean;
+  defaultPreferences: TravellerDefaultPreferences;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SavedTripDestinationSnapshot {
+  destinationCode: string;
+  category: VisaCategory;
+  confidenceStatus: string;
+  freshnessStatus: string;
+  maxStayDays: number | null;
+  eligibilityBasis: string;
+  appliedBenefitLayer: string;
+  qualifyingDocumentLabel: string | null;
+  stayPeriodNotes: string | null;
+  unknownReason?: string | null;
+  unknownExplanation?: string | null;
+  sources: Array<{
+    sourceId: string;
+    sourceName: string;
+    url: string;
+    tier: number;
+  }>;
+}
+
+export interface SavedTripTravellerEvaluation {
+  profileId: string;
+  label: string;
+  relationship: TravellerRelationship;
+  citizenshipCode: string;
+  residenceCode: string | null;
+  purposeOfTravel: TravelPurposeScope;
+  results: SavedTripDestinationSnapshot[];
+}
+
+export interface SavedTripEligibilitySnapshot {
+  evaluatedAt: string;
+  datasetVersion: string;
+  byTraveller: SavedTripTravellerEvaluation[];
+}
+
+export interface SavedTripCategoryChange {
+  profileId: string;
+  travellerLabel: string;
+  destinationCode: string;
+  previousCategory: VisaCategory | null;
+  currentCategory: VisaCategory;
+  previousMaxStayDays: number | null;
+  currentMaxStayDays: number | null;
+  previousConfidenceStatus: string | null;
+  currentConfidenceStatus: string;
 }
 
 export interface SavedTripRecord {
   tripId: string;
   userId: string;
   title: string;
+  originCode: string | null;
   passportCode: string;
   residenceCode: string | null;
   destinationCodes: string[];
+  travellerProfileIds: string[];
   plannedStayDays: number | null;
   departureWindowStart: string | null;
+  departureDate: string | null;
+  returnDate: string | null;
   notes: string | null;
+  lastEvaluatedAt: string | null;
+  lastDatasetVersion: string | null;
+  savedEligibilitySnapshot: SavedTripEligibilitySnapshot | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SavedTripRecheckResponse {
+  trip: SavedTripRecord;
+  snapshot: SavedTripEligibilitySnapshot;
+  previousSnapshot: SavedTripEligibilitySnapshot | null;
+  changesDetected: SavedTripCategoryChange[];
 }
 
 export interface NotificationPreferenceRecord {
