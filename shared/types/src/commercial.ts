@@ -4,7 +4,7 @@ import type {
   ResidencePermitProfile,
   TravelPurposeScope,
   VisaCategory,
-} from './eligibility';
+} from './eligibility.js';
 
 export type CommercialActorRole = 'user' | 'b2b_customer';
 

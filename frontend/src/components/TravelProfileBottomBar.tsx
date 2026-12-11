@@ -318,7 +318,7 @@ export function TravelProfileBottomBar({
                 ...(profile.passportValidity ?? {}),
                 documentValidityMode: nextMode,
               });
-              if (nextMode === 'custom_expiry') setShowCustomExpiryFields(true);
+              setShowCustomExpiryFields(nextMode === 'custom_expiry');
             }}
             className="min-h-[38px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >

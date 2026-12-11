@@ -12,7 +12,7 @@ import type {
   RuleSourceType,
   SourceTier,
   VisaCategory,
-} from './eligibility';
+} from './eligibility.js';
 
 export type UpdateCadence = 'daily' | 'weekly' | 'monthly';
 

@@ -699,6 +699,7 @@ export function TravelProfilePanel({
                 ...(profile.passportValidity ?? {}),
                 documentValidityMode: 'assume_6_months',
               });
+              setShowCustomExpiryFields(false);
             }}
             className={`rounded-md py-1.5 px-2 text-center font-medium transition-colors ${
               (profile.passportValidity?.documentValidityMode ?? 'assume_6_months') === 'assume_6_months'

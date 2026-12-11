@@ -19,7 +19,7 @@ import type {
   RuleSourceType,
   TravelPurposeScope,
   VisaCategory,
-} from './eligibility';
+} from './eligibility.js';
 import type {
   DatasetGovernanceManifest,
   GlobalCoverageDashboard,
@@ -34,8 +34,8 @@ import type {
   SourceHealthStatus,
   SourceRegistryRecord,
   UpdateCadence,
-} from './governance';
-import type { SourceTier } from './eligibility';
+} from './governance.js';
+import type { SourceTier } from './eligibility.js';
 
 export interface ApiErrorResponse {
   error: string;

@@ -19,8 +19,10 @@ import { AdminGovernanceModal } from '../src/components/AdminGovernanceModal';
 import { CategoryLegend } from '../src/components/CategoryLegend';
 import { CountryDetailPanel } from '../src/components/CountryDetailPanel';
 import { MapToolbar } from '../src/components/MapToolbar';
+import { TravelProfilePanel } from '../src/components/TravelProfilePanel';
 import { parseGeospatialData } from '../src/lib/geo/loadBoundaries';
 import type { VisaguideApiClient } from '../src/services/apiClient';
+import type { TravelProfileSelection } from '../src/types/map';
 
 const PUBLIC_DATA_DIR = path.resolve(import.meta.dirname, '..', 'public', 'data');
 const countriesGeo = JSON.parse(
@@ -631,5 +633,95 @@ describe('Frontend UI Components — Legend, Detail Panel, Toolbar & Governance 
     await waitFor(() => {
       expect(screen.getByText(/Registered source src_sg_ica_ui_test/i)).toBeInTheDocument();
     });
+  });
+
+  it('shows optional passport expiry input when Custom Expiry is selected and hides it again when returning to Assume 6 Months', () => {
+    let currentProfile: TravelProfileSelection = {
+      citizenshipIso2: 'IN',
+      residenceIso2: null,
+      residencePermit: null,
+      passportValidity: {
+        documentValidityMode: 'assume_6_months',
+        expiryDate: null,
+      },
+      additionalDocuments: [],
+      purposeOfTravel: 'short_term_tourism_visitor',
+      plannedStayDays: null,
+    };
+
+    const { rerender } = render(
+      <TravelProfilePanel
+        catalog={geoData.catalog}
+        profile={currentProfile}
+        overlayMode="engine"
+        isMobileOpen={true}
+        onSetMobileOpen={vi.fn()}
+        onChangeCitizenship={vi.fn()}
+        onChangeResidence={vi.fn()}
+        onChangePassportValidity={(nextValidity) => {
+          currentProfile = {
+            ...currentProfile,
+            passportValidity: nextValidity,
+          };
+        }}
+        onAddAdditionalDocument={vi.fn()}
+        onRemoveAdditionalDocument={vi.fn()}
+        onChangeOverlayMode={vi.fn()}
+        onResetProfile={vi.fn()}
+      />
+    );
+
+    // Hidden initially on Assume 6 Months
+    expect(screen.queryByLabelText(/Passport Expiry Date/i)).not.toBeInTheDocument();
+
+    // Selecting Custom Expiry shows the passport expiry input
+    fireEvent.click(screen.getByRole('button', { name: 'Custom Expiry' }));
+    rerender(
+      <TravelProfilePanel
+        catalog={geoData.catalog}
+        profile={currentProfile}
+        overlayMode="engine"
+        isMobileOpen={true}
+        onSetMobileOpen={vi.fn()}
+        onChangeCitizenship={vi.fn()}
+        onChangeResidence={vi.fn()}
+        onChangePassportValidity={(nextValidity) => {
+          currentProfile = {
+            ...currentProfile,
+            passportValidity: nextValidity,
+          };
+        }}
+        onAddAdditionalDocument={vi.fn()}
+        onRemoveAdditionalDocument={vi.fn()}
+        onChangeOverlayMode={vi.fn()}
+        onResetProfile={vi.fn()}
+      />
+    );
+    expect(screen.getByLabelText(/Passport Expiry Date/i)).toBeInTheDocument();
+
+    // Returning back to Assume 6 Months hides it again
+    fireEvent.click(screen.getByRole('button', { name: 'Assume 6 Months' }));
+    rerender(
+      <TravelProfilePanel
+        catalog={geoData.catalog}
+        profile={currentProfile}
+        overlayMode="engine"
+        isMobileOpen={true}
+        onSetMobileOpen={vi.fn()}
+        onChangeCitizenship={vi.fn()}
+        onChangeResidence={vi.fn()}
+        onChangePassportValidity={(nextValidity) => {
+          currentProfile = {
+            ...currentProfile,
+            passportValidity: nextValidity,
+          };
+        }}
+        onAddAdditionalDocument={vi.fn()}
+        onRemoveAdditionalDocument={vi.fn()}
+        onChangeOverlayMode={vi.fn()}
+        onResetProfile={vi.fn()}
+      />
+    );
+    expect(screen.queryByLabelText(/Passport Expiry Date/i)).not.toBeInTheDocument();
   });
 });
