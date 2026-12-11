@@ -42,7 +42,10 @@ export async function startServer() {
 
   const port = Number(process.env.PORT) || 3001;
   const httpServer = http.createServer(app);
-  const schedulerHandle = startMonitoringScheduler(store);
+  const schedulerHandle = startMonitoringScheduler(
+    store,
+    app.locals.notificationService ?? null
+  );
 
   const shutdown = () => {
     schedulerHandle?.stop();

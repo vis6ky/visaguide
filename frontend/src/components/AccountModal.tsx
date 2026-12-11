@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
   Calendar,
+  CheckCheck,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -20,12 +22,19 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  AffiliateOfferView,
+  AffiliateProductCategory,
   CommercialUserRecord,
+  ExpiryDocumentKind,
+  ExpiryReminderRecord,
+  NotificationCategory,
+  NotificationPreferenceRecord,
   ResolvedUserEntitlements,
   SavedTripCategoryChange,
   SavedTripRecord,
   TravellerProfileRecord,
   TravellerRelationship,
+  UserNotificationRecord,
 } from '@visaguide/shared-types';
 import { isFirebaseAuthConfigured, signInWithGooglePopup, signOutFirebaseSession } from '../lib/firebaseAuth';
 import type { NormalizedCountryProperties } from '../lib/geo/normalizeCountry';
@@ -35,11 +44,17 @@ import {
   VisaguideApiClient,
   apiClient as defaultApiClient,
   type AccountAuthSessionPayload,
+  type NotificationEmailProviderStatusView,
 } from '../services/apiClient';
 import type { TravelProfileSelection } from '../types/map';
 
 export type AccountAuthMode = 'login' | 'register' | 'recovery';
-export type AccountWorkspaceTab = 'account' | 'travellers' | 'trips' | 'privacy';
+export type AccountWorkspaceTab =
+  | 'account'
+  | 'travellers'
+  | 'trips'
+  | 'notifications'
+  | 'privacy';
 
 export interface AccountModalProps {
   isOpen: boolean;
@@ -54,6 +69,8 @@ export interface AccountModalProps {
   onSessionChange?: (session: AccountAuthSessionPayload | null) => void;
   onUserUpdated?: (user: CommercialUserRecord) => void;
   onApplyTravellerToMap?: (profile: TravellerProfileRecord) => void;
+  onSelectDestinationFromNotification?: (destinationCode: string) => void;
+  onNotificationsChanged?: () => void;
   onClose: () => void;
 }
 
@@ -64,6 +81,16 @@ const RELATIONSHIP_LABELS: Record<TravellerRelationship, string> = {
   spouse: 'Spouse / Partner',
   child: 'Child / Dependent',
   other: 'Family / Other',
+};
+
+const AFFILIATE_CATEGORY_LABELS: Record<AffiliateProductCategory, string> = {
+  flights: 'Flights',
+  hotels: 'Hotels',
+  travel_insurance: 'Travel Insurance',
+  esim: 'eSIM',
+  airport_transfer: 'Airport Transfers',
+  activities: 'Activities & Experiences',
+  evisa_service: 'Visa Assistance',
 };
 
 function formatCategoryBadge(category: string): { label: string; color: string; symbol: string } {
@@ -87,6 +114,8 @@ export function AccountModal({
   onSessionChange,
   onUserUpdated,
   onApplyTravellerToMap,
+  onSelectDestinationFromNotification,
+  onNotificationsChanged,
   onClose,
 }: AccountModalProps) {
   const [internalToken, setInternalToken] = useState<string | null>(null);
@@ -185,9 +214,53 @@ export function AccountModal({
   const [changesByTripId, setChangesByTripId] = useState<
     Record<string, SavedTripCategoryChange[]>
   >({});
+  const [tripPartnerOffersByTripId, setTripPartnerOffersByTripId] = useState<
+    Record<string, Array<{ destinationCode: string; offer: AffiliateOfferView }>>
+  >({});
+  const [tripPartnerDisclosure, setTripPartnerDisclosure] = useState<string>(
+    'Optional third-party travel partner links. Visaguide may earn a commission on qualifying external referrals. Partner offers never influence visa eligibility.'
+  );
+  const [tripPartnerConsentGranted, setTripPartnerConsentGranted] = useState(false);
 
   // Privacy / Deletion confirmation
   const [deleteConfirmEmail, setDeleteConfirmEmail] = useState('');
+
+  // Phase 5 Notification Centre, Preferences & Voluntary Expiry Reminders
+  const [notifications, setNotifications] = useState<UserNotificationRecord[]>([]);
+  const [notificationsTotal, setNotificationsTotal] = useState(0);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
+  const [notifCategoryFilter, setNotifCategoryFilter] = useState<'all' | NotificationCategory>('all');
+  const [notifUnreadOnly, setNotifUnreadOnly] = useState(false);
+  const [notifOffset, setNotifOffset] = useState(0);
+  const [loadingNotifications, setLoadingNotifications] = useState(false);
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPreferenceRecord | null>(null);
+  const [emailProviderStatus, setEmailProviderStatus] =
+    useState<NotificationEmailProviderStatusView | null>(null);
+  const [expiryReminders, setExpiryReminders] = useState<ExpiryReminderRecord[]>([]);
+
+  // Notification preference inputs
+  const [prefInAppEnabled, setPrefInAppEnabled] = useState(true);
+  const [prefEmailEnabled, setPrefEmailEnabled] = useState(false);
+  const [prefRuleChangeAlerts, setPrefRuleChangeAlerts] = useState(true);
+  const [prefSavedTripAlerts, setPrefSavedTripAlerts] = useState(true);
+  const [prefTripReminders, setPrefTripReminders] = useState(true);
+  const [prefPassportExpiryReminders, setPrefPassportExpiryReminders] = useState(true);
+  const [prefVisaExpiryReminders, setPrefVisaExpiryReminders] = useState(true);
+  const [prefTripReminderDaysInput, setPrefTripReminderDaysInput] = useState('30, 14, 7, 3, 1');
+  const [prefExpiryReminderDaysInput, setPrefExpiryReminderDaysInput] = useState('180, 90, 60, 30');
+  const [prefTimezone, setPrefTimezone] = useState('UTC');
+  const [prefQuietHoursEnabled, setPrefQuietHoursEnabled] = useState(false);
+  const [prefQuietHoursStart, setPrefQuietHoursStart] = useState('22:00');
+  const [prefQuietHoursEnd, setPrefQuietHoursEnd] = useState('07:00');
+
+  // Voluntary Expiry Reminder inputs
+  const [expiryKind, setExpiryKind] = useState<ExpiryDocumentKind>('passport');
+  const [expiryLabel, setExpiryLabel] = useState('');
+  const [expiryCountryCode, setExpiryCountryCode] = useState('');
+  const [expiryDateInput, setExpiryDateInput] = useState('');
+  const [expiryProfileId, setExpiryProfileId] = useState('');
+  const [expiryReminderDaysInput, setExpiryReminderDaysInput] = useState('180, 90, 60, 30');
+  const [expiryNotes, setExpiryNotes] = useState('');
 
   const selectablePassports = useMemo(
     () =>
@@ -269,6 +342,14 @@ export function AccountModal({
         if (selectedMapDestinationCode && tripDestinationCodes.length === 0) {
           setTripDestinationCodes([selectedMapDestinationCode]);
         }
+        if (typeof apiClient?.getUnreadNotificationCount === 'function') {
+          try {
+            const countRes = await apiClient.getUnreadNotificationCount(activeToken);
+            setUnreadNotificationsCount(countRes.unreadCount ?? 0);
+          } catch {
+            // Non-blocking unread badge check
+          }
+        }
       } catch (err) {
         const message =
           err instanceof ApiError
@@ -296,11 +377,116 @@ export function AccountModal({
     ]
   );
 
+  const syncNotificationPrefsInputs = useCallback((prefs: NotificationPreferenceRecord) => {
+    setNotifPrefs(prefs);
+    setPrefInAppEnabled(prefs.inAppEnabled);
+    setPrefEmailEnabled(prefs.emailEnabled);
+    setPrefRuleChangeAlerts(prefs.ruleChangeAlertsEnabled);
+    setPrefSavedTripAlerts(prefs.savedTripAlertsEnabled);
+    setPrefTripReminders(prefs.tripRemindersEnabled);
+    setPrefPassportExpiryReminders(prefs.passportExpiryRemindersEnabled);
+    setPrefVisaExpiryReminders(prefs.visaExpiryRemindersEnabled);
+    setPrefTripReminderDaysInput((prefs.tripReminderDays ?? [30, 14, 7, 3, 1]).join(', '));
+    setPrefExpiryReminderDaysInput((prefs.expiryReminderDays ?? [180, 90, 60, 30]).join(', '));
+    setPrefTimezone(prefs.timezone || 'UTC');
+    setPrefQuietHoursEnabled(Boolean(prefs.quietHoursEnabled));
+    setPrefQuietHoursStart(prefs.quietHoursStart ?? '22:00');
+    setPrefQuietHoursEnd(prefs.quietHoursEnd ?? '07:00');
+  }, []);
+
+  const loadNotificationWorkspace = useCallback(
+    async (activeToken: string, offsetOverride?: number) => {
+      if (typeof apiClient?.listNotifications !== 'function') return;
+      setLoadingNotifications(true);
+      try {
+        const targetOffset = offsetOverride ?? notifOffset;
+        const [listRes, prefsRes, expiryRes] = await Promise.all([
+          apiClient.listNotifications(activeToken, {
+            category: notifCategoryFilter === 'all' ? null : notifCategoryFilter,
+            unreadOnly: notifUnreadOnly,
+            limit: 10,
+            offset: targetOffset,
+          }),
+          apiClient.getNotificationPreferences(activeToken),
+          apiClient.listExpiryReminders(activeToken),
+        ]);
+        setNotifications(listRes.notifications);
+        setNotificationsTotal(listRes.total);
+        setUnreadNotificationsCount(listRes.unreadCount);
+        setEmailProviderStatus(prefsRes.emailProviderStatus);
+        syncNotificationPrefsInputs(prefsRes.preferences);
+        setExpiryReminders(expiryRes.reminders);
+      } catch (err) {
+        setWorkspaceError(
+          err instanceof Error ? err.message : 'Unable to load notifications.'
+        );
+      } finally {
+        setLoadingNotifications(false);
+      }
+    },
+    [
+      apiClient,
+      notifCategoryFilter,
+      notifOffset,
+      notifUnreadOnly,
+      syncNotificationPrefsInputs,
+    ]
+  );
+
   useEffect(() => {
     if (isOpen && token) {
       void loadWorkspaceData(token);
     }
   }, [isOpen, token, loadWorkspaceData]);
+
+  useEffect(() => {
+    if (isOpen && token && activeTab === 'notifications') {
+      void loadNotificationWorkspace(token);
+    }
+  }, [isOpen, token, activeTab, loadNotificationWorkspace]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (
+      !isOpen ||
+      activeTab !== 'trips' ||
+      !expandedTripId ||
+      typeof apiClient?.getAffiliateRecommendations !== 'function'
+    ) {
+      return;
+    }
+    const targetTrip = trips.find((t) => t.tripId === expandedTripId);
+    if (!targetTrip || targetTrip.destinationCodes.length === 0) return;
+
+    const uniqueDests = Array.from(new Set(targetTrip.destinationCodes)).slice(0, 6);
+    void Promise.all(
+      uniqueDests.map(async (destCode) => {
+        try {
+          const res = await apiClient.getAffiliateRecommendations({ destinationCode: destCode });
+          if (res.disclosureNotice && !cancelled) {
+            setTripPartnerDisclosure(res.disclosureNotice);
+          }
+          return (res.recommendations ?? res.offers ?? []).map((offer) => ({
+            destinationCode: destCode,
+            offer,
+          }));
+        } catch {
+          return [];
+        }
+      })
+    ).then((nested) => {
+      if (cancelled) return;
+      const flat = nested.flat();
+      setTripPartnerOffersByTripId((prev) => ({
+        ...prev,
+        [expandedTripId]: flat,
+      }));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, activeTab, expandedTripId, trips, apiClient]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -718,6 +904,187 @@ export function AccountModal({
       setWorkspaceNotice('Saved trip deleted.');
     } catch (err) {
       setWorkspaceError(err instanceof Error ? err.message : 'Unable to delete trip.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleToggleTripStatus = async (trip: SavedTripRecord) => {
+    if (!token) return;
+    const nextStatus = trip.tripStatus === 'cancelled' ? 'active' : 'cancelled';
+    setActionBusy(true);
+    setWorkspaceError(null);
+    setWorkspaceNotice(null);
+    try {
+      const res = await apiClient.updateTrip(token, trip.tripId, {
+        tripStatus: nextStatus,
+      });
+      setTrips((prev) => prev.map((t) => (t.tripId === trip.tripId ? res.trip : t)));
+      setWorkspaceNotice(
+        nextStatus === 'cancelled'
+          ? `Trip "${trip.title}" marked cancelled (upcoming reminders paused).`
+          : `Trip "${trip.title}" reactivated.`
+      );
+    } catch (err) {
+      setWorkspaceError(err instanceof Error ? err.message : 'Unable to update trip status.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const parseDaysInput = (raw: string, fallback: number[]): number[] => {
+    const parsed = raw
+      .split(',')
+      .map((s) => Number.parseInt(s.trim(), 10))
+      .filter((n) => Number.isFinite(n) && n >= 0 && n <= 730);
+    return parsed.length > 0 ? Array.from(new Set(parsed)).sort((a, b) => b - a) : fallback;
+  };
+
+  const handleMarkNotificationRead = async (notificationId: string, isRead: boolean) => {
+    if (!token) return;
+    setActionBusy(true);
+    setWorkspaceError(null);
+    try {
+      await apiClient.markNotificationRead(token, notificationId, isRead);
+      await loadNotificationWorkspace(token);
+      onNotificationsChanged?.();
+    } catch (err) {
+      setWorkspaceError(err instanceof Error ? err.message : 'Unable to update notification.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    if (!token) return;
+    setActionBusy(true);
+    setWorkspaceError(null);
+    try {
+      const res = await apiClient.markAllNotificationsRead(token);
+      setWorkspaceNotice(
+        res.updatedCount > 0
+          ? `Marked ${res.updatedCount} notification(s) as read.`
+          : 'All notifications are already read.'
+      );
+      await loadNotificationWorkspace(token);
+      onNotificationsChanged?.();
+    } catch (err) {
+      setWorkspaceError(err instanceof Error ? err.message : 'Unable to mark notifications read.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleDeleteNotification = async (notificationId: string) => {
+    if (!token) return;
+    setActionBusy(true);
+    setWorkspaceError(null);
+    try {
+      await apiClient.deleteNotification(token, notificationId);
+      await loadNotificationWorkspace(token);
+      onNotificationsChanged?.();
+      setWorkspaceNotice('Notification removed.');
+    } catch (err) {
+      setWorkspaceError(err instanceof Error ? err.message : 'Unable to delete notification.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleSaveNotificationPrefs = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    setActionBusy(true);
+    setWorkspaceError(null);
+    setWorkspaceNotice(null);
+    try {
+      const res = await apiClient.updateNotificationPreferences(token, {
+        inAppEnabled: prefInAppEnabled,
+        emailEnabled: prefEmailEnabled,
+        ruleChangeAlertsEnabled: prefRuleChangeAlerts,
+        savedTripAlertsEnabled: prefSavedTripAlerts,
+        tripRemindersEnabled: prefTripReminders,
+        passportExpiryRemindersEnabled: prefPassportExpiryReminders,
+        visaExpiryRemindersEnabled: prefVisaExpiryReminders,
+        tripReminderDays: parseDaysInput(prefTripReminderDaysInput, [30, 14, 7, 3, 1]),
+        expiryReminderDays: parseDaysInput(prefExpiryReminderDaysInput, [180, 90, 60, 30]),
+        timezone: prefTimezone.trim() || 'UTC',
+        quietHoursEnabled: prefQuietHoursEnabled,
+        quietHoursStart: prefQuietHoursEnabled ? prefQuietHoursStart : null,
+        quietHoursEnd: prefQuietHoursEnabled ? prefQuietHoursEnd : null,
+      });
+      syncNotificationPrefsInputs(res.preferences);
+      setWorkspaceNotice('Notification preferences saved.');
+    } catch (err) {
+      setWorkspaceError(
+        err instanceof Error ? err.message : 'Unable to save notification preferences.'
+      );
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleUnsubscribeEmail = async () => {
+    if (!token) return;
+    setActionBusy(true);
+    setWorkspaceError(null);
+    setWorkspaceNotice(null);
+    try {
+      const res = await apiClient.unsubscribeEmailNotifications({ token });
+      syncNotificationPrefsInputs(res.preferences);
+      setWorkspaceNotice('Email notifications unsubscribed. In-app alerts remain active if enabled.');
+    } catch (err) {
+      setWorkspaceError(err instanceof Error ? err.message : 'Unable to unsubscribe.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleSaveExpiryReminder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    setActionBusy(true);
+    setWorkspaceError(null);
+    setWorkspaceNotice(null);
+    try {
+      const res = await apiClient.saveExpiryReminder(token, {
+        documentKind: expiryKind,
+        label: expiryLabel.trim(),
+        countryCode: expiryCountryCode || null,
+        expiryDate: expiryDateInput,
+        profileId: expiryProfileId || null,
+        reminderDays: parseDaysInput(expiryReminderDaysInput, [180, 90, 60, 30]),
+        notes: expiryNotes.trim() || null,
+      });
+      setExpiryReminders((prev) => [...prev, res.reminder]);
+      setExpiryLabel('');
+      setExpiryCountryCode('');
+      setExpiryDateInput('');
+      setExpiryProfileId('');
+      setExpiryNotes('');
+      setWorkspaceNotice(`Voluntary ${res.reminder.documentKind} expiry reminder saved.`);
+    } catch (err) {
+      setWorkspaceError(
+        err instanceof Error ? err.message : 'Unable to save expiry reminder.'
+      );
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleDeleteExpiryReminder = async (expiryId: string) => {
+    if (!token) return;
+    setActionBusy(true);
+    setWorkspaceError(null);
+    setWorkspaceNotice(null);
+    try {
+      await apiClient.deleteExpiryReminder(token, expiryId);
+      setExpiryReminders((prev) => prev.filter((r) => r.expiryId !== expiryId));
+      setWorkspaceNotice('Expiry reminder deleted.');
+    } catch (err) {
+      setWorkspaceError(
+        err instanceof Error ? err.message : 'Unable to delete expiry reminder.'
+      );
     } finally {
       setActionBusy(false);
     }
@@ -1176,6 +1543,23 @@ export function AccountModal({
               </button>
               <button
                 type="button"
+                onClick={() => setActiveTab('notifications')}
+                className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium whitespace-nowrap ${
+                  activeTab === 'notifications'
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-700 hover:bg-slate-200/60'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Notifications & Alerts
+                </span>
+                <span className="font-mono text-[11px] tabular-nums opacity-75">
+                  {unreadNotificationsCount}
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab('privacy')}
                 className={`flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium whitespace-nowrap ${
                   activeTab === 'privacy'
@@ -1619,66 +2003,79 @@ export function AccountModal({
                           >
                             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                               <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <h4 className="text-sm font-semibold text-slate-950">
-                                    {trip.title}
-                                  </h4>
-                                  <span className="font-mono text-xs text-slate-500">
-                                    {trip.originCode ? `${trip.originCode} → ` : ''}
-                                    {trip.destinationCodes.join(', ')}
-                                  </span>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <h4 className="text-sm font-semibold text-slate-950">
+                                      {trip.title}
+                                    </h4>
+                                    {trip.tripStatus === 'cancelled' && (
+                                      <span className="rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                                        Cancelled
+                                      </span>
+                                    )}
+                                    <span className="font-mono text-xs text-slate-500">
+                                      {trip.originCode ? `${trip.originCode} → ` : ''}
+                                      {trip.destinationCodes.join(', ')}
+                                    </span>
+                                  </div>
+                                  <p className="mt-1 text-xs text-slate-600 font-mono tabular-nums">
+                                    {trip.departureDate
+                                      ? `${trip.departureDate}${trip.returnDate ? ` to ${trip.returnDate}` : ''}`
+                                      : 'Flexible dates'}
+                                    {trip.plannedStayDays ? ` · ${trip.plannedStayDays}d stay` : ''}
+                                    {trip.lastDatasetVersion
+                                      ? ` · Dataset ${trip.lastDatasetVersion}`
+                                      : ''}
+                                  </p>
                                 </div>
-                                <p className="mt-1 text-xs text-slate-600 font-mono tabular-nums">
-                                  {trip.departureDate
-                                    ? `${trip.departureDate}${trip.returnDate ? ` to ${trip.returnDate}` : ''}`
-                                    : 'Flexible dates'}
-                                  {trip.plannedStayDays ? ` · ${trip.plannedStayDays}d stay` : ''}
-                                  {trip.lastDatasetVersion
-                                    ? ` · Dataset ${trip.lastDatasetVersion}`
-                                    : ''}
-                                </p>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={recheckBusyId === trip.tripId}
+                                    onClick={() => void handleRecheckTrip(trip.tripId)}
+                                    className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-medium text-blue-800 hover:bg-blue-100 disabled:opacity-60"
+                                  >
+                                    <RefreshCw
+                                      className={`h-3.5 w-3.5 ${recheckBusyId === trip.tripId ? 'animate-spin' : ''}`}
+                                      aria-hidden="true"
+                                    />
+                                    Recheck Eligibility
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedTripId(isExpanded ? null : trip.tripId)
+                                    }
+                                    className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                  >
+                                    {isExpanded ? 'Hide Matrix' : 'View Results'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={actionBusy}
+                                    onClick={() => void handleToggleTripStatus(trip)}
+                                    className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                                  >
+                                    {trip.tripStatus === 'cancelled' ? 'Reactivate' : 'Cancel Trip'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Edit ${trip.title}`}
+                                    onClick={() => startEditTrip(trip)}
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Delete ${trip.title}`}
+                                    disabled={actionBusy}
+                                    onClick={() => void handleDeleteTrip(trip.tripId)}
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </button>
+                                </div>
                               </div>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  disabled={recheckBusyId === trip.tripId}
-                                  onClick={() => void handleRecheckTrip(trip.tripId)}
-                                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-medium text-blue-800 hover:bg-blue-100 disabled:opacity-60"
-                                >
-                                  <RefreshCw
-                                    className={`h-3.5 w-3.5 ${recheckBusyId === trip.tripId ? 'animate-spin' : ''}`}
-                                    aria-hidden="true"
-                                  />
-                                  Recheck Eligibility
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExpandedTripId(isExpanded ? null : trip.tripId)
-                                  }
-                                  className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                                >
-                                  {isExpanded ? 'Hide Matrix' : 'View Results'}
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label={`Edit ${trip.title}`}
-                                  onClick={() => startEditTrip(trip)}
-                                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label={`Delete ${trip.title}`}
-                                  disabled={actionBusy}
-                                  onClick={() => void handleDeleteTrip(trip.tripId)}
-                                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                </button>
-                              </div>
-                            </div>
 
                             {isExpanded && (
                               <div className="border-t border-slate-200 bg-slate-50/70 px-4 py-3 space-y-3">
@@ -1782,15 +2179,123 @@ export function AccountModal({
                                         </div>
                                       </div>
                                     ))}
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                                    </div>
+                                  )}
+
+                                  {/* Optional Travel Partner Services for this Saved Trip */}
+                                  <section
+                                    aria-label={`Optional travel partner services for ${trip.title}`}
+                                    className="space-y-2 border-t border-slate-200 pt-3"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <h5 className="text-xs font-semibold text-slate-800">
+                                        Optional Travel Preparation &amp; Partner Services
+                                      </h5>
+                                      <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600">
+                                        <input
+                                          type="checkbox"
+                                          checked={tripPartnerConsentGranted}
+                                          onChange={(e) =>
+                                            setTripPartnerConsentGranted(e.target.checked)
+                                          }
+                                          className="h-3.5 w-3.5 rounded border-slate-300"
+                                        />
+                                        Allow anonymous referral attribution
+                                      </label>
+                                    </div>
+                                    <p className="text-[11px] leading-relaxed text-slate-500">
+                                      {tripPartnerDisclosure}
+                                    </p>
+
+                                    {(() => {
+                                      const tripOffers =
+                                        tripPartnerOffersByTripId[trip.tripId] ?? [];
+                                      if (tripOffers.length === 0) {
+                                        return (
+                                          <p className="rounded-md border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-600">
+                                            No active travel partner offers are configured for these trip destinations yet.
+                                          </p>
+                                        );
+                                      }
+                                      return (
+                                        <div className="grid gap-2 sm:grid-cols-2">
+                                          {tripOffers.map(({ destinationCode, offer }, idx) => {
+                                            const targetId = offer.linkId || offer.partnerId;
+                                            const basePath =
+                                              offer.redirectPath ??
+                                              `/api/affiliate/redirect/${encodeURIComponent(targetId)}`;
+                                            const firstTravCategory =
+                                              snapshot?.byTraveller[0]?.results.find(
+                                                (r) => r.destinationCode === destinationCode
+                                              )?.category ?? 'unknown';
+                                            const query = new URLSearchParams({
+                                              destinationCode,
+                                              eligibilityCategorySnapshot: firstTravCategory,
+                                              referrerSurface: 'saved_trips',
+                                              consentGranted: tripPartnerConsentGranted
+                                                ? 'true'
+                                                : 'false',
+                                            });
+                                            const redirectHref =
+                                              typeof apiClient?.buildUrl === 'function'
+                                                ? apiClient.buildUrl(
+                                                    `${basePath}?${query.toString()}`
+                                                  )
+                                                : `${basePath}?${query.toString()}`;
+                                            return (
+                                              <div
+                                                key={`${destinationCode}-${offer.partnerId}-${offer.linkId ?? idx}`}
+                                                className="flex flex-col justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2.5 text-xs"
+                                              >
+                                                <div>
+                                                  <div className="flex items-start justify-between gap-2">
+                                                    <div>
+                                                      <div className="font-semibold text-slate-900">
+                                                        {offer.partnerName}
+                                                      </div>
+                                                      <div className="text-[11px] text-slate-500">
+                                                        {countryNameByCode.get(destinationCode) ??
+                                                          destinationCode}{' '}
+                                                        ·{' '}
+                                                        {AFFILIATE_CATEGORY_LABELS[
+                                                          offer.productCategory
+                                                        ] ?? offer.productCategory}
+                                                        {offer.isTestPartner
+                                                          ? ' · Test Partner'
+                                                          : ''}
+                                                      </div>
+                                                    </div>
+                                                    <a
+                                                      href={redirectHref}
+                                                      target="_blank"
+                                                      rel="noopener noreferrer"
+                                                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-800 hover:bg-slate-100"
+                                                    >
+                                                      Open
+                                                      <ExternalLink
+                                                        className="h-3 w-3"
+                                                        aria-hidden="true"
+                                                      />
+                                                    </a>
+                                                  </div>
+                                                  <p className="mt-1 text-[11px] text-slate-500">
+                                                    {offer.disclosureText}
+                                                  </p>
+                                                </div>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      );
+                                    })()}
+                                  </section>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
 
                   {/* Create / Edit Saved Trip Form */}
                   <form
@@ -1997,7 +2502,615 @@ export function AccountModal({
                 </div>
               )}
 
-              {/* TAB 4: Privacy, Data Export & Account Deletion */}
+              {/* TAB 4: Notification Centre, Preferences & Voluntary Expiry Reminders */}
+              {activeTab === 'notifications' && (
+                <div className="space-y-8">
+                  {/* Section A: In-App Notification Centre */}
+                  <section aria-label="Notification Centre" className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                      <div>
+                        <h3 className="text-sm font-semibold text-slate-950">
+                          Notification Centre
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Verified visa-rule updates, upcoming trip reminders, and voluntary document expiry alerts.{' '}
+                          <span className="font-mono tabular-nums text-slate-700">
+                            {unreadNotificationsCount} unread
+                          </span>
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label="Filter notifications by category"
+                          value={notifCategoryFilter}
+                          onChange={(e) => {
+                            setNotifCategoryFilter(
+                              e.target.value as 'all' | NotificationCategory
+                            );
+                            setNotifOffset(0);
+                          }}
+                          className="min-h-[34px] rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800 focus:border-blue-600 focus:outline-none"
+                        >
+                          <option value="all">All categories</option>
+                          <option value="visa_rule_change">Visa rule changes</option>
+                          <option value="saved_destination_update">Saved destination updates</option>
+                          <option value="trip_reminder">Trip reminders</option>
+                          <option value="passport_expiry">Passport expiry</option>
+                          <option value="visa_expiry">Visa expiry</option>
+                        </select>
+                        <label className="inline-flex items-center gap-1.5 text-xs text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={notifUnreadOnly}
+                            onChange={(e) => {
+                              setNotifUnreadOnly(e.target.checked);
+                              setNotifOffset(0);
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-300"
+                          />
+                          Unread only
+                        </label>
+                        <button
+                          type="button"
+                          disabled={actionBusy || unreadNotificationsCount === 0}
+                          onClick={() => void handleMarkAllNotificationsRead()}
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          Mark all read
+                        </button>
+                      </div>
+                    </div>
+
+                    {loadingNotifications ? (
+                      <div className="flex items-center gap-2 py-4 text-xs text-slate-500">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        Loading notifications...
+                      </div>
+                    ) : notifications.length === 0 ? (
+                      <p className="rounded-lg border border-dashed border-slate-300 px-4 py-5 text-center text-xs text-slate-500">
+                        No notifications match your current filter. Verified governance updates affecting your saved destinations and upcoming reminders appear here automatically.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {notifications.map((notif) => (
+                          <article
+                            key={notif.notificationId}
+                            className={`rounded-lg border p-3.5 text-xs ${
+                              notif.isRead
+                                ? 'border-slate-200 bg-white text-slate-700'
+                                : 'border-blue-300 border-l-4 border-l-blue-600 bg-blue-50/30 text-slate-900'
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                                  <span className="font-semibold uppercase tracking-wide text-slate-700">
+                                    {notif.category.replace(/_/g, ' ')}
+                                  </span>
+                                  <span>·</span>
+                                  <span className="font-mono tabular-nums">
+                                    {notif.createdAt.slice(0, 16).replace('T', ' ')}
+                                  </span>
+                                  {!notif.isRead && (
+                                    <>
+                                      <span>·</span>
+                                      <span className="font-semibold text-blue-700">Unread</span>
+                                    </>
+                                  )}
+                                </div>
+                                <h4 className="text-sm font-semibold text-slate-950">
+                                  {notif.title}
+                                </h4>
+                                <p className="leading-relaxed text-slate-700">
+                                  {notif.message}
+                                </p>
+                                {notif.metadata?.disclaimer && (
+                                  <p className="text-[11px] text-slate-500">
+                                    {notif.metadata.disclaimer}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                                {notif.sourceUrl?.startsWith('https://') && (
+                                  <a
+                                    href={notif.sourceUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-blue-700 hover:bg-slate-50"
+                                  >
+                                    {notif.sourceAuthority || 'Official Source'}
+                                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                  </a>
+                                )}
+                                {notif.destinationCode && onSelectDestinationFromNotification && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onSelectDestinationFromNotification(notif.destinationCode!)
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-800 hover:bg-blue-100"
+                                  >
+                                    <MapPin className="h-3 w-3" aria-hidden="true" />
+                                    View on Map ({notif.destinationCode})
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={actionBusy}
+                                  onClick={() =>
+                                    void handleMarkNotificationRead(
+                                      notif.notificationId,
+                                      !notif.isRead
+                                    )
+                                  }
+                                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                                >
+                                  {notif.isRead ? 'Mark unread' : 'Mark read'}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Delete notification ${notif.title}`}
+                                  disabled={actionBusy}
+                                  onClick={() =>
+                                    void handleDeleteNotification(notif.notificationId)
+                                  }
+                                  className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-red-600 hover:bg-red-50 disabled:opacity-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+
+                    {notificationsTotal > 10 && (
+                      <div className="flex items-center justify-between text-xs text-slate-600">
+                        <span className="font-mono tabular-nums">
+                          Showing {notifOffset + 1}–{Math.min(notifOffset + 10, notificationsTotal)} of{' '}
+                          {notificationsTotal}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={notifOffset === 0}
+                            onClick={() => setNotifOffset((o) => Math.max(0, o - 10))}
+                            className="rounded-md border border-slate-300 px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40"
+                          >
+                            Previous
+                          </button>
+                          <button
+                            type="button"
+                            disabled={notifOffset + 10 >= notificationsTotal}
+                            onClick={() => setNotifOffset((o) => o + 10)}
+                            className="rounded-md border border-slate-300 px-2.5 py-1 hover:bg-slate-50 disabled:opacity-40"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+
+                  {/* Section B: Optional Voluntary Passport & Visa Expiry Reminders */}
+                  <section
+                    aria-label="Voluntary Passport and Visa Expiry Reminders"
+                    className="space-y-4 border-t border-slate-200 pt-6"
+                  >
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-950">
+                        Optional Passport &amp; Visa Expiry Reminders
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-600">
+                        Voluntary reminder dates only. Never enter passport numbers, visa numbers, document scans, or dates of birth. Expiry reminders are personal calendar alerts and are distinct from destination entry passport validity rules.
+                      </p>
+                    </div>
+
+                    {expiryReminders.length > 0 && (
+                      <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+                        {expiryReminders.map((rem) => {
+                          const linkedTraveller = travellers.find(
+                            (t) => t.profileId === rem.profileId
+                          );
+                          return (
+                            <li
+                              key={rem.expiryId}
+                              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-semibold text-slate-950">
+                                    {rem.label}
+                                  </span>
+                                  <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] uppercase text-slate-600">
+                                    {rem.documentKind}
+                                  </span>
+                                  {rem.countryCode && (
+                                    <span className="font-mono text-[11px] text-slate-500">
+                                      {rem.countryCode}
+                                    </span>
+                                  )}
+                                  {linkedTraveller && (
+                                    <span className="text-[11px] text-slate-500">
+                                      · {linkedTraveller.label}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-600">
+                                  Expires {rem.expiryDate} · Alerts at{' '}
+                                  {rem.reminderDays.join(', ')} days before
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                aria-label={`Delete expiry reminder ${rem.label}`}
+                                disabled={actionBusy}
+                                onClick={() => void handleDeleteExpiryReminder(rem.expiryId)}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+
+                    <form
+                      onSubmit={(e) => void handleSaveExpiryReminder(e)}
+                      className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4"
+                    >
+                      <h4 className="text-xs font-semibold text-slate-900">
+                        Add Optional Expiry Reminder
+                      </h4>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <div>
+                          <label
+                            htmlFor="vg-exp-kind"
+                            className="block text-xs font-medium text-slate-700"
+                          >
+                            Document type
+                          </label>
+                          <select
+                            id="vg-exp-kind"
+                            value={expiryKind}
+                            onChange={(e) =>
+                              setExpiryKind(e.target.value as ExpiryDocumentKind)
+                            }
+                            className="mt-1 min-h-[36px] w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                          >
+                            <option value="passport">Passport expiry</option>
+                            <option value="visa">Visa / permit expiry</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="vg-exp-label"
+                            className="block text-xs font-medium text-slate-700"
+                          >
+                            Non-sensitive label
+                          </label>
+                          <input
+                            id="vg-exp-label"
+                            type="text"
+                            required
+                            value={expiryLabel}
+                            onChange={(e) => setExpiryLabel(e.target.value)}
+                            placeholder="e.g. UK Passport or Japan Visa"
+                            className="mt-1 min-h-[36px] w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="vg-exp-date"
+                            className="block text-xs font-medium text-slate-700"
+                          >
+                            Expiry date
+                          </label>
+                          <input
+                            id="vg-exp-date"
+                            type="date"
+                            required
+                            value={expiryDateInput}
+                            onChange={(e) => setExpiryDateInput(e.target.value)}
+                            className="mt-1 min-h-[36px] w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="vg-exp-country"
+                            className="block text-xs font-medium text-slate-700"
+                          >
+                            Issuing / destination country (optional)
+                          </label>
+                          <select
+                            id="vg-exp-country"
+                            value={expiryCountryCode}
+                            onChange={(e) => setExpiryCountryCode(e.target.value)}
+                            className="mt-1 min-h-[36px] w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                          >
+                            <option value="">Not specified</option>
+                            {destinationCountries.map((c) => (
+                              <option key={c.countryCode} value={c.countryCode}>
+                                {c.name} ({c.countryCode})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="vg-exp-profile"
+                            className="block text-xs font-medium text-slate-700"
+                          >
+                            Traveller profile (optional)
+                          </label>
+                          <select
+                            id="vg-exp-profile"
+                            value={expiryProfileId}
+                            onChange={(e) => setExpiryProfileId(e.target.value)}
+                            className="mt-1 min-h-[36px] w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                          >
+                            <option value="">Account holder</option>
+                            {travellers.map((t) => (
+                              <option key={t.profileId} value={t.profileId}>
+                                {t.label} ({t.citizenshipCode})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="vg-exp-days"
+                            className="block text-xs font-medium text-slate-700"
+                          >
+                            Reminder days before expiry
+                          </label>
+                          <input
+                            id="vg-exp-days"
+                            type="text"
+                            value={expiryReminderDaysInput}
+                            onChange={(e) => setExpiryReminderDaysInput(e.target.value)}
+                            placeholder="180, 90, 60, 30"
+                            className="mt-1 min-h-[36px] w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <input
+                          type="text"
+                          maxLength={300}
+                          aria-label="Optional reminder note"
+                          value={expiryNotes}
+                          onChange={(e) => setExpiryNotes(e.target.value)}
+                          placeholder="Optional note (never enter passport or visa numbers)"
+                          className="min-h-[36px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={actionBusy}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          Save Expiry Reminder
+                        </button>
+                      </div>
+                    </form>
+                  </section>
+
+                  {/* Section C: Notification Preferences & Email Consent */}
+                  <section
+                    aria-label="Notification Preferences and Schedule"
+                    className="space-y-4 border-t border-slate-200 pt-6"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-semibold text-slate-950">
+                          Notification Preferences &amp; Quiet Hours
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Choose which verified alerts and reminders you receive and configure your timezone and quiet hours.
+                        </p>
+                      </div>
+                      {notifPrefs?.emailEnabled && (
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => void handleUnsubscribeEmail()}
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          Unsubscribe from emails
+                        </button>
+                      )}
+                    </div>
+
+                    {emailProviderStatus && (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                        <strong>Email gateway ({emailProviderStatus.providerName}):</strong>{' '}
+                        {emailProviderStatus.detail}
+                      </div>
+                    )}
+
+                    <form
+                      onSubmit={(e) => void handleSaveNotificationPrefs(e)}
+                      className="space-y-4 rounded-lg border border-slate-200 bg-white p-4"
+                    >
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="flex items-start gap-2 text-xs text-slate-800">
+                          <input
+                            type="checkbox"
+                            checked={prefInAppEnabled}
+                            onChange={(e) => setPrefInAppEnabled(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-slate-300"
+                          />
+                          <span>
+                            <strong>In-app Notification Centre</strong>
+                            <span className="block text-[11px] text-slate-500">
+                              Deliver alerts directly inside your Visaguide workspace.
+                            </span>
+                          </span>
+                        </label>
+                        <label className="flex items-start gap-2 text-xs text-slate-800">
+                          <input
+                            type="checkbox"
+                            checked={prefEmailEnabled}
+                            onChange={(e) => setPrefEmailEnabled(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-slate-300"
+                          />
+                          <span>
+                            <strong>Optional Email Alerts (explicit consent)</strong>
+                            <span className="block text-[11px] text-slate-500">
+                              Opt in to receive verified visa-rule changes and reminders by email. Every email includes a signed one-click unsubscribe link.
+                            </span>
+                          </span>
+                        </label>
+                      </div>
+
+                      <div className="grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={prefRuleChangeAlerts}
+                            onChange={(e) => setPrefRuleChangeAlerts(e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300"
+                          />
+                          Verified visa-rule changes
+                        </label>
+                        <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={prefSavedTripAlerts}
+                            onChange={(e) => setPrefSavedTripAlerts(e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300"
+                          />
+                          Saved destination monitoring
+                        </label>
+                        <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={prefTripReminders}
+                            onChange={(e) => setPrefTripReminders(e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300"
+                          />
+                          Upcoming trip reminders
+                        </label>
+                        <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={prefPassportExpiryReminders}
+                            onChange={(e) =>
+                              setPrefPassportExpiryReminders(e.target.checked)
+                            }
+                            className="h-4 w-4 rounded border-slate-300"
+                          />
+                          Passport expiry alerts
+                        </label>
+                        <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={prefVisaExpiryReminders}
+                            onChange={(e) => setPrefVisaExpiryReminders(e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300"
+                          />
+                          Visa expiry alerts
+                        </label>
+                      </div>
+
+                      <div className="grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-3">
+                        <div>
+                          <label
+                            htmlFor="vg-pref-trip-days"
+                            className="block text-xs font-medium text-slate-700"
+                          >
+                            Trip reminder days
+                          </label>
+                          <input
+                            id="vg-pref-trip-days"
+                            type="text"
+                            value={prefTripReminderDaysInput}
+                            onChange={(e) => setPrefTripReminderDaysInput(e.target.value)}
+                            className="mt-1 min-h-[36px] w-full rounded-lg border border-slate-300 px-3 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="vg-pref-exp-days"
+                            className="block text-xs font-medium text-slate-700"
+                          >
+                            Default expiry reminder days
+                          </label>
+                          <input
+                            id="vg-pref-exp-days"
+                            type="text"
+                            value={prefExpiryReminderDaysInput}
+                            onChange={(e) => setPrefExpiryReminderDaysInput(e.target.value)}
+                            className="mt-1 min-h-[36px] w-full rounded-lg border border-slate-300 px-3 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="vg-pref-tz"
+                            className="block text-xs font-medium text-slate-700"
+                          >
+                            Timezone (IANA)
+                          </label>
+                          <input
+                            id="vg-pref-tz"
+                            type="text"
+                            value={prefTimezone}
+                            onChange={(e) => setPrefTimezone(e.target.value)}
+                            placeholder="UTC"
+                            className="mt-1 min-h-[36px] w-full rounded-lg border border-slate-300 px-3 font-mono text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+                            <input
+                              type="checkbox"
+                              checked={prefQuietHoursEnabled}
+                              onChange={(e) => setPrefQuietHoursEnabled(e.target.checked)}
+                              className="h-4 w-4 rounded border-slate-300"
+                            />
+                            Quiet hours (defer non-urgent email)
+                          </label>
+                          {prefQuietHoursEnabled && (
+                            <div className="flex items-center gap-2 text-xs">
+                              <input
+                                type="time"
+                                aria-label="Quiet hours start"
+                                value={prefQuietHoursStart}
+                                onChange={(e) => setPrefQuietHoursStart(e.target.value)}
+                                className="rounded-md border border-slate-300 px-2 py-1 font-mono text-xs"
+                              />
+                              <span>to</span>
+                              <input
+                                type="time"
+                                aria-label="Quiet hours end"
+                                value={prefQuietHoursEnd}
+                                onChange={(e) => setPrefQuietHoursEnd(e.target.value)}
+                                className="rounded-md border border-slate-300 px-2 py-1 font-mono text-xs"
+                              />
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={actionBusy}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-slate-900 px-4 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+                        >
+                          Save Notification Preferences
+                        </button>
+                      </div>
+                    </form>
+                  </section>
+                </div>
+              )}
+
+              {/* TAB 5: Privacy, Data Export & Account Deletion */}
               {activeTab === 'privacy' && (
                 <div className="space-y-6">
                   <div className="border-b border-slate-200 pb-4">

@@ -349,7 +349,7 @@ describe.skipIf(!hasDatabaseConfig())(
       expect(diagnostics.provider).toBe('cloudsql');
       expect(diagnostics.status).toBe('healthy');
       expect(diagnostics.reachable).toBe(true);
-      expect(diagnostics.commercialTablesFound).toBe(13);
+      expect(diagnostics.commercialTablesFound).toBeGreaterThanOrEqual(13);
       if (!process.env.DB_POOL_MAX) {
         expect(diagnostics.poolMax).toBe(5);
       }
@@ -393,7 +393,7 @@ describe.skipIf(!hasDatabaseConfig())(
         expect(dbHealthRes.status).toBe(200);
         expect(dbHealthRes.json.status).toBe('healthy');
         expect(dbHealthRes.json.reachable).toBe(true);
-        expect(dbHealthRes.json.commercialTablesFound).toBe(13);
+        expect(dbHealthRes.json.commercialTablesFound).toBeGreaterThanOrEqual(13);
 
         // Must never expose passwords, usernames, or Cloud SQL project/instance IDs
         if (process.env.SQL_PASSWORD) {

@@ -1,3 +1,4 @@
+import type { NotificationIntelligenceService } from '../commercial/notificationService.ts';
 import { VisaGovernanceStore } from '../governance/governanceStore.ts';
 
 export interface MonitorSchedulerHandle {
@@ -5,7 +6,8 @@ export interface MonitorSchedulerHandle {
 }
 
 export function startMonitoringScheduler(
-  store: VisaGovernanceStore
+  store: VisaGovernanceStore,
+  notificationService?: NotificationIntelligenceService | null
 ): MonitorSchedulerHandle | null {
   if (process.env.VISA_DISABLE_SCHEDULER === 'true') {
     return null;
@@ -32,6 +34,17 @@ export function startMonitoringScheduler(
         'Scheduled source verification cycle error:',
         err instanceof Error ? err.message : 'Unknown error'
       );
+    }
+
+    if (notificationService) {
+      try {
+        await notificationService.runIntelligenceCycle();
+      } catch (err) {
+        console.error(
+          'Scheduled notification intelligence cycle error:',
+          err instanceof Error ? err.message : 'Unknown error'
+        );
+      }
     }
   };
 

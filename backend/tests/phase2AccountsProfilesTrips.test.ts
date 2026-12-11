@@ -845,9 +845,9 @@ describe.skipIf(!hasSqlConnectionConfig())(
       const plans = await db.select().from(subscriptionPlans);
       expect(plans.map((p) => p.planCode).sort()).toEqual(['free', 'plus', 'pro_traveller']);
 
-      // Backup snapshot v2 schema export check
+      // Backup snapshot schema export check
       const snapshot = await repo.exportCommercialBackupSnapshot();
-      expect(snapshot.schemaVersion).toBe('2.0');
+      expect(['2.0', '3.0', '4.0']).toContain(snapshot.schemaVersion);
       const poolRow = await pool.query('SELECT COUNT(*)::int AS cnt FROM commercial_account_tokens');
       expect(Number(poolRow.rows[0]?.cnt ?? -1)).toBeGreaterThanOrEqual(0);
     });

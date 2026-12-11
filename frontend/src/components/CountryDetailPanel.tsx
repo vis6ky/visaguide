@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import type {
   AdditionalTravelDocument,
+  AffiliateOfferView,
+  AffiliateProductCategory,
   AppliedBenefitLayer,
   ConfidenceStatus,
   DataFreshnessStatus,
@@ -46,6 +48,10 @@ import {
 import type { NormalizedCountryProperties } from '../lib/geo/normalizeCountry';
 import type { CountryVisualState } from '../types/map';
 import { CATEGORY_META_MAP } from '../lib/map/colorScale';
+import {
+  VisaguideApiClient,
+  apiClient as defaultApiClient,
+} from '../services/apiClient';
 
 interface CountryDetailPanelProps {
   country: NormalizedCountryProperties | null;
@@ -58,12 +64,23 @@ interface CountryDetailPanelProps {
   additionalDocuments?: readonly AdditionalTravelDocument[];
   isRefreshingDestination?: boolean;
   lastRefreshOutcome?: RefreshResult | null;
+  apiClient?: VisaguideApiClient;
   onRefreshDestination?: () => void;
   onChangeResidencePermit?: (permit: ResidencePermitProfile | null) => void;
   onChangePassportValidity?: (validity: PassportValidityProfile | null) => void;
   onUpdateAdditionalDocument?: (doc: AdditionalTravelDocument) => void;
   onClose: () => void;
 }
+
+const AFFILIATE_CATEGORY_LABELS: Record<AffiliateProductCategory, string> = {
+  flights: 'Flights',
+  hotels: 'Hotels',
+  travel_insurance: 'Travel Insurance',
+  esim: 'eSIM',
+  airport_transfer: 'Airport Transfers',
+  activities: 'Activities & Experiences',
+  evisa_service: 'Visa Assistance',
+};
 
 const STATUS_CATEGORIES: ResidenceStatusCategory[] = [
   'standard',
@@ -299,6 +316,7 @@ export function CountryDetailPanel({
   additionalDocuments = [],
   isRefreshingDestination = false,
   lastRefreshOutcome = null,
+  apiClient = defaultApiClient,
   onRefreshDestination,
   onChangeResidencePermit,
   onChangePassportValidity,
@@ -307,6 +325,52 @@ export function CountryDetailPanel({
 }: CountryDetailPanelProps) {
   const [skippedKeys, setSkippedKeys] = useState<Set<string>>(() => new Set());
   const [editingSavedDetails, setEditingSavedDetails] = useState(false);
+  const [affiliateOffers, setAffiliateOffers] = useState<AffiliateOfferView[]>([]);
+  const [affiliateLoading, setAffiliateLoading] = useState(false);
+  const [affiliateDisclosureNotice, setAffiliateDisclosureNotice] = useState<string>(
+    'Optional third-party travel partner links. Visaguide may earn a commission on qualifying external referrals. Partner offers never affect visa eligibility results.'
+  );
+  const [affiliateConsentGranted, setAffiliateConsentGranted] = useState(false);
+
+  const selectedCountryCode = country?.countryCode ?? null;
+
+  useEffect(() => {
+    let cancelled = false;
+    if (
+      !selectedCountryCode ||
+      selectedCountryCode === 'AQ' ||
+      typeof apiClient?.getAffiliateRecommendations !== 'function'
+    ) {
+      setAffiliateOffers([]);
+      setAffiliateLoading(false);
+      return;
+    }
+
+    setAffiliateLoading(true);
+    void apiClient
+      .getAffiliateRecommendations({ destinationCode: selectedCountryCode })
+      .then((res) => {
+        if (cancelled) return;
+        setAffiliateOffers(res.recommendations ?? res.offers ?? []);
+        if (res.disclosureNotice) {
+          setAffiliateDisclosureNotice(res.disclosureNotice);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAffiliateOffers([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setAffiliateLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [apiClient, selectedCountryCode]);
 
   const profileSignature = useMemo(() => {
     const passKey = passportValidity
@@ -1903,6 +1967,118 @@ export function CountryDetailPanel({
               </div>
             </div>
           </div>
+        )}
+
+        {/* Optional Travel Preparation & Partner Services (Strictly separated from official visa rules) */}
+        {country.countryCode !== 'AQ' && !isTestSample && (
+          <section
+            aria-label="Optional travel partner recommendations"
+            className="space-y-2.5 border-t border-slate-200/80 pt-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-slate-800">
+                Travel Preparation &amp; Partner Services
+              </h3>
+              <span className="text-[11px] text-slate-500">Optional</span>
+            </div>
+
+            <p className="text-[11px] leading-relaxed text-slate-500">
+              {affiliateDisclosureNotice}
+            </p>
+
+            <label className="flex items-start gap-2 text-[11px] text-slate-600">
+              <input
+                type="checkbox"
+                checked={affiliateConsentGranted}
+                onChange={(e) => setAffiliateConsentGranted(e.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300"
+              />
+              <span>
+                Allow anonymous referral attribution when opening external partner links
+              </span>
+            </label>
+
+            {affiliateLoading ? (
+              <div className="flex items-center gap-2 py-2 text-[11px] text-slate-500">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                Checking available travel services...
+              </div>
+            ) : affiliateOffers.length === 0 ? (
+              <p className="rounded-md border border-slate-200/80 bg-slate-50/70 px-2.5 py-2 text-[11px] text-slate-600">
+                No active travel partner offers are configured for {country.name} yet.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {affiliateOffers.map((offer) => {
+                  const targetId = offer.linkId || offer.partnerId;
+                  const basePath =
+                    offer.redirectPath ?? `/api/affiliate/redirect/${encodeURIComponent(targetId)}`;
+                  const query = new URLSearchParams({
+                    destinationCode: country.countryCode,
+                    eligibilityCategorySnapshot: eligibilityResult?.category ?? 'unknown',
+                    referrerSurface: 'country_detail_panel',
+                    consentGranted: affiliateConsentGranted ? 'true' : 'false',
+                  });
+                  const redirectHref =
+                    typeof apiClient?.buildUrl === 'function'
+                      ? apiClient.buildUrl(`${basePath}?${query.toString()}`)
+                      : `${basePath}?${query.toString()}`;
+
+                  return (
+                    <li
+                      key={`${offer.partnerId}-${offer.linkId ?? 'default'}`}
+                      className="rounded-md border border-slate-200 bg-white px-3 py-2.5 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900">
+                            {offer.partnerName}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                            <span>
+                              {AFFILIATE_CATEGORY_LABELS[offer.productCategory] ??
+                                offer.productCategory}
+                            </span>
+                            {offer.affiliateNetwork && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{offer.affiliateNetwork}</span>
+                              </>
+                            )}
+                            {offer.isTestPartner && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-medium text-amber-800">
+                                  Test / Sandbox Partner
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <a
+                          href={redirectHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-800 transition-colors hover:bg-slate-100"
+                        >
+                          Visit partner
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+                      </div>
+                      {offer.permittedProducts.length > 0 && (
+                        <p className="mt-1.5 text-[11px] text-slate-600">
+                          {offer.permittedProducts.join(' · ')}
+                        </p>
+                      )}
+                      <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                        {offer.disclosureText}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         )}
       </div>
 

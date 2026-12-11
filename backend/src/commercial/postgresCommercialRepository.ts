@@ -4,6 +4,23 @@ import { z } from 'zod';
 import {
   SUBSCRIPTION_PLAN_CATALOG,
   type AccountExportPayload,
+  type AffiliateCampaignRecord,
+  type AffiliateCampaignStatus,
+  type AffiliateClickRecord,
+  type AffiliateClickRequest,
+  type AffiliateCommissionStatus,
+  type AffiliateConversionEventType,
+  type AffiliateConversionPostbackPayload,
+  type AffiliateConversionRecord,
+  type AffiliateLinkRecord,
+  type AffiliateLinkStatus,
+  type AffiliateOfferView,
+  type AffiliatePartnerApprovalStatus,
+  type AffiliatePartnerCredentialSummary,
+  type AffiliatePartnerRecord,
+  type AffiliateProductCategory,
+  type AffiliateReportingSummary,
+  type AffiliateRevenueBreakdownRow,
   type B2BApiKeyIssueResult,
   type B2BApiKeyRecord,
   type B2BApiScope,
@@ -14,34 +31,48 @@ import {
   type CommercialAuditAction,
   type CommercialAuditLogEntry,
   type CommercialUserRecord,
+  type ExpiryDocumentKind,
+  type ExpiryReminderRecord,
+  type NotificationDeliveryChannel,
+  type NotificationDeliveryStatus,
+  type NotificationMetadata,
   type NotificationPreferenceRecord,
   type PaymentProviderName,
   type ResolvedUserEntitlements,
   type SavedTripEligibilitySnapshot,
   type SavedTripRecord,
+  type SavedTripStatus,
   type SubscriptionPlanCode,
   type SubscriptionRecord,
   type SubscriptionStatus,
   type TravellerDefaultPreferences,
   type TravellerProfileRecord,
   type TravellerRelationship,
+  type UserNotificationRecord,
 } from '@visaguide/shared-types';
 import type {
   AdditionalTravelDocument,
   PassportValidityProfile,
   ResidencePermitProfile,
   TravelPurposeScope,
+  VisaCategory,
 } from '@visaguide/shared-types';
 import { db as defaultDb, type createPool } from '../../../src/db/index.ts';
 import {
   accountTokens,
+  affiliateCampaigns,
   affiliateClicks,
+  affiliateConversions,
+  affiliateLinks,
+  affiliatePartnerCredentials,
   affiliatePartners,
   b2bApiKeys,
   b2bClients,
   b2bUsageLogs,
   commercialAuditLogs,
   commercialUsers,
+  expiryReminders,
+  notificationDeliveries,
   notificationPreferences,
   paymentWebhookEvents,
   savedTripDestinations,
@@ -49,8 +80,18 @@ import {
   savedTripTravellers,
   subscriptionPlans,
   travellerProfiles,
+  userNotifications,
   userSubscriptions,
+  verifiedRuleChangeEvents,
 } from '../../../src/db/schema.ts';
+import {
+  AffiliateAdapterRegistry,
+  AffiliateCredentialCipher,
+  assertSafeHttpsAffiliateUrl,
+  deriveApprovedDomainsFromPartnerUrls,
+  normalizeApprovedDomainList,
+  resolveAffiliateRedirectUrl,
+} from './affiliateAdapter.ts';
 import {
   CommercialAccessError,
   CommercialNotFoundError,
@@ -126,8 +167,45 @@ function monthKeyFromDate(date: Date): string {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+const TimeHHMMSchema = z
+  .string()
+  .trim()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be formatted as HH:MM (24-hour clock).');
+
+function validateIanaTimezone(rawTz: string): string {
+  const tz = rawTz.trim();
+  if (!tz || tz.length > 80) {
+    throw new CommercialValidationError('Invalid IANA time zone.');
+  }
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: tz }).format(new Date());
+    return tz;
+  } catch {
+    throw new CommercialValidationError(`Unsupported time zone "${tz}". Use a valid IANA time zone (e.g. "UTC", "America/New_York").`);
+  }
+}
+
+function normalizeReminderDaysArray(
+  days: number[],
+  options: { min: number; max: number; fieldName: string }
+): number[] {
+  if (!Array.isArray(days) || days.length > 10) {
+    throw new CommercialValidationError(`${options.fieldName} must contain at most 10 day intervals.`);
+  }
+  const clean = new Set<number>();
+  for (const d of days) {
+    if (!Number.isInteger(d) || d < options.min || d > options.max) {
+      throw new CommercialValidationError(
+        `${options.fieldName} values must be integers between ${options.min} and ${options.max}.`
+      );
+    }
+    clean.add(d);
+  }
+  return Array.from(clean).sort((a, b) => b - a);
+}
+
 export interface CommercialBackupSnapshot {
-  schemaVersion: '1.0' | '2.0';
+  schemaVersion: '1.0' | '2.0' | '3.0' | '4.0';
   exportedAt: string;
   checksumSha256: string;
   tables: {
@@ -139,10 +217,17 @@ export interface CommercialBackupSnapshot {
     savedTripTravellers?: Array<typeof savedTripTravellers.$inferSelect>;
     savedTripDestinations?: Array<typeof savedTripDestinations.$inferSelect>;
     notificationPreferences: Array<typeof notificationPreferences.$inferSelect>;
+    expiryReminders?: Array<typeof expiryReminders.$inferSelect>;
+    verifiedRuleChangeEvents?: Array<typeof verifiedRuleChangeEvents.$inferSelect>;
+    userNotifications?: Array<typeof userNotifications.$inferSelect>;
+    notificationDeliveries?: Array<typeof notificationDeliveries.$inferSelect>;
     userSubscriptions: Array<typeof userSubscriptions.$inferSelect>;
     paymentWebhookEvents: Array<typeof paymentWebhookEvents.$inferSelect>;
     affiliatePartners: Array<typeof affiliatePartners.$inferSelect>;
+    affiliateCampaigns?: Array<typeof affiliateCampaigns.$inferSelect>;
+    affiliateLinks?: Array<typeof affiliateLinks.$inferSelect>;
     affiliateClicks: Array<typeof affiliateClicks.$inferSelect>;
+    affiliateConversions?: Array<typeof affiliateConversions.$inferSelect>;
     b2bClients: Array<typeof b2bClients.$inferSelect>;
     b2bApiKeys: Array<typeof b2bApiKeys.$inferSelect>;
     b2bUsageLogs: Array<typeof b2bUsageLogs.$inferSelect>;
@@ -154,12 +239,15 @@ export interface PostgresCommercialRepositoryOptions {
   database?: typeof defaultDb;
   poolFactory?: typeof createPool;
   apiKeyPepper?: string;
+  credentialCipher?: AffiliateCredentialCipher;
   nowProvider?: () => Date;
 }
 
 export class PostgresCommercialRepository {
   private readonly db: typeof defaultDb;
   private readonly apiKeyPepper: string;
+  private readonly credentialCipher: AffiliateCredentialCipher;
+  private readonly adapterRegistry = new AffiliateAdapterRegistry();
   private readonly nowProvider: () => Date;
 
   constructor(options: PostgresCommercialRepositoryOptions = {}) {
@@ -168,6 +256,7 @@ export class PostgresCommercialRepository {
       options.apiKeyPepper ??
       process.env['B2B_API_KEY_PEPPER'] ??
       crypto.randomBytes(32).toString('hex');
+    this.credentialCipher = options.credentialCipher ?? new AffiliateCredentialCipher();
     this.nowProvider = options.nowProvider ?? (() => new Date());
   }
 
@@ -1329,6 +1418,7 @@ export class PostgresCommercialRepository {
       departureWindowStart?: string | null;
       departureDate?: string | null;
       returnDate?: string | null;
+      tripStatus?: SavedTripStatus;
       notes?: string | null;
     }
   ): Promise<SavedTripRecord> {
@@ -1401,6 +1491,10 @@ export class PostgresCommercialRepository {
           ? z.string().trim().max(1000).parse(patch.notes)
           : null
         : existing.notes;
+    const tripStatus: SavedTripStatus =
+      patch.tripStatus !== undefined
+        ? z.enum(['active', 'cancelled']).parse(patch.tripStatus)
+        : (existing.tripStatus ?? 'active');
     const now = this.nowDate();
 
     try {
@@ -1421,6 +1515,7 @@ export class PostgresCommercialRepository {
                 : (departureDate ?? existing.departureWindowStart),
             departureDate,
             returnDate,
+            tripStatus,
             notes,
             updatedAt: now,
           })
@@ -1544,6 +1639,7 @@ export class PostgresCommercialRepository {
       departureWindowStart: row.departureWindowStart,
       departureDate: row.departureDate ?? null,
       returnDate: row.returnDate ?? null,
+      tripStatus: (row.tripStatus as SavedTripStatus) ?? 'active',
       notes: row.notes,
       lastEvaluatedAt: row.lastEvaluatedAt ? row.lastEvaluatedAt.toISOString() : null,
       lastDatasetVersion: row.lastDatasetVersion ?? null,
@@ -1554,26 +1650,87 @@ export class PostgresCommercialRepository {
     };
   }
 
+  private toNotificationPrefRecord(
+    row: typeof notificationPreferences.$inferSelect
+  ): NotificationPreferenceRecord {
+    return {
+      userId: row.userId,
+      inAppEnabled: row.inAppEnabled,
+      emailEnabled: row.emailEnabled,
+      ruleChangeAlertsEnabled: row.ruleChangeAlertsEnabled,
+      savedTripAlertsEnabled: row.savedTripAlertsEnabled,
+      tripRemindersEnabled: row.tripRemindersEnabled,
+      passportExpiryRemindersEnabled: row.passportExpiryRemindersEnabled,
+      visaExpiryRemindersEnabled: row.visaExpiryRemindersEnabled,
+      tripReminderDays: Array.isArray(row.tripReminderDays)
+        ? row.tripReminderDays
+        : [30, 14, 7, 3, 1],
+      expiryReminderDays: Array.isArray(row.expiryReminderDays)
+        ? row.expiryReminderDays
+        : [180, 90, 60, 30],
+      timezone: row.timezone || 'UTC',
+      quietHoursEnabled: row.quietHoursEnabled,
+      quietHoursStart: row.quietHoursStart ?? null,
+      quietHoursEnd: row.quietHoursEnd ?? null,
+      marketingOptIn: row.marketingOptIn,
+      emailVerifiedForAlerts: row.emailVerifiedForAlerts,
+      consentRecordedAt: row.consentRecordedAt ? row.consentRecordedAt.toISOString() : null,
+      unsubscribedAt: row.unsubscribedAt ? row.unsubscribedAt.toISOString() : null,
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  async getNotificationPreferences(actingUserId: string): Promise<NotificationPreferenceRecord> {
+    const user = await this.getActiveUserById(actingUserId);
+    const now = this.nowDate();
+    try {
+      const existing = await this.db
+        .select()
+        .from(notificationPreferences)
+        .where(eq(notificationPreferences.userId, actingUserId))
+        .limit(1);
+      if (existing[0]) {
+        return this.toNotificationPrefRecord(existing[0]);
+      }
+      const [inserted] = await this.db
+        .insert(notificationPreferences)
+        .values({
+          userId: actingUserId,
+          emailVerifiedForAlerts: Boolean(user.emailVerified),
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: notificationPreferences.userId,
+          set: { updatedAt: now },
+        })
+        .returning();
+      return this.toNotificationPrefRecord(inserted);
+    } catch (error) {
+      this.wrapDbError('getNotificationPreferences', error);
+    }
+  }
+
   async updateNotificationPreferences(
     actingUserId: string,
     patch: {
+      inAppEnabled?: boolean;
+      emailEnabled?: boolean;
       ruleChangeAlertsEnabled?: boolean;
       savedTripAlertsEnabled?: boolean;
+      tripRemindersEnabled?: boolean;
+      passportExpiryRemindersEnabled?: boolean;
+      visaExpiryRemindersEnabled?: boolean;
+      tripReminderDays?: number[];
+      expiryReminderDays?: number[];
+      timezone?: string;
+      quietHoursEnabled?: boolean;
+      quietHoursStart?: string | null;
+      quietHoursEnd?: string | null;
       marketingOptIn?: boolean;
       unsubscribeAll?: boolean;
     }
   ): Promise<NotificationPreferenceRecord> {
-    await this.getActiveUserById(actingUserId);
-    if (patch.ruleChangeAlertsEnabled || patch.savedTripAlertsEnabled) {
-      const ent = (await this.resolveUserEntitlements(actingUserId)).entitlements;
-      if (!ent.ruleChangeAlertsEnabled) {
-        throw new CommercialAccessError(
-          'Automated rule-change email alerts require Plus or Pro Traveller plan.',
-          403
-        );
-      }
-    }
-
+    const user = await this.getActiveUserById(actingUserId);
     const now = this.nowDate();
     try {
       const currentRows = await this.db
@@ -1583,24 +1740,89 @@ export class PostgresCommercialRepository {
         .limit(1);
       const current = currentRows[0];
 
+      const timezone =
+        patch.timezone !== undefined
+          ? validateIanaTimezone(patch.timezone)
+          : (current?.timezone ?? 'UTC');
+
+      const tripReminderDays =
+        patch.tripReminderDays !== undefined
+          ? normalizeReminderDaysArray(patch.tripReminderDays, {
+              min: 0,
+              max: 365,
+              fieldName: 'tripReminderDays',
+            })
+          : (current?.tripReminderDays ?? [30, 14, 7, 3, 1]);
+
+      const expiryReminderDays =
+        patch.expiryReminderDays !== undefined
+          ? normalizeReminderDaysArray(patch.expiryReminderDays, {
+              min: 1,
+              max: 365,
+              fieldName: 'expiryReminderDays',
+            })
+          : (current?.expiryReminderDays ?? [180, 90, 60, 30]);
+
+      const quietHoursEnabled = patch.quietHoursEnabled ?? current?.quietHoursEnabled ?? false;
+      const quietHoursStart =
+        patch.quietHoursStart !== undefined
+          ? patch.quietHoursStart
+            ? TimeHHMMSchema.parse(patch.quietHoursStart)
+            : null
+          : (current?.quietHoursStart ?? null);
+      const quietHoursEnd =
+        patch.quietHoursEnd !== undefined
+          ? patch.quietHoursEnd
+            ? TimeHHMMSchema.parse(patch.quietHoursEnd)
+            : null
+          : (current?.quietHoursEnd ?? null);
+
+      if (quietHoursEnabled && (!quietHoursStart || !quietHoursEnd)) {
+        throw new CommercialValidationError(
+          'quietHoursStart and quietHoursEnd (HH:MM) are required when quiet hours are enabled.'
+        );
+      }
+
+      const nextEmailEnabled = patch.unsubscribeAll
+        ? false
+        : (patch.emailEnabled ?? current?.emailEnabled ?? false);
+      const nextRuleChange = patch.ruleChangeAlertsEnabled ?? current?.ruleChangeAlertsEnabled ?? true;
+      const nextSavedTrip = patch.savedTripAlertsEnabled ?? current?.savedTripAlertsEnabled ?? true;
+      const nextTripRem = patch.tripRemindersEnabled ?? current?.tripRemindersEnabled ?? true;
+      const nextPassportRem =
+        patch.passportExpiryRemindersEnabled ?? current?.passportExpiryRemindersEnabled ?? true;
+      const nextVisaRem =
+        patch.visaExpiryRemindersEnabled ?? current?.visaExpiryRemindersEnabled ?? true;
+      const nextMarketing = patch.unsubscribeAll
+        ? false
+        : (patch.marketingOptIn ?? current?.marketingOptIn ?? false);
+
+      const emailOptInRequested =
+        !patch.unsubscribeAll && (patch.emailEnabled === true || patch.marketingOptIn === true);
+
       const nextValues = {
         userId: actingUserId,
-        ruleChangeAlertsEnabled: patch.unsubscribeAll
-          ? false
-          : (patch.ruleChangeAlertsEnabled ?? current?.ruleChangeAlertsEnabled ?? false),
-        savedTripAlertsEnabled: patch.unsubscribeAll
-          ? false
-          : (patch.savedTripAlertsEnabled ?? current?.savedTripAlertsEnabled ?? false),
-        marketingOptIn: patch.unsubscribeAll
-          ? false
-          : (patch.marketingOptIn ?? current?.marketingOptIn ?? false),
-        emailVerifiedForAlerts: current?.emailVerifiedForAlerts ?? false,
-        consentRecordedAt:
-          !patch.unsubscribeAll &&
-          (patch.ruleChangeAlertsEnabled || patch.savedTripAlertsEnabled || patch.marketingOptIn)
-            ? now
-            : (current?.consentRecordedAt ?? null),
-        unsubscribedAt: patch.unsubscribeAll ? now : (current?.unsubscribedAt ?? null),
+        inAppEnabled: patch.inAppEnabled ?? current?.inAppEnabled ?? true,
+        emailEnabled: nextEmailEnabled,
+        ruleChangeAlertsEnabled: nextRuleChange,
+        savedTripAlertsEnabled: nextSavedTrip,
+        tripRemindersEnabled: nextTripRem,
+        passportExpiryRemindersEnabled: nextPassportRem,
+        visaExpiryRemindersEnabled: nextVisaRem,
+        tripReminderDays,
+        expiryReminderDays,
+        timezone,
+        quietHoursEnabled,
+        quietHoursStart,
+        quietHoursEnd,
+        marketingOptIn: nextMarketing,
+        emailVerifiedForAlerts: current?.emailVerifiedForAlerts ?? Boolean(user.emailVerified),
+        consentRecordedAt: emailOptInRequested ? now : (current?.consentRecordedAt ?? null),
+        unsubscribedAt: patch.unsubscribeAll || patch.emailEnabled === false
+          ? now
+          : patch.emailEnabled === true
+            ? null
+            : (current?.unsubscribedAt ?? null),
         updatedAt: now,
       };
 
@@ -1616,49 +1838,231 @@ export class PostgresCommercialRepository {
       await this.recordAudit({
         actorType: 'user',
         actorId: actingUserId,
-        action: 'notifications.updated',
+        action: patch.unsubscribeAll ? 'notifications.unsubscribed' : 'notifications.updated',
         targetType: 'notification_preferences',
         targetId: actingUserId,
         metadata: {
+          inAppEnabled: saved.inAppEnabled,
+          emailEnabled: saved.emailEnabled,
           ruleChangeAlertsEnabled: saved.ruleChangeAlertsEnabled,
           savedTripAlertsEnabled: saved.savedTripAlertsEnabled,
+          tripRemindersEnabled: saved.tripRemindersEnabled,
+          passportExpiryRemindersEnabled: saved.passportExpiryRemindersEnabled,
+          visaExpiryRemindersEnabled: saved.visaExpiryRemindersEnabled,
           unsubscribed: Boolean(patch.unsubscribeAll),
         },
       });
 
-      return {
-        userId: saved.userId,
-        ruleChangeAlertsEnabled: saved.ruleChangeAlertsEnabled,
-        savedTripAlertsEnabled: saved.savedTripAlertsEnabled,
-        marketingOptIn: saved.marketingOptIn,
-        emailVerifiedForAlerts: saved.emailVerifiedForAlerts,
-        consentRecordedAt: saved.consentRecordedAt ? saved.consentRecordedAt.toISOString() : null,
-        unsubscribedAt: saved.unsubscribedAt ? saved.unsubscribedAt.toISOString() : null,
-        updatedAt: saved.updatedAt.toISOString(),
-      };
+      return this.toNotificationPrefRecord(saved);
     } catch (error) {
       this.wrapDbError('updateNotificationPreferences', error);
+    }
+  }
+
+  private toExpiryReminderRecord(
+    row: typeof expiryReminders.$inferSelect
+  ): ExpiryReminderRecord {
+    return {
+      expiryId: row.expiryId,
+      userId: row.userId,
+      profileId: row.profileId ?? null,
+      documentKind: row.documentKind as ExpiryDocumentKind,
+      label: row.label,
+      countryCode: row.countryCode ?? null,
+      expiryDate: row.expiryDate,
+      reminderDays: Array.isArray(row.reminderDays) ? row.reminderDays : [180, 90, 60, 30],
+      notes: row.notes ?? null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  async listExpiryRemindersForUser(actingUserId: string): Promise<ExpiryReminderRecord[]> {
+    await this.getActiveUserById(actingUserId);
+    try {
+      const rows = await this.db
+        .select()
+        .from(expiryReminders)
+        .where(eq(expiryReminders.userId, actingUserId))
+        .orderBy(asc(expiryReminders.expiryDate), desc(expiryReminders.createdAt));
+      return rows.map((r) => this.toExpiryReminderRecord(r));
+    } catch (error) {
+      this.wrapDbError('listExpiryRemindersForUser', error);
+    }
+  }
+
+  async saveExpiryReminder(
+    actingUserId: string,
+    input: {
+      expiryId?: string;
+      profileId?: string | null;
+      documentKind: ExpiryDocumentKind;
+      label: string;
+      countryCode?: string | null;
+      expiryDate: string;
+      reminderDays?: number[];
+      notes?: string | null;
+    }
+  ): Promise<ExpiryReminderRecord> {
+    await this.getActiveUserById(actingUserId);
+    assertNoSensitivePii(input, 'saveExpiryReminder');
+
+    const documentKind = z.enum(['passport', 'visa']).parse(input.documentKind);
+    const label = z.string().trim().min(1).max(80).parse(input.label);
+    const expiryDate = IsoDateSchema.parse(input.expiryDate);
+    const countryCode = input.countryCode
+      ? IsoCountryCodeSchema.parse(input.countryCode)
+      : null;
+    const notes = input.notes ? z.string().trim().max(240).parse(input.notes) : null;
+    if (
+      /(passport\s*number|visa\s*number|passport\s*scan|date\s*of\s*birth|\bdob\b|\bssn\b)/i.test(
+        `${label} ${notes ?? ''}`
+      )
+    ) {
+      throw new CommercialValidationError(
+        'Do not enter passport numbers, visa numbers, document scans, or birthdates. Store only expiry date and non-sensitive label.'
+      );
+    }
+
+    const reminderDays = input.reminderDays
+      ? normalizeReminderDaysArray(input.reminderDays, {
+          min: 1,
+          max: 365,
+          fieldName: 'reminderDays',
+        })
+      : [180, 90, 60, 30];
+
+    let profileId: string | null = input.profileId ?? null;
+    if (profileId) {
+      await this.getTravellerProfileByIdForUser(actingUserId, profileId);
+    }
+
+    const now = this.nowDate();
+    try {
+      let expiryId = input.expiryId;
+      if (expiryId) {
+        const existing = await this.db
+          .select()
+          .from(expiryReminders)
+          .where(eq(expiryReminders.expiryId, expiryId))
+          .limit(1);
+        if (!existing[0]) {
+          throw new CommercialNotFoundError('Expiry reminder not found.');
+        }
+        if (existing[0].userId !== actingUserId) {
+          throw new CommercialAccessError('Forbidden: cross-user expiry reminder access denied.', 403);
+        }
+      } else {
+        expiryId = crypto.randomUUID();
+      }
+
+      const [saved] = await this.db
+        .insert(expiryReminders)
+        .values({
+          expiryId,
+          userId: actingUserId,
+          profileId,
+          documentKind,
+          label,
+          countryCode,
+          expiryDate,
+          reminderDays,
+          notes,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: expiryReminders.expiryId,
+          set: {
+            profileId,
+            documentKind,
+            label,
+            countryCode,
+            expiryDate,
+            reminderDays,
+            notes,
+            updatedAt: now,
+          },
+        })
+        .returning();
+
+      await this.recordAudit({
+        actorType: 'user',
+        actorId: actingUserId,
+        action: 'notifications.expiry_saved',
+        targetType: 'expiry_reminder',
+        targetId: saved.expiryId,
+        metadata: {
+          documentKind: saved.documentKind,
+          hasProfileLink: Boolean(saved.profileId),
+          countryCode: saved.countryCode,
+        },
+      });
+
+      return this.toExpiryReminderRecord(saved);
+    } catch (error) {
+      this.wrapDbError('saveExpiryReminder', error);
+    }
+  }
+
+  async deleteExpiryReminderForUser(actingUserId: string, expiryId: string): Promise<void> {
+    await this.getActiveUserById(actingUserId);
+    try {
+      const existing = await this.db
+        .select()
+        .from(expiryReminders)
+        .where(eq(expiryReminders.expiryId, expiryId))
+        .limit(1);
+      if (!existing[0]) {
+        throw new CommercialNotFoundError('Expiry reminder not found.');
+      }
+      if (existing[0].userId !== actingUserId) {
+        throw new CommercialAccessError('Forbidden: cross-user expiry reminder deletion denied.', 403);
+      }
+
+      await this.db
+        .delete(expiryReminders)
+        .where(and(eq(expiryReminders.expiryId, expiryId), eq(expiryReminders.userId, actingUserId)));
+
+      await this.recordAudit({
+        actorType: 'user',
+        actorId: actingUserId,
+        action: 'notifications.expiry_deleted',
+        targetType: 'expiry_reminder',
+        targetId: expiryId,
+        metadata: { documentKind: existing[0].documentKind },
+      });
+    } catch (error) {
+      this.wrapDbError('deleteExpiryReminderForUser', error);
     }
   }
 
   async exportUserData(actingUserId: string): Promise<AccountExportPayload> {
     const user = await this.getActiveUserById(actingUserId);
     try {
-      const [profiles, trips, prefRows, subRows, ent] = await Promise.all([
-        this.listTravellerProfilesForUser(actingUserId),
-        this.listSavedTripsForUser(actingUserId),
-        this.db
-          .select()
-          .from(notificationPreferences)
-          .where(eq(notificationPreferences.userId, actingUserId))
-          .limit(1),
-        this.db
-          .select()
-          .from(userSubscriptions)
-          .where(eq(userSubscriptions.userId, actingUserId))
-          .orderBy(desc(userSubscriptions.updatedAt)),
-        this.resolveUserEntitlements(actingUserId),
-      ]);
+      const [profiles, trips, prefRows, expiryRows, notificationRows, subRows, ent] =
+        await Promise.all([
+          this.listTravellerProfilesForUser(actingUserId),
+          this.listSavedTripsForUser(actingUserId),
+          this.db
+            .select()
+            .from(notificationPreferences)
+            .where(eq(notificationPreferences.userId, actingUserId))
+            .limit(1),
+          this.listExpiryRemindersForUser(actingUserId),
+          this.db
+            .select()
+            .from(userNotifications)
+            .where(eq(userNotifications.userId, actingUserId))
+            .orderBy(desc(userNotifications.createdAt))
+            .limit(200),
+          this.db
+            .select()
+            .from(userSubscriptions)
+            .where(eq(userSubscriptions.userId, actingUserId))
+            .orderBy(desc(userSubscriptions.updatedAt)),
+          this.resolveUserEntitlements(actingUserId),
+        ]);
 
       await this.recordAudit({
         actorType: 'user',
@@ -1674,20 +2078,26 @@ export class PostgresCommercialRepository {
         user,
         travellerProfiles: profiles,
         savedTrips: trips,
-        notificationPreferences: pref
-          ? {
-              userId: pref.userId,
-              ruleChangeAlertsEnabled: pref.ruleChangeAlertsEnabled,
-              savedTripAlertsEnabled: pref.savedTripAlertsEnabled,
-              marketingOptIn: pref.marketingOptIn,
-              emailVerifiedForAlerts: pref.emailVerifiedForAlerts,
-              consentRecordedAt: pref.consentRecordedAt
-                ? pref.consentRecordedAt.toISOString()
-                : null,
-              unsubscribedAt: pref.unsubscribedAt ? pref.unsubscribedAt.toISOString() : null,
-              updatedAt: pref.updatedAt.toISOString(),
-            }
-          : null,
+        notificationPreferences: pref ? this.toNotificationPrefRecord(pref) : null,
+        expiryReminders: expiryRows,
+        notifications: notificationRows.map((n) => ({
+          notificationId: n.notificationId,
+          userId: n.userId,
+          category: n.category as UserNotificationRecord['category'],
+          title: n.title,
+          message: n.message,
+          destinationCode: n.destinationCode ?? null,
+          tripId: n.tripId ?? null,
+          profileId: n.profileId ?? null,
+          expiryReminderId: n.expiryReminderId ?? null,
+          ruleEventId: n.ruleEventId ?? null,
+          sourceUrl: n.sourceUrl ?? null,
+          sourceAuthority: n.sourceAuthority ?? null,
+          isRead: n.isRead,
+          readAt: n.readAt ? n.readAt.toISOString() : null,
+          metadata: (n.metadataJson ?? {}) as NotificationMetadata,
+          createdAt: n.createdAt.toISOString(),
+        })),
         subscriptions: subRows.map((s) => this.toSubscriptionRecord(s)),
         effectiveEntitlements: ent,
       };
@@ -2649,6 +3059,1386 @@ export class PostgresCommercialRepository {
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // Commercial Phase 4: Affiliate Registry, Campaigns, Links, Conversions & Reports
+  // ---------------------------------------------------------------------------
+
+  private isPartnerPubliclyActive(partner: {
+    approvalStatus: string;
+    isActive: boolean;
+  }): boolean {
+    return (
+      partner.isActive &&
+      (partner.approvalStatus === 'approved' || partner.approvalStatus === 'active')
+    );
+  }
+
+  private toAffiliatePartnerRecord(
+    row: typeof affiliatePartners.$inferSelect
+  ): AffiliatePartnerRecord {
+    return {
+      partnerId: row.partnerId,
+      partnerName: row.partnerName,
+      productCategory: row.productCategory as AffiliateProductCategory,
+      approvalStatus: row.approvalStatus as AffiliatePartnerApprovalStatus,
+      permittedProducts: [...(row.permittedProducts ?? [])],
+      affiliateUrlTemplate: row.affiliateUrlTemplate,
+      trackingParams: { ...(row.trackingParams ?? {}) },
+      disclosureText: row.disclosureText,
+      geoAvailability: [...(row.geoAvailability ?? [])],
+      commissionRateInfo: row.commissionRateInfo ?? null,
+      isActive: row.isActive,
+      affiliateNetwork: row.affiliateNetwork ?? null,
+      websiteUrl: row.websiteUrl ?? null,
+      affiliateProgramUrl: row.affiliateProgramUrl ?? null,
+      approvedDestinationMarkets: [...(row.approvedDestinationMarkets ?? row.geoAvailability ?? [])],
+      supportedCurrencies: [...(row.supportedCurrencies ?? ['USD'])],
+      commissionModel: row.commissionModel ?? null,
+      attributionWindowDays: row.attributionWindowDays ?? null,
+      trackingRequirements: row.trackingRequirements ?? null,
+      approvedDomains: [...(row.approvedDomains ?? [])],
+      isTestPartner: row.isTestPartner,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  private toAffiliateCampaignRecord(
+    row: typeof affiliateCampaigns.$inferSelect
+  ): AffiliateCampaignRecord {
+    return {
+      campaignId: row.campaignId,
+      partnerId: row.partnerId,
+      campaignName: row.campaignName,
+      productCategory: row.productCategory as AffiliateProductCategory,
+      destinationMarkets: [...(row.destinationMarkets ?? [])],
+      status: row.status as AffiliateCampaignStatus,
+      startsAt: row.startsAt ? row.startsAt.toISOString() : null,
+      endsAt: row.endsAt ? row.endsAt.toISOString() : null,
+      notes: row.notes ?? null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  private toAffiliateLinkRecord(row: typeof affiliateLinks.$inferSelect): AffiliateLinkRecord {
+    return {
+      linkId: row.linkId,
+      partnerId: row.partnerId,
+      campaignId: row.campaignId ?? null,
+      linkLabel: row.linkLabel,
+      productCategory: row.productCategory as AffiliateProductCategory,
+      targetUrlTemplate: row.targetUrlTemplate,
+      destinationCodes: [...(row.destinationCodes ?? [])],
+      trackingParams: { ...(row.trackingParams ?? {}) },
+      status: row.status as AffiliateLinkStatus,
+      expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  private toAffiliateConversionRecord(
+    row: typeof affiliateConversions.$inferSelect
+  ): AffiliateConversionRecord {
+    return {
+      conversionId: row.conversionId,
+      partnerId: row.partnerId,
+      clickId: row.clickId ?? null,
+      clickToken: row.clickToken ?? null,
+      externalEventId: row.externalEventId,
+      eventType: row.eventType as AffiliateConversionEventType,
+      commissionStatus: row.commissionStatus as AffiliateCommissionStatus,
+      grossAmountCents: row.grossAmountCents ?? null,
+      commissionAmountCents: row.commissionAmountCents,
+      currency: row.currency,
+      destinationCode: row.destinationCode ?? null,
+      productCategory: row.productCategory as AffiliateProductCategory,
+      signatureVerified: row.signatureVerified,
+      occurredAt: row.occurredAt.toISOString(),
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  async registerAffiliatePartner(
+    input: {
+      partnerId: string;
+      partnerName: string;
+      productCategory: AffiliateProductCategory;
+      approvalStatus?: AffiliatePartnerApprovalStatus;
+      permittedProducts?: string[];
+      affiliateUrlTemplate: string;
+      trackingParams?: Record<string, string>;
+      disclosureText: string;
+      geoAvailability?: string[];
+      commissionRateInfo?: string | null;
+      isActive?: boolean;
+      affiliateNetwork?: string | null;
+      websiteUrl?: string | null;
+      affiliateProgramUrl?: string | null;
+      approvedDestinationMarkets?: string[];
+      supportedCurrencies?: string[];
+      commissionModel?: string | null;
+      attributionWindowDays?: number | null;
+      trackingRequirements?: string | null;
+      approvedDomains?: string[];
+      isTestPartner?: boolean;
+    },
+    actorId = 'admin'
+  ): Promise<AffiliatePartnerRecord> {
+    const partnerId = z
+      .string()
+      .trim()
+      .min(2)
+      .max(64)
+      .regex(/^[a-zA-Z0-9_-]+$/, 'Partner ID must use alphanumeric, underscore, or hyphen chars.')
+      .parse(input.partnerId);
+    const partnerName = z.string().trim().min(2).max(120).parse(input.partnerName);
+    const templateUrl = z.string().trim().url().parse(input.affiliateUrlTemplate);
+    if (input.websiteUrl) {
+      assertSafeHttpsAffiliateUrl(input.websiteUrl);
+    }
+    if (input.affiliateProgramUrl) {
+      assertSafeHttpsAffiliateUrl(input.affiliateProgramUrl);
+    }
+    const approvedDomains = deriveApprovedDomainsFromPartnerUrls(
+      [templateUrl, input.websiteUrl, input.affiliateProgramUrl],
+      input.approvedDomains ?? []
+    );
+    assertSafeHttpsAffiliateUrl(templateUrl.replace(/\{destinationCode\}/g, 'US'), approvedDomains);
+
+    const disclosureText = z.string().trim().min(10).max(400).parse(input.disclosureText);
+    const approvalStatus = input.approvalStatus ?? 'pending_approval';
+    const isActive =
+      input.isActive === true && (approvalStatus === 'approved' || approvalStatus === 'active');
+    const markets = (input.approvedDestinationMarkets ?? input.geoAvailability ?? []).map((c) =>
+      IsoCountryCodeSchema.parse(c)
+    );
+    const nowDate = this.nowDate();
+
+    try {
+      const [inserted] = await this.db
+        .insert(affiliatePartners)
+        .values({
+          partnerId,
+          partnerName,
+          productCategory: input.productCategory,
+          approvalStatus,
+          permittedProducts: input.permittedProducts ?? [],
+          affiliateUrlTemplate: templateUrl,
+          trackingParams: input.trackingParams ?? {},
+          disclosureText,
+          geoAvailability: markets,
+          commissionRateInfo: input.commissionRateInfo ?? null,
+          isActive,
+          affiliateNetwork: input.affiliateNetwork ?? 'direct',
+          websiteUrl: input.websiteUrl ?? null,
+          affiliateProgramUrl: input.affiliateProgramUrl ?? null,
+          approvedDestinationMarkets: markets,
+          supportedCurrencies: (input.supportedCurrencies ?? ['USD']).map((c) =>
+            CurrencyCodeSchema.parse(c)
+          ),
+          commissionModel: input.commissionModel ?? null,
+          attributionWindowDays: input.attributionWindowDays ?? null,
+          trackingRequirements: input.trackingRequirements ?? null,
+          approvedDomains,
+          isTestPartner: input.isTestPartner ?? false,
+          createdAt: nowDate,
+          updatedAt: nowDate,
+        })
+        .returning();
+
+      await this.recordAudit({
+        actorType: 'admin',
+        actorId,
+        action: 'affiliate.partner_registered',
+        targetType: 'affiliate_partner',
+        targetId: partnerId,
+        metadata: { approvalStatus, isActive, isTestPartner: Boolean(input.isTestPartner) },
+      });
+
+      return this.toAffiliatePartnerRecord(inserted!);
+    } catch (error) {
+      this.wrapDbError('registerAffiliatePartner', error);
+    }
+  }
+
+  async updateAffiliatePartner(
+    partnerId: string,
+    patch: {
+      partnerName?: string;
+      productCategory?: AffiliateProductCategory;
+      approvalStatus?: AffiliatePartnerApprovalStatus;
+      permittedProducts?: string[];
+      affiliateUrlTemplate?: string;
+      trackingParams?: Record<string, string>;
+      disclosureText?: string;
+      geoAvailability?: string[];
+      commissionRateInfo?: string | null;
+      isActive?: boolean;
+      affiliateNetwork?: string | null;
+      websiteUrl?: string | null;
+      affiliateProgramUrl?: string | null;
+      approvedDestinationMarkets?: string[];
+      supportedCurrencies?: string[];
+      commissionModel?: string | null;
+      attributionWindowDays?: number | null;
+      trackingRequirements?: string | null;
+      approvedDomains?: string[];
+      isTestPartner?: boolean;
+    },
+    actorId = 'admin'
+  ): Promise<AffiliatePartnerRecord> {
+    const existing = await this.getAffiliatePartnerById(partnerId);
+    const nextUrl = patch.affiliateUrlTemplate ?? existing.affiliateUrlTemplate;
+    const nextWebsiteUrl = patch.websiteUrl !== undefined ? patch.websiteUrl : existing.websiteUrl;
+    const nextProgramUrl =
+      patch.affiliateProgramUrl !== undefined
+        ? patch.affiliateProgramUrl
+        : existing.affiliateProgramUrl;
+
+    if (nextWebsiteUrl) assertSafeHttpsAffiliateUrl(nextWebsiteUrl);
+    if (nextProgramUrl) assertSafeHttpsAffiliateUrl(nextProgramUrl);
+
+    const nextDomains =
+      patch.approvedDomains !== undefined
+        ? normalizeApprovedDomainList(patch.approvedDomains)
+        : deriveApprovedDomainsFromPartnerUrls(
+            [nextUrl, nextWebsiteUrl, nextProgramUrl],
+            existing.approvedDomains ?? []
+          );
+    assertSafeHttpsAffiliateUrl(nextUrl.replace(/\{destinationCode\}/g, 'US'), nextDomains);
+
+    const nextStatus = patch.approvalStatus ?? existing.approvalStatus;
+    const desiredActive = patch.isActive !== undefined ? patch.isActive : existing.isActive;
+    const nextActive =
+      desiredActive && (nextStatus === 'approved' || nextStatus === 'active');
+
+    const marketsRaw =
+      patch.approvedDestinationMarkets ?? patch.geoAvailability ?? existing.approvedDestinationMarkets;
+    const nextMarkets = (marketsRaw ?? []).map((c) => IsoCountryCodeSchema.parse(c));
+
+    try {
+      const [updated] = await this.db
+        .update(affiliatePartners)
+        .set({
+          partnerName: patch.partnerName ? z.string().trim().min(2).max(120).parse(patch.partnerName) : existing.partnerName,
+          productCategory: patch.productCategory ?? existing.productCategory,
+          approvalStatus: nextStatus,
+          permittedProducts: patch.permittedProducts ?? existing.permittedProducts,
+          affiliateUrlTemplate: nextUrl,
+          trackingParams: patch.trackingParams ?? existing.trackingParams,
+          disclosureText: patch.disclosureText
+            ? z.string().trim().min(10).max(400).parse(patch.disclosureText)
+            : existing.disclosureText,
+          geoAvailability: nextMarkets,
+          commissionRateInfo:
+            patch.commissionRateInfo !== undefined
+              ? patch.commissionRateInfo
+              : existing.commissionRateInfo,
+          isActive: nextActive,
+          affiliateNetwork:
+            patch.affiliateNetwork !== undefined
+              ? patch.affiliateNetwork
+              : existing.affiliateNetwork ?? null,
+          websiteUrl: nextWebsiteUrl ?? null,
+          affiliateProgramUrl: nextProgramUrl ?? null,
+          approvedDestinationMarkets: nextMarkets,
+          supportedCurrencies: patch.supportedCurrencies
+            ? patch.supportedCurrencies.map((c) => CurrencyCodeSchema.parse(c))
+            : (existing.supportedCurrencies ?? ['USD']),
+          commissionModel:
+            patch.commissionModel !== undefined ? patch.commissionModel : existing.commissionModel ?? null,
+          attributionWindowDays:
+            patch.attributionWindowDays !== undefined
+              ? patch.attributionWindowDays
+              : existing.attributionWindowDays ?? null,
+          trackingRequirements:
+            patch.trackingRequirements !== undefined
+              ? patch.trackingRequirements
+              : existing.trackingRequirements ?? null,
+          approvedDomains: nextDomains,
+          isTestPartner:
+            patch.isTestPartner !== undefined
+              ? patch.isTestPartner
+              : Boolean(existing.isTestPartner),
+          updatedAt: this.nowDate(),
+        })
+        .where(eq(affiliatePartners.partnerId, partnerId))
+        .returning();
+
+      await this.recordAudit({
+        actorType: 'admin',
+        actorId,
+        action: 'affiliate.partner_updated',
+        targetType: 'affiliate_partner',
+        targetId: partnerId,
+        metadata: { approvalStatus: nextStatus, isActive: nextActive },
+      });
+
+      return this.toAffiliatePartnerRecord(updated!);
+    } catch (error) {
+      this.wrapDbError('updateAffiliatePartner', error);
+    }
+  }
+
+  async getAffiliatePartnerById(partnerId: string): Promise<AffiliatePartnerRecord> {
+    try {
+      const rows = await this.db
+        .select()
+        .from(affiliatePartners)
+        .where(eq(affiliatePartners.partnerId, partnerId))
+        .limit(1);
+      if (!rows[0]) {
+        throw new CommercialNotFoundError('Affiliate partner not found.');
+      }
+      return this.toAffiliatePartnerRecord(rows[0]);
+    } catch (error) {
+      this.wrapDbError('getAffiliatePartnerById', error);
+    }
+  }
+
+  async listAffiliatePartners(options?: {
+    includeUnapproved?: boolean;
+    destinationCode?: string;
+    productCategory?: AffiliateProductCategory;
+  }): Promise<AffiliatePartnerRecord[]> {
+    try {
+      const rows = await this.db
+        .select()
+        .from(affiliatePartners)
+        .orderBy(asc(affiliatePartners.partnerName));
+      const dest = options?.destinationCode?.trim().toUpperCase();
+      return rows
+        .map((r) => this.toAffiliatePartnerRecord(r))
+        .filter((partner) => {
+          if (!options?.includeUnapproved && !this.isPartnerPubliclyActive(partner)) {
+            return false;
+          }
+          if (options?.productCategory && partner.productCategory !== options.productCategory) {
+            return false;
+          }
+          const markets =
+            partner.approvedDestinationMarkets && partner.approvedDestinationMarkets.length > 0
+              ? partner.approvedDestinationMarkets
+              : partner.geoAvailability;
+          if (dest && markets.length > 0 && !markets.includes(dest)) {
+            return false;
+          }
+          return true;
+        });
+    } catch (error) {
+      this.wrapDbError('listAffiliatePartners', error);
+    }
+  }
+
+  async upsertAffiliatePartnerCredentials(
+    partnerId: string,
+    input: {
+      keyLabel: string;
+      webhookSecret?: string | null;
+      apiKey?: string | null;
+    },
+    actorId = 'admin'
+  ): Promise<AffiliatePartnerCredentialSummary> {
+    await this.getAffiliatePartnerById(partnerId);
+    const keyLabel = z.string().trim().min(1).max(80).parse(input.keyLabel);
+    if (!input.webhookSecret?.trim() && !input.apiKey?.trim()) {
+      throw new CommercialValidationError(
+        'Provide at least a webhook secret or API key to encrypt and store.'
+      );
+    }
+
+    const encrypted = this.credentialCipher.encrypt({
+      webhookSecret: input.webhookSecret ?? null,
+      apiKey: input.apiKey ?? null,
+    });
+    const nowDate = this.nowDate();
+
+    try {
+      const existing = await this.db
+        .select()
+        .from(affiliatePartnerCredentials)
+        .where(eq(affiliatePartnerCredentials.partnerId, partnerId))
+        .limit(1);
+
+      let row: typeof affiliatePartnerCredentials.$inferSelect;
+      if (existing[0]) {
+        const [updated] = await this.db
+          .update(affiliatePartnerCredentials)
+          .set({
+            keyLabel,
+            encryptedPayload: encrypted.encryptedPayload,
+            encryptionIv: encrypted.encryptionIv,
+            encryptionTag: encrypted.encryptionTag,
+            encryptionKeyVersion: encrypted.encryptionKeyVersion,
+            hasWebhookSecret: encrypted.hasWebhookSecret,
+            hasApiKey: encrypted.hasApiKey,
+            updatedAt: nowDate,
+          })
+          .where(eq(affiliatePartnerCredentials.partnerId, partnerId))
+          .returning();
+        row = updated!;
+      } else {
+        const [inserted] = await this.db
+          .insert(affiliatePartnerCredentials)
+          .values({
+            credentialId: crypto.randomUUID(),
+            partnerId,
+            keyLabel,
+            encryptedPayload: encrypted.encryptedPayload,
+            encryptionIv: encrypted.encryptionIv,
+            encryptionTag: encrypted.encryptionTag,
+            encryptionKeyVersion: encrypted.encryptionKeyVersion,
+            hasWebhookSecret: encrypted.hasWebhookSecret,
+            hasApiKey: encrypted.hasApiKey,
+            updatedAt: nowDate,
+          })
+          .returning();
+        row = inserted!;
+      }
+
+      await this.recordAudit({
+        actorType: 'admin',
+        actorId,
+        action: 'affiliate.partner_credentials_updated',
+        targetType: 'affiliate_partner',
+        targetId: partnerId,
+        metadata: {
+          keyLabel,
+          hasWebhookSecret: encrypted.hasWebhookSecret,
+          hasApiKey: encrypted.hasApiKey,
+          encryptionKeyVersion: encrypted.encryptionKeyVersion,
+        },
+      });
+
+      return {
+        credentialId: row.credentialId,
+        partnerId: row.partnerId,
+        keyLabel: row.keyLabel,
+        hasWebhookSecret: row.hasWebhookSecret,
+        hasApiKey: row.hasApiKey,
+        encryptionKeyVersion: row.encryptionKeyVersion,
+        updatedAt: row.updatedAt.toISOString(),
+      };
+    } catch (error) {
+      this.wrapDbError('upsertAffiliatePartnerCredentials', error);
+    }
+  }
+
+  async listAffiliatePartnerCredentialSummaries(): Promise<AffiliatePartnerCredentialSummary[]> {
+    try {
+      const rows = await this.db.select().from(affiliatePartnerCredentials);
+      return rows.map((row) => ({
+        credentialId: row.credentialId,
+        partnerId: row.partnerId,
+        keyLabel: row.keyLabel,
+        hasWebhookSecret: row.hasWebhookSecret,
+        hasApiKey: row.hasApiKey,
+        encryptionKeyVersion: row.encryptionKeyVersion,
+        updatedAt: row.updatedAt.toISOString(),
+      }));
+    } catch (error) {
+      this.wrapDbError('listAffiliatePartnerCredentialSummaries', error);
+    }
+  }
+
+  async createAffiliateCampaign(
+    input: {
+      partnerId: string;
+      campaignName: string;
+      productCategory?: AffiliateProductCategory;
+      destinationMarkets?: string[];
+      status?: AffiliateCampaignStatus;
+      startsAt?: string | null;
+      endsAt?: string | null;
+      notes?: string | null;
+    },
+    actorId = 'admin'
+  ): Promise<AffiliateCampaignRecord> {
+    const partner = await this.getAffiliatePartnerById(input.partnerId);
+    const campaignName = z.string().trim().min(2).max(120).parse(input.campaignName);
+    const startsAt = input.startsAt ? new Date(input.startsAt) : null;
+    const endsAt = input.endsAt ? new Date(input.endsAt) : null;
+    if (startsAt && endsAt && endsAt.getTime() < startsAt.getTime()) {
+      throw new CommercialValidationError('Campaign end timestamp cannot precede start timestamp.');
+    }
+
+    const nowDate = this.nowDate();
+    try {
+      const [inserted] = await this.db
+        .insert(affiliateCampaigns)
+        .values({
+          campaignId: crypto.randomUUID(),
+          partnerId: partner.partnerId,
+          campaignName,
+          productCategory: input.productCategory ?? partner.productCategory,
+          destinationMarkets: (input.destinationMarkets ?? []).map((c) =>
+            IsoCountryCodeSchema.parse(c)
+          ),
+          status: input.status ?? 'draft',
+          startsAt,
+          endsAt,
+          notes: input.notes?.trim() ?? null,
+          createdAt: nowDate,
+          updatedAt: nowDate,
+        })
+        .returning();
+
+      await this.recordAudit({
+        actorType: 'admin',
+        actorId,
+        action: 'affiliate.campaign_saved',
+        targetType: 'affiliate_campaign',
+        targetId: inserted!.campaignId,
+        metadata: { partnerId: partner.partnerId, status: inserted!.status },
+      });
+
+      return this.toAffiliateCampaignRecord(inserted!);
+    } catch (error) {
+      this.wrapDbError('createAffiliateCampaign', error);
+    }
+  }
+
+  async updateAffiliateCampaign(
+    campaignId: string,
+    patch: {
+      campaignName?: string;
+      status?: AffiliateCampaignStatus;
+      destinationMarkets?: string[];
+      startsAt?: string | null;
+      endsAt?: string | null;
+      notes?: string | null;
+    },
+    actorId = 'admin'
+  ): Promise<AffiliateCampaignRecord> {
+    try {
+      const rows = await this.db
+        .select()
+        .from(affiliateCampaigns)
+        .where(eq(affiliateCampaigns.campaignId, campaignId))
+        .limit(1);
+      if (!rows[0]) {
+        throw new CommercialNotFoundError('Affiliate campaign not found.');
+      }
+      const existing = rows[0];
+      const nextStart =
+        patch.startsAt !== undefined ? (patch.startsAt ? new Date(patch.startsAt) : null) : existing.startsAt;
+      const nextEnd =
+        patch.endsAt !== undefined ? (patch.endsAt ? new Date(patch.endsAt) : null) : existing.endsAt;
+      if (nextStart && nextEnd && nextEnd.getTime() < nextStart.getTime()) {
+        throw new CommercialValidationError('Campaign end timestamp cannot precede start timestamp.');
+      }
+
+      const [updated] = await this.db
+        .update(affiliateCampaigns)
+        .set({
+          campaignName: patch.campaignName
+            ? z.string().trim().min(2).max(120).parse(patch.campaignName)
+            : existing.campaignName,
+          status: patch.status ?? existing.status,
+          destinationMarkets: patch.destinationMarkets
+            ? patch.destinationMarkets.map((c) => IsoCountryCodeSchema.parse(c))
+            : existing.destinationMarkets,
+          startsAt: nextStart,
+          endsAt: nextEnd,
+          notes: patch.notes !== undefined ? patch.notes : existing.notes,
+          updatedAt: this.nowDate(),
+        })
+        .where(eq(affiliateCampaigns.campaignId, campaignId))
+        .returning();
+
+      await this.recordAudit({
+        actorType: 'admin',
+        actorId,
+        action: 'affiliate.campaign_saved',
+        targetType: 'affiliate_campaign',
+        targetId: campaignId,
+        metadata: { status: updated!.status },
+      });
+
+      return this.toAffiliateCampaignRecord(updated!);
+    } catch (error) {
+      this.wrapDbError('updateAffiliateCampaign', error);
+    }
+  }
+
+  async listAffiliateCampaigns(partnerId?: string): Promise<AffiliateCampaignRecord[]> {
+    try {
+      const rows = partnerId
+        ? await this.db
+            .select()
+            .from(affiliateCampaigns)
+            .where(eq(affiliateCampaigns.partnerId, partnerId))
+            .orderBy(desc(affiliateCampaigns.createdAt))
+        : await this.db
+            .select()
+            .from(affiliateCampaigns)
+            .orderBy(desc(affiliateCampaigns.createdAt));
+      return rows.map((r) => this.toAffiliateCampaignRecord(r));
+    } catch (error) {
+      this.wrapDbError('listAffiliateCampaigns', error);
+    }
+  }
+
+  async createAffiliateLink(
+    input: {
+      partnerId: string;
+      campaignId?: string | null;
+      linkLabel: string;
+      productCategory?: AffiliateProductCategory;
+      targetUrlTemplate: string;
+      destinationCodes?: string[];
+      trackingParams?: Record<string, string>;
+      status?: AffiliateLinkStatus;
+      expiresAt?: string | null;
+    },
+    actorId = 'admin'
+  ): Promise<AffiliateLinkRecord> {
+    const partner = await this.getAffiliatePartnerById(input.partnerId);
+    const targetUrl = z.string().trim().url().parse(input.targetUrlTemplate);
+    const approvedDomains =
+      partner.approvedDomains && partner.approvedDomains.length > 0
+        ? partner.approvedDomains
+        : deriveApprovedDomainsFromPartnerUrls([partner.affiliateUrlTemplate, partner.websiteUrl]);
+    assertSafeHttpsAffiliateUrl(targetUrl.replace(/\{destinationCode\}/g, 'US'), approvedDomains);
+
+    if (input.campaignId) {
+      const campRows = await this.db
+        .select()
+        .from(affiliateCampaigns)
+        .where(eq(affiliateCampaigns.campaignId, input.campaignId))
+        .limit(1);
+      if (!campRows[0] || campRows[0].partnerId !== partner.partnerId) {
+        throw new CommercialValidationError('Campaign does not belong to the specified partner.');
+      }
+    }
+
+    const nowDate = this.nowDate();
+    try {
+      const [inserted] = await this.db
+        .insert(affiliateLinks)
+        .values({
+          linkId: crypto.randomUUID(),
+          partnerId: partner.partnerId,
+          campaignId: input.campaignId ?? null,
+          linkLabel: z.string().trim().min(2).max(120).parse(input.linkLabel),
+          productCategory: input.productCategory ?? partner.productCategory,
+          targetUrlTemplate: targetUrl,
+          destinationCodes: (input.destinationCodes ?? []).map((c) => IsoCountryCodeSchema.parse(c)),
+          trackingParams: input.trackingParams ?? {},
+          status: input.status ?? 'active',
+          expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+          createdAt: nowDate,
+          updatedAt: nowDate,
+        })
+        .returning();
+
+      await this.recordAudit({
+        actorType: 'admin',
+        actorId,
+        action: 'affiliate.link_saved',
+        targetType: 'affiliate_link',
+        targetId: inserted!.linkId,
+        metadata: { partnerId: partner.partnerId, status: inserted!.status },
+      });
+
+      return this.toAffiliateLinkRecord(inserted!);
+    } catch (error) {
+      this.wrapDbError('createAffiliateLink', error);
+    }
+  }
+
+  async updateAffiliateLink(
+    linkId: string,
+    patch: {
+      linkLabel?: string;
+      targetUrlTemplate?: string;
+      destinationCodes?: string[];
+      trackingParams?: Record<string, string>;
+      status?: AffiliateLinkStatus;
+      expiresAt?: string | null;
+    },
+    actorId = 'admin'
+  ): Promise<AffiliateLinkRecord> {
+    try {
+      const rows = await this.db
+        .select()
+        .from(affiliateLinks)
+        .where(eq(affiliateLinks.linkId, linkId))
+        .limit(1);
+      if (!rows[0]) {
+        throw new CommercialNotFoundError('Affiliate link not found.');
+      }
+      const existing = rows[0];
+      const partner = await this.getAffiliatePartnerById(existing.partnerId);
+      const nextUrl = patch.targetUrlTemplate ?? existing.targetUrlTemplate;
+      const approvedDomains =
+        partner.approvedDomains && partner.approvedDomains.length > 0
+          ? partner.approvedDomains
+          : deriveApprovedDomainsFromPartnerUrls([partner.affiliateUrlTemplate, partner.websiteUrl]);
+      assertSafeHttpsAffiliateUrl(nextUrl.replace(/\{destinationCode\}/g, 'US'), approvedDomains);
+
+      const [updated] = await this.db
+        .update(affiliateLinks)
+        .set({
+          linkLabel: patch.linkLabel ? z.string().trim().min(2).max(120).parse(patch.linkLabel) : existing.linkLabel,
+          targetUrlTemplate: nextUrl,
+          destinationCodes: patch.destinationCodes
+            ? patch.destinationCodes.map((c) => IsoCountryCodeSchema.parse(c))
+            : existing.destinationCodes,
+          trackingParams: patch.trackingParams ?? existing.trackingParams,
+          status: patch.status ?? existing.status,
+          expiresAt:
+            patch.expiresAt !== undefined
+              ? patch.expiresAt
+                ? new Date(patch.expiresAt)
+                : null
+              : existing.expiresAt,
+          updatedAt: this.nowDate(),
+        })
+        .where(eq(affiliateLinks.linkId, linkId))
+        .returning();
+
+      await this.recordAudit({
+        actorType: 'admin',
+        actorId,
+        action: 'affiliate.link_saved',
+        targetType: 'affiliate_link',
+        targetId: linkId,
+        metadata: { status: updated!.status },
+      });
+
+      return this.toAffiliateLinkRecord(updated!);
+    } catch (error) {
+      this.wrapDbError('updateAffiliateLink', error);
+    }
+  }
+
+  async listAffiliateLinks(partnerId?: string): Promise<AffiliateLinkRecord[]> {
+    try {
+      const rows = partnerId
+        ? await this.db
+            .select()
+            .from(affiliateLinks)
+            .where(eq(affiliateLinks.partnerId, partnerId))
+            .orderBy(desc(affiliateLinks.createdAt))
+        : await this.db.select().from(affiliateLinks).orderBy(desc(affiliateLinks.createdAt));
+      return rows.map((r) => this.toAffiliateLinkRecord(r));
+    } catch (error) {
+      this.wrapDbError('listAffiliateLinks', error);
+    }
+  }
+
+  async listApprovedAffiliateOffers(filter?: {
+    destinationCode?: string;
+    productCategory?: AffiliateProductCategory;
+  }): Promise<AffiliateOfferView[]> {
+    const dest = filter?.destinationCode?.trim().toUpperCase();
+    const partners = await this.listAffiliatePartners({
+      includeUnapproved: false,
+      destinationCode: dest,
+      productCategory: filter?.productCategory,
+    });
+    if (partners.length === 0) return [];
+
+    const nowMs = this.nowDate().getTime();
+    const partnerIds = partners.map((p) => p.partnerId);
+    const linkRows = await this.db
+      .select()
+      .from(affiliateLinks)
+      .where(inArray(affiliateLinks.partnerId, partnerIds));
+
+    return partners.map((partner) => {
+      const matchingLink = linkRows.find((lnk) => {
+        if (lnk.partnerId !== partner.partnerId || lnk.status !== 'active') return false;
+        if (lnk.expiresAt && lnk.expiresAt.getTime() <= nowMs) return false;
+        if (dest && lnk.destinationCodes.length > 0 && !lnk.destinationCodes.includes(dest)) {
+          return false;
+        }
+        return true;
+      });
+      const targetId = matchingLink?.linkId ?? partner.partnerId;
+      const destQuery = dest ? `?destinationCode=${encodeURIComponent(dest)}` : '';
+      return {
+        partnerId: partner.partnerId,
+        partnerName: partner.partnerName,
+        productCategory: partner.productCategory,
+        disclosureText: partner.disclosureText,
+        permittedProducts: partner.permittedProducts,
+        commissionRateInfo: partner.commissionRateInfo,
+        clickPath: '/api/affiliates/click',
+        linkId: matchingLink?.linkId ?? null,
+        campaignId: matchingLink?.campaignId ?? null,
+        redirectPath: `/api/affiliate/redirect/${encodeURIComponent(targetId)}${destQuery}`,
+        affiliateNetwork: partner.affiliateNetwork ?? null,
+        isTestPartner: Boolean(partner.isTestPartner),
+      };
+    });
+  }
+
+  async recordAffiliateClick(req: AffiliateClickRequest): Promise<AffiliateClickRecord> {
+    const partner = await this.getAffiliatePartnerById(req.partnerId);
+    if (!this.isPartnerPubliclyActive(partner)) {
+      throw new CommercialAccessError(
+        'Affiliate partner is not approved or active for click redirection.',
+        403
+      );
+    }
+
+    const destinationCode = IsoCountryCodeSchema.parse(req.destinationCode);
+    const nowDate = this.nowDate();
+    let urlTemplate = partner.affiliateUrlTemplate;
+    let trackingParams = { ...partner.trackingParams };
+    let linkId: string | null = req.linkId ?? null;
+    let campaignId: string | null = req.campaignId ?? null;
+
+    if (linkId) {
+      const linkRows = await this.db
+        .select()
+        .from(affiliateLinks)
+        .where(eq(affiliateLinks.linkId, linkId))
+        .limit(1);
+      const link = linkRows[0];
+      if (!link || link.partnerId !== partner.partnerId) {
+        throw new CommercialNotFoundError('Affiliate link not found for this partner.');
+      }
+      if (link.status !== 'active') {
+        throw new CommercialAccessError(`Affiliate link is ${link.status}.`, 403);
+      }
+      if (link.expiresAt && link.expiresAt.getTime() <= nowDate.getTime()) {
+        throw new CommercialAccessError('Affiliate link has expired.', 403);
+      }
+      urlTemplate = link.targetUrlTemplate;
+      trackingParams = { ...trackingParams, ...(link.trackingParams ?? {}) };
+      campaignId = link.campaignId ?? campaignId;
+    }
+
+    if (campaignId) {
+      const campRows = await this.db
+        .select()
+        .from(affiliateCampaigns)
+        .where(eq(affiliateCampaigns.campaignId, campaignId))
+        .limit(1);
+      const camp = campRows[0];
+      if (camp) {
+        if (camp.status !== 'active') {
+          throw new CommercialAccessError(`Affiliate campaign is ${camp.status}.`, 403);
+        }
+        if (camp.startsAt && camp.startsAt.getTime() > nowDate.getTime()) {
+          throw new CommercialAccessError('Affiliate campaign has not started yet.', 403);
+        }
+        if (camp.endsAt && camp.endsAt.getTime() <= nowDate.getTime()) {
+          throw new CommercialAccessError('Affiliate campaign has ended.', 403);
+        }
+      }
+    }
+
+    const approvedDomains =
+      partner.approvedDomains && partner.approvedDomains.length > 0
+        ? partner.approvedDomains
+        : deriveApprovedDomainsFromPartnerUrls([partner.affiliateUrlTemplate, partner.websiteUrl]);
+
+    const clickToken = `vgclk_${crypto.randomBytes(12).toString('hex')}`;
+    const adapter = this.adapterRegistry.resolveAdapter(
+      partner.affiliateNetwork,
+      Boolean(partner.isTestPartner)
+    );
+    const resolvedRedirectUrl = adapter.buildOutboundUrl({
+      urlTemplate,
+      destinationCode,
+      clickToken,
+      trackingParams,
+      approvedDomains,
+    });
+
+    const sanitizedSessionHash =
+      req.consentGranted === false ? null : (req.sessionAnonHash ?? null);
+
+    try {
+      const [inserted] = await this.db
+        .insert(affiliateClicks)
+        .values({
+          clickId: crypto.randomUUID(),
+          partnerId: partner.partnerId,
+          linkId,
+          campaignId,
+          userId: req.userId ?? null,
+          sessionAnonHash: sanitizedSessionHash,
+          consentGranted: req.consentGranted ?? false,
+          destinationCode,
+          eligibilityCategorySnapshot: req.eligibilityCategorySnapshot,
+          clickToken,
+          resolvedRedirectUrl,
+          referrerSurface: req.referrerSurface,
+          createdAt: nowDate,
+        })
+        .returning();
+
+      await this.recordAudit({
+        actorType: req.userId ? 'user' : 'system',
+        actorId: req.userId ?? sanitizedSessionHash ?? 'anonymous',
+        action: 'affiliate.click_recorded',
+        targetType: 'affiliate_partner',
+        targetId: partner.partnerId,
+        metadata: {
+          destinationCode,
+          eligibilityCategorySnapshot: req.eligibilityCategorySnapshot,
+          clickToken,
+          linkId,
+        },
+      });
+
+      return {
+        clickId: inserted!.clickId,
+        partnerId: inserted!.partnerId,
+        linkId: inserted!.linkId ?? null,
+        campaignId: inserted!.campaignId ?? null,
+        userId: inserted!.userId ?? null,
+        sessionAnonHash: inserted!.sessionAnonHash ?? null,
+        consentGranted: inserted!.consentGranted,
+        destinationCode: inserted!.destinationCode,
+        eligibilityCategorySnapshot: inserted!.eligibilityCategorySnapshot as VisaCategory,
+        clickToken: inserted!.clickToken,
+        resolvedRedirectUrl: inserted!.resolvedRedirectUrl,
+        disclosureText: partner.disclosureText,
+        referrerSurface: inserted!.referrerSurface,
+        createdAt: inserted!.createdAt.toISOString(),
+      };
+    } catch (error) {
+      this.wrapDbError('recordAffiliateClick', error);
+    }
+  }
+
+  async resolveRedirectByTargetId(input: {
+    targetId: string;
+    destinationCode?: string;
+    eligibilityCategorySnapshot?: VisaCategory;
+    referrerSurface?: 'country_detail_panel' | 'trip_planner' | 'saved_trips' | 'resources_drawer';
+    userId?: string | null;
+    sessionAnonHash?: string | null;
+    consentGranted?: boolean;
+  }): Promise<AffiliateClickRecord> {
+    const trimmedTarget = input.targetId.trim();
+    if (!trimmedTarget) {
+      throw new CommercialValidationError('Affiliate redirect identifier is required.');
+    }
+
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedTarget);
+
+    let partnerId = trimmedTarget;
+    let linkId: string | null = null;
+    let campaignId: string | null = null;
+
+    if (isUuid) {
+      const linkRows = await this.db
+        .select()
+        .from(affiliateLinks)
+        .where(eq(affiliateLinks.linkId, trimmedTarget))
+        .limit(1);
+      if (!linkRows[0]) {
+        throw new CommercialNotFoundError('Affiliate redirect link not found.');
+      }
+      partnerId = linkRows[0].partnerId;
+      linkId = linkRows[0].linkId;
+      campaignId = linkRows[0].campaignId ?? null;
+    }
+
+    const click = await this.recordAffiliateClick({
+      partnerId,
+      linkId,
+      campaignId,
+      destinationCode: input.destinationCode?.trim().toUpperCase() || 'US',
+      eligibilityCategorySnapshot: input.eligibilityCategorySnapshot ?? 'unknown',
+      referrerSurface: input.referrerSurface ?? 'country_detail_panel',
+      userId: input.userId ?? null,
+      sessionAnonHash: input.sessionAnonHash ?? null,
+      consentGranted: input.consentGranted ?? false,
+    });
+
+    await this.recordAudit({
+      actorType: input.userId ? 'user' : 'system',
+      actorId: input.userId ?? click.sessionAnonHash ?? 'anonymous',
+      action: 'affiliate.redirect_issued',
+      targetType: linkId ? 'affiliate_link' : 'affiliate_partner',
+      targetId: linkId ?? partnerId,
+      metadata: { clickToken: click.clickToken, destinationCode: click.destinationCode },
+    });
+
+    return click;
+  }
+
+  async ingestAffiliateConversion(input: {
+    partnerId: string;
+    rawBody: Buffer | string;
+    signatureHeader: string | undefined;
+    payload: AffiliateConversionPostbackPayload;
+  }): Promise<{
+    accepted: boolean;
+    duplicate: boolean;
+    signatureVerified: boolean;
+    conversion: AffiliateConversionRecord | null;
+    reason: string;
+  }> {
+    const partner = await this.getAffiliatePartnerById(input.partnerId);
+    const externalEventId = z
+      .string()
+      .trim()
+      .min(2)
+      .max(128)
+      .parse(input.payload.externalEventId);
+
+    const credRows = await this.db
+      .select()
+      .from(affiliatePartnerCredentials)
+      .where(eq(affiliatePartnerCredentials.partnerId, partner.partnerId))
+      .limit(1);
+
+    let configuredSecret: string | null = null;
+    if (credRows[0] && credRows[0].hasWebhookSecret) {
+      const decrypted = this.credentialCipher.decrypt({
+        encryptedPayload: credRows[0].encryptedPayload,
+        encryptionIv: credRows[0].encryptionIv,
+        encryptionTag: credRows[0].encryptionTag,
+      });
+      configuredSecret = decrypted.webhookSecret ?? null;
+    } else if (process.env['AFFILIATE_WEBHOOK_SECRET']) {
+      configuredSecret = process.env['AFFILIATE_WEBHOOK_SECRET'];
+    }
+
+    const adapter = this.adapterRegistry.resolveAdapter(
+      partner.affiliateNetwork,
+      Boolean(partner.isTestPartner)
+    );
+    const signatureVerified = adapter.verifyPostbackSignature({
+      rawBody: input.rawBody,
+      signatureHeader: input.signatureHeader,
+      secret: configuredSecret,
+    });
+
+    if (configuredSecret && !signatureVerified) {
+      await this.recordAudit({
+        actorType: 'webhook',
+        actorId: partner.partnerId,
+        action: 'affiliate.conversion_signature_rejected',
+        targetType: 'affiliate_partner',
+        targetId: partner.partnerId,
+        metadata: { externalEventId },
+      });
+      return {
+        accepted: false,
+        duplicate: false,
+        signatureVerified: false,
+        conversion: null,
+        reason: 'Invalid or missing affiliate conversion webhook HMAC signature.',
+      };
+    }
+
+    const existingRows = await this.db
+      .select()
+      .from(affiliateConversions)
+      .where(
+        and(
+          eq(affiliateConversions.partnerId, partner.partnerId),
+          eq(affiliateConversions.externalEventId, externalEventId)
+        )
+      )
+      .limit(1);
+
+    if (existingRows[0]) {
+      await this.recordAudit({
+        actorType: 'webhook',
+        actorId: partner.partnerId,
+        action: 'affiliate.conversion_duplicate_ignored',
+        targetType: 'affiliate_conversion',
+        targetId: existingRows[0].conversionId,
+        metadata: { externalEventId },
+      });
+      return {
+        accepted: true,
+        duplicate: true,
+        signatureVerified,
+        conversion: this.toAffiliateConversionRecord(existingRows[0]),
+        reason: 'Duplicate affiliate conversion event ignored idempotently.',
+      };
+    }
+
+    let matchedClickId: string | null = null;
+    let resolvedDestCode = input.payload.destinationCode
+      ? IsoCountryCodeSchema.parse(input.payload.destinationCode)
+      : null;
+
+    if (input.payload.clickToken?.trim()) {
+      const clickRows = await this.db
+        .select()
+        .from(affiliateClicks)
+        .where(
+          and(
+            eq(affiliateClicks.partnerId, partner.partnerId),
+            eq(affiliateClicks.clickToken, input.payload.clickToken.trim())
+          )
+        )
+        .limit(1);
+      if (clickRows[0]) {
+        matchedClickId = clickRows[0].clickId;
+        resolvedDestCode = resolvedDestCode ?? clickRows[0].destinationCode;
+      }
+    }
+
+    const lifecycle = adapter.normalizeCommissionLifecycle({
+      eventType: input.payload.eventType,
+      requestedStatus: input.payload.commissionStatus,
+      commissionAmountCents: input.payload.commissionAmountCents,
+    });
+
+    const payloadSha256 = crypto
+      .createHash('sha256')
+      .update(typeof input.rawBody === 'string' ? input.rawBody : input.rawBody.toString('utf8'))
+      .digest('hex');
+
+    const nowDate = this.nowDate();
+    const occurredAt = input.payload.occurredAt ? new Date(input.payload.occurredAt) : nowDate;
+    const currency = input.payload.currency
+      ? CurrencyCodeSchema.parse(input.payload.currency)
+      : 'USD';
+
+    try {
+      const [inserted] = await this.db
+        .insert(affiliateConversions)
+        .values({
+          conversionId: crypto.randomUUID(),
+          partnerId: partner.partnerId,
+          clickId: matchedClickId,
+          clickToken: input.payload.clickToken?.trim() ?? null,
+          externalEventId,
+          eventType: lifecycle.eventType,
+          commissionStatus: lifecycle.commissionStatus,
+          grossAmountCents: input.payload.grossAmountCents ?? null,
+          commissionAmountCents: lifecycle.commissionAmountCents,
+          currency,
+          destinationCode: resolvedDestCode,
+          productCategory: partner.productCategory,
+          signatureVerified,
+          payloadSha256,
+          occurredAt,
+          createdAt: nowDate,
+          updatedAt: nowDate,
+        })
+        .returning();
+
+      await this.recordAudit({
+        actorType: 'webhook',
+        actorId: partner.partnerId,
+        action: 'affiliate.conversion_recorded',
+        targetType: 'affiliate_conversion',
+        targetId: inserted!.conversionId,
+        metadata: {
+          externalEventId,
+          eventType: lifecycle.eventType,
+          commissionStatus: lifecycle.commissionStatus,
+          commissionAmountCents: lifecycle.commissionAmountCents,
+          signatureVerified,
+        },
+      });
+
+      return {
+        accepted: true,
+        duplicate: false,
+        signatureVerified,
+        conversion: this.toAffiliateConversionRecord(inserted!),
+        reason: 'Affiliate conversion event ingested.',
+      };
+    } catch (error) {
+      // Handle concurrent unique constraint race cleanly
+      const raceExisting = await this.db
+        .select()
+        .from(affiliateConversions)
+        .where(
+          and(
+            eq(affiliateConversions.partnerId, partner.partnerId),
+            eq(affiliateConversions.externalEventId, externalEventId)
+          )
+        )
+        .limit(1);
+      if (raceExisting[0]) {
+        return {
+          accepted: true,
+          duplicate: true,
+          signatureVerified,
+          conversion: this.toAffiliateConversionRecord(raceExisting[0]),
+          reason: 'Duplicate affiliate conversion event ignored idempotently.',
+        };
+      }
+      this.wrapDbError('ingestAffiliateConversion', error);
+    }
+  }
+
+  async getAffiliateReportingSummary(options?: {
+    dateFrom?: string | null;
+    dateTo?: string | null;
+  }): Promise<AffiliateReportingSummary> {
+    const fromDate = options?.dateFrom ? new Date(`${options.dateFrom.slice(0, 10)}T00:00:00.000Z`) : null;
+    const toDate = options?.dateTo ? new Date(`${options.dateTo.slice(0, 10)}T23:59:59.999Z`) : null;
+
+    try {
+      const [partnersRows, campaignsRows, linksRows, clickRows, convRows] = await Promise.all([
+        this.db.select().from(affiliatePartners),
+        this.db.select().from(affiliateCampaigns),
+        this.db.select().from(affiliateLinks),
+        this.db.select().from(affiliateClicks),
+        this.db.select().from(affiliateConversions).orderBy(desc(affiliateConversions.occurredAt)),
+      ]);
+
+      const partnerById = new Map(partnersRows.map((p) => [p.partnerId, p]));
+
+      const inDateRange = (dt: Date): boolean => {
+        const ms = dt.getTime();
+        if (fromDate && ms < fromDate.getTime()) return false;
+        if (toDate && ms > toDate.getTime()) return false;
+        return true;
+      };
+
+      const filteredClicks = clickRows.filter((c) => inDateRange(c.createdAt));
+      const filteredConversions = convRows.filter((c) => inDateRange(c.occurredAt));
+
+      const emptyRow = (key: string, label: string): AffiliateRevenueBreakdownRow => ({
+        key,
+        label,
+        clickCount: 0,
+        conversionCount: 0,
+        reversalCount: 0,
+        estimatedCommissionCents: 0,
+        pendingCommissionCents: 0,
+        confirmedCommissionCents: 0,
+        reversedCommissionCents: 0,
+        paidCommissionCents: 0,
+      });
+
+      const byPartnerMap = new Map<string, AffiliateRevenueBreakdownRow>();
+      const byCategoryMap = new Map<string, AffiliateRevenueBreakdownRow>();
+      const byDestinationMap = new Map<string, AffiliateRevenueBreakdownRow>();
+
+      const getBucket = (
+        map: Map<string, AffiliateRevenueBreakdownRow>,
+        key: string,
+        label: string
+      ): AffiliateRevenueBreakdownRow => {
+        let bucket = map.get(key);
+        if (!bucket) {
+          bucket = emptyRow(key, label);
+          map.set(key, bucket);
+        }
+        return bucket;
+      };
+
+      for (const p of partnersRows) {
+        getBucket(byPartnerMap, p.partnerId, p.partnerName);
+      }
+
+      for (const click of filteredClicks) {
+        const partner = partnerById.get(click.partnerId);
+        const category = partner?.productCategory ?? 'unknown';
+        getBucket(byPartnerMap, click.partnerId, partner?.partnerName ?? click.partnerId).clickCount += 1;
+        getBucket(byCategoryMap, category, category).clickCount += 1;
+        getBucket(byDestinationMap, click.destinationCode, click.destinationCode).clickCount += 1;
+      }
+
+      let estimatedCommissionCents = 0;
+      let pendingCommissionCents = 0;
+      let confirmedCommissionCents = 0;
+      let reversedCommissionCents = 0;
+      let paidCommissionCents = 0;
+      let totalConversions = 0;
+      let totalReversals = 0;
+
+      for (const conv of filteredConversions) {
+        const partner = partnerById.get(conv.partnerId);
+        const destKey = conv.destinationCode ?? 'UNSPECIFIED';
+        const partnerBucket = getBucket(
+          byPartnerMap,
+          conv.partnerId,
+          partner?.partnerName ?? conv.partnerId
+        );
+        const categoryBucket = getBucket(byCategoryMap, conv.productCategory, conv.productCategory);
+        const destBucket = getBucket(byDestinationMap, destKey, destKey);
+
+        const applyMetrics = (b: AffiliateRevenueBreakdownRow) => {
+          if (conv.commissionStatus === 'reversed' || conv.eventType === 'reversal') {
+            b.reversalCount += 1;
+            b.reversedCommissionCents += conv.commissionAmountCents;
+          } else {
+            if (conv.eventType === 'conversion') {
+              b.conversionCount += 1;
+            }
+            if (conv.commissionStatus === 'estimated') {
+              b.estimatedCommissionCents += conv.commissionAmountCents;
+            } else if (conv.commissionStatus === 'pending') {
+              b.pendingCommissionCents += conv.commissionAmountCents;
+            } else if (conv.commissionStatus === 'confirmed') {
+              b.confirmedCommissionCents += conv.commissionAmountCents;
+            } else if (conv.commissionStatus === 'paid') {
+              b.paidCommissionCents += conv.commissionAmountCents;
+            }
+          }
+        };
+
+        applyMetrics(partnerBucket);
+        applyMetrics(categoryBucket);
+        applyMetrics(destBucket);
+
+        if (conv.commissionStatus === 'reversed' || conv.eventType === 'reversal') {
+          totalReversals += 1;
+          reversedCommissionCents += conv.commissionAmountCents;
+        } else {
+          if (conv.eventType === 'conversion') totalConversions += 1;
+          if (conv.commissionStatus === 'estimated') estimatedCommissionCents += conv.commissionAmountCents;
+          else if (conv.commissionStatus === 'pending') pendingCommissionCents += conv.commissionAmountCents;
+          else if (conv.commissionStatus === 'confirmed') confirmedCommissionCents += conv.commissionAmountCents;
+          else if (conv.commissionStatus === 'paid') paidCommissionCents += conv.commissionAmountCents;
+        }
+      }
+
+      const activeApprovedPartners = partnersRows.filter((p) =>
+        this.isPartnerPubliclyActive(p)
+      ).length;
+
+      return {
+        generatedAt: this.nowDate().toISOString(),
+        dateFrom: options?.dateFrom ?? null,
+        dateTo: options?.dateTo ?? null,
+        currency: 'USD',
+        totals: {
+          totalPartners: partnersRows.length,
+          activeApprovedPartners,
+          totalCampaigns: campaignsRows.length,
+          totalLinks: linksRows.length,
+          totalClicks: filteredClicks.length,
+          totalConversions,
+          totalReversals,
+          estimatedCommissionCents,
+          pendingCommissionCents,
+          confirmedCommissionCents,
+          reversedCommissionCents,
+          paidCommissionCents,
+        },
+        byPartner: Array.from(byPartnerMap.values()).sort(
+          (a, b) => b.confirmedCommissionCents + b.clickCount - (a.confirmedCommissionCents + a.clickCount)
+        ),
+        byCategory: Array.from(byCategoryMap.values()).sort((a, b) => b.clickCount - a.clickCount),
+        byDestination: Array.from(byDestinationMap.values())
+          .sort((a, b) => b.clickCount - a.clickCount)
+          .slice(0, 30),
+        recentConversions: filteredConversions
+          .slice(0, 50)
+          .map((c) => this.toAffiliateConversionRecord(c)),
+      };
+    } catch (error) {
+      this.wrapDbError('getAffiliateReportingSummary', error);
+    }
+  }
+
   async getCommercialAuditLogs(limit = 100): Promise<CommercialAuditLogEntry[]> {
     try {
       const rows = await this.db
@@ -2687,10 +4477,17 @@ export class PostgresCommercialRepository {
         savedTripTravellers: await this.db.select().from(savedTripTravellers),
         savedTripDestinations: await this.db.select().from(savedTripDestinations),
         notificationPreferences: await this.db.select().from(notificationPreferences),
+        expiryReminders: await this.db.select().from(expiryReminders),
+        verifiedRuleChangeEvents: await this.db.select().from(verifiedRuleChangeEvents),
+        userNotifications: await this.db.select().from(userNotifications),
+        notificationDeliveries: await this.db.select().from(notificationDeliveries),
         userSubscriptions: await this.db.select().from(userSubscriptions),
         paymentWebhookEvents: await this.db.select().from(paymentWebhookEvents),
         affiliatePartners: await this.db.select().from(affiliatePartners),
+        affiliateCampaigns: await this.db.select().from(affiliateCampaigns),
+        affiliateLinks: await this.db.select().from(affiliateLinks),
         affiliateClicks: await this.db.select().from(affiliateClicks),
+        affiliateConversions: await this.db.select().from(affiliateConversions),
         b2bClients: await this.db.select().from(b2bClients),
         b2bApiKeys: await this.db.select().from(b2bApiKeys),
         b2bUsageLogs: await this.db.select().from(b2bUsageLogs),
@@ -2702,7 +4499,7 @@ export class PostgresCommercialRepository {
         .digest('hex');
 
       return {
-        schemaVersion: '2.0',
+        schemaVersion: '4.0',
         exportedAt: this.nowDate().toISOString(),
         checksumSha256,
         tables,
@@ -2835,6 +4632,51 @@ export class PostgresCommercialRepository {
         }
         restoredCounts.notificationPreferences = snapshot.tables.notificationPreferences.length;
 
+        for (const exp of snapshot.tables.expiryReminders ?? []) {
+          await tx
+            .insert(expiryReminders)
+            .values(hydrateDates(exp, ['createdAt', 'updatedAt']))
+            .onConflictDoUpdate({
+              target: expiryReminders.expiryId,
+              set: hydrateDates(exp, ['createdAt', 'updatedAt']),
+            });
+        }
+        restoredCounts.expiryReminders = snapshot.tables.expiryReminders?.length ?? 0;
+
+        for (const ev of snapshot.tables.verifiedRuleChangeEvents ?? []) {
+          await tx
+            .insert(verifiedRuleChangeEvents)
+            .values(hydrateDates(ev, ['publishedAt', 'createdAt']))
+            .onConflictDoNothing();
+        }
+        restoredCounts.verifiedRuleChangeEvents =
+          snapshot.tables.verifiedRuleChangeEvents?.length ?? 0;
+
+        for (const notif of snapshot.tables.userNotifications ?? []) {
+          await tx
+            .insert(userNotifications)
+            .values(hydrateDates(notif, ['readAt', 'createdAt']))
+            .onConflictDoNothing();
+        }
+        restoredCounts.userNotifications = snapshot.tables.userNotifications?.length ?? 0;
+
+        for (const deliv of snapshot.tables.notificationDeliveries ?? []) {
+          await tx
+            .insert(notificationDeliveries)
+            .values(
+              hydrateDates(deliv, [
+                'nextRetryAt',
+                'lastAttemptAt',
+                'sentAt',
+                'createdAt',
+                'updatedAt',
+              ])
+            )
+            .onConflictDoNothing();
+        }
+        restoredCounts.notificationDeliveries =
+          snapshot.tables.notificationDeliveries?.length ?? 0;
+
         for (const sub of snapshot.tables.userSubscriptions) {
           await tx
             .insert(userSubscriptions)
@@ -2881,6 +4723,28 @@ export class PostgresCommercialRepository {
         }
         restoredCounts.affiliatePartners = snapshot.tables.affiliatePartners.length;
 
+        for (const camp of snapshot.tables.affiliateCampaigns ?? []) {
+          await tx
+            .insert(affiliateCampaigns)
+            .values(hydrateDates(camp, ['startsAt', 'endsAt', 'createdAt', 'updatedAt']))
+            .onConflictDoUpdate({
+              target: affiliateCampaigns.campaignId,
+              set: hydrateDates(camp, ['startsAt', 'endsAt', 'createdAt', 'updatedAt']),
+            });
+        }
+        restoredCounts.affiliateCampaigns = snapshot.tables.affiliateCampaigns?.length ?? 0;
+
+        for (const lnk of snapshot.tables.affiliateLinks ?? []) {
+          await tx
+            .insert(affiliateLinks)
+            .values(hydrateDates(lnk, ['expiresAt', 'createdAt', 'updatedAt']))
+            .onConflictDoUpdate({
+              target: affiliateLinks.linkId,
+              set: hydrateDates(lnk, ['expiresAt', 'createdAt', 'updatedAt']),
+            });
+        }
+        restoredCounts.affiliateLinks = snapshot.tables.affiliateLinks?.length ?? 0;
+
         for (const ac of snapshot.tables.affiliateClicks) {
           await tx
             .insert(affiliateClicks)
@@ -2888,6 +4752,14 @@ export class PostgresCommercialRepository {
             .onConflictDoNothing();
         }
         restoredCounts.affiliateClicks = snapshot.tables.affiliateClicks.length;
+
+        for (const conv of snapshot.tables.affiliateConversions ?? []) {
+          await tx
+            .insert(affiliateConversions)
+            .values(hydrateDates(conv, ['occurredAt', 'createdAt', 'updatedAt']))
+            .onConflictDoNothing();
+        }
+        restoredCounts.affiliateConversions = snapshot.tables.affiliateConversions?.length ?? 0;
 
         for (const bc of snapshot.tables.b2bClients) {
           await tx

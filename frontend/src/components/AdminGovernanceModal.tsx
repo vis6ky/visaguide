@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
+  Bell,
   CheckCircle2,
   ExternalLink,
   GitCompare,
@@ -20,6 +21,16 @@ import {
   XCircle,
 } from 'lucide-react';
 import type {
+  AdminNotificationReportSummary,
+  AffiliateCampaignRecord,
+  AffiliateCampaignStatus,
+  AffiliateLinkRecord,
+  AffiliateLinkStatus,
+  AffiliatePartnerApprovalStatus,
+  AffiliatePartnerCredentialSummary,
+  AffiliatePartnerRecord,
+  AffiliateProductCategory,
+  AffiliateReportingSummary,
   AlertPriority,
   DatasetGovernanceManifest,
   DocumentRuleRecord,
@@ -58,7 +69,40 @@ interface AdminGovernanceModalProps {
   onGovernanceMutation: (passportCode?: string, layer?: GovernanceLayer) => void;
 }
 
-type AdminTab = 'overview' | 'inspect' | 'pending' | 'sources' | 'versions';
+type AdminTab =
+  | 'overview'
+  | 'inspect'
+  | 'pending'
+  | 'sources'
+  | 'versions'
+  | 'affiliates'
+  | 'notifications';
+
+const AFFILIATE_CATEGORIES: Array<{ value: AffiliateProductCategory; label: string }> = [
+  { value: 'flights', label: 'Flights' },
+  { value: 'hotels', label: 'Hotels' },
+  { value: 'travel_insurance', label: 'Travel Insurance' },
+  { value: 'esim', label: 'eSIM' },
+  { value: 'airport_transfer', label: 'Airport Transfers' },
+  { value: 'activities', label: 'Activities & Experiences' },
+  { value: 'evisa_service', label: 'Visa Assistance' },
+];
+
+const AFFILIATE_APPROVAL_STATUSES: AffiliatePartnerApprovalStatus[] = [
+  'draft',
+  'pending_approval',
+  'approved',
+  'active',
+  'paused',
+  'suspended',
+  'rejected',
+  'terminated',
+];
+
+function formatUsdCents(cents: number, currency = 'USD'): string {
+  const value = (cents / 100).toFixed(2);
+  return `${currency} ${value}`;
+}
 
 interface GovernancePayload {
   manifest: DatasetGovernanceManifest;
@@ -198,6 +242,69 @@ export function AdminGovernanceModal({
   const [compareToVer, setCompareToVer] = useState<string>('');
   const [comparisonResult, setComparisonResult] = useState<RuleVersionComparison | null>(null);
 
+  // Phase 4 Affiliate Registry & Revenue Reporting state
+  const [affiliateReport, setAffiliateReport] = useState<AffiliateReportingSummary | null>(null);
+  const [affiliatePartners, setAffiliatePartners] = useState<AffiliatePartnerRecord[]>([]);
+  const [affiliateCredentials, setAffiliateCredentials] = useState<
+    AffiliatePartnerCredentialSummary[]
+  >([]);
+  const [affiliateCampaigns, setAffiliateCampaigns] = useState<AffiliateCampaignRecord[]>([]);
+  const [affiliateLinks, setAffiliateLinks] = useState<AffiliateLinkRecord[]>([]);
+  const [loadingAffiliates, setLoadingAffiliates] = useState(false);
+  const [affiliateDateFrom, setAffiliateDateFrom] = useState('');
+  const [affiliateDateTo, setAffiliateDateTo] = useState('');
+  const [affiliateBreakdownTab, setAffiliateBreakdownTab] = useState<
+    'partners' | 'categories' | 'destinations' | 'conversions'
+  >('partners');
+
+  // Phase 5 Notifications & Delivery Queue Reporting state
+  const [notifReport, setNotifReport] = useState<AdminNotificationReportSummary | null>(null);
+  const [loadingNotifReport, setLoadingNotifReport] = useState(false);
+
+  // New Partner form state
+  const [showAddPartnerForm, setShowAddPartnerForm] = useState(false);
+  const [newPartnerId, setNewPartnerId] = useState('');
+  const [newPartnerName, setNewPartnerName] = useState('');
+  const [newPartnerCategory, setNewPartnerCategory] =
+    useState<AffiliateProductCategory>('travel_insurance');
+  const [newPartnerNetwork, setNewPartnerNetwork] = useState('');
+  const [newPartnerStatus, setNewPartnerStatus] =
+    useState<AffiliatePartnerApprovalStatus>('draft');
+  const [newPartnerUrl, setNewPartnerUrl] = useState('');
+  const [newPartnerDisclosure, setNewPartnerDisclosure] = useState(
+    'Optional third-party travel service. Visaguide may earn a commission on qualifying referrals.'
+  );
+  const [newPartnerMarkets, setNewPartnerMarkets] = useState('');
+  const [newPartnerCommissionModel, setNewPartnerCommissionModel] = useState('');
+  const [newPartnerAttributionDays, setNewPartnerAttributionDays] = useState('');
+  const [newPartnerIsTest, setNewPartnerIsTest] = useState(false);
+
+  // Write-only Credentials modal/drawer inline state per partner
+  const [credPartnerId, setCredPartnerId] = useState<string | null>(null);
+  const [credKeyLabel, setCredKeyLabel] = useState('default');
+  const [credWebhookSecret, setCredWebhookSecret] = useState('');
+  const [credApiKey, setCredApiKey] = useState('');
+
+  // New Campaign form state
+  const [showAddCampaignForm, setShowAddCampaignForm] = useState(false);
+  const [newCampaignPartnerId, setNewCampaignPartnerId] = useState('');
+  const [newCampaignName, setNewCampaignName] = useState('');
+  const [newCampaignCategory, setNewCampaignCategory] =
+    useState<AffiliateProductCategory>('flights');
+  const [newCampaignMarkets, setNewCampaignMarkets] = useState('');
+  const [newCampaignStatus, setNewCampaignStatus] = useState<AffiliateCampaignStatus>('active');
+
+  // New Link form state
+  const [showAddLinkForm, setShowAddLinkForm] = useState(false);
+  const [newLinkPartnerId, setNewLinkPartnerId] = useState('');
+  const [newLinkCampaignId, setNewLinkCampaignId] = useState('');
+  const [newLinkLabel, setNewLinkLabel] = useState('');
+  const [newLinkCategory, setNewLinkCategory] =
+    useState<AffiliateProductCategory>('flights');
+  const [newLinkUrlTemplate, setNewLinkUrlTemplate] = useState('');
+  const [newLinkDestinations, setNewLinkDestinations] = useState('');
+  const [newLinkStatus, setNewLinkStatus] = useState<AffiliateLinkStatus>('active');
+
   useEffect(() => {
     if (activePassportCode) setInspectPassport(activePassportCode);
   }, [activePassportCode]);
@@ -273,6 +380,59 @@ export function AdminGovernanceModal({
     }
   }, [apiClient, inspectLayer, inspectPassport, inspectIssuingJurisdiction, inspectDest]);
 
+  const fetchAffiliateWorkspace = useCallback(
+    async (token: string, opts?: { dateFrom?: string; dateTo?: string }) => {
+      if (typeof apiClient?.getAdminAffiliateReports !== 'function') return;
+      setLoadingAffiliates(true);
+      try {
+        const [partnersRes, campaignsRes, linksRes, reportRes] = await Promise.all([
+          apiClient.listAdminAffiliatePartners(token),
+          apiClient.listAdminAffiliateCampaigns(token),
+          apiClient.listAdminAffiliateLinks(token),
+          apiClient.getAdminAffiliateReports(token, {
+            dateFrom: (opts?.dateFrom ?? affiliateDateFrom) || null,
+            dateTo: (opts?.dateTo ?? affiliateDateTo) || null,
+          }),
+        ]);
+        setAffiliatePartners(partnersRes.partners);
+        setAffiliateCredentials(partnersRes.credentialSummaries);
+        setAffiliateCampaigns(campaignsRes.campaigns);
+        setAffiliateLinks(linksRes.links);
+        setAffiliateReport(reportRes);
+        if (partnersRes.partners.length > 0) {
+          const firstPid = partnersRes.partners[0].partnerId;
+          setNewCampaignPartnerId((prev) => prev || firstPid);
+          setNewLinkPartnerId((prev) => prev || firstPid);
+        }
+      } catch (err) {
+        setActionError(
+          err instanceof Error ? err.message : 'Unable to load affiliate operations data.'
+        );
+      } finally {
+        setLoadingAffiliates(false);
+      }
+    },
+    [apiClient, affiliateDateFrom, affiliateDateTo]
+  );
+
+  const fetchNotificationReport = useCallback(
+    async (token: string) => {
+      if (typeof apiClient?.getAdminNotificationReports !== 'function') return;
+      setLoadingNotifReport(true);
+      try {
+        const report = await apiClient.getAdminNotificationReports(token);
+        setNotifReport(report);
+      } catch (err) {
+        setActionError(
+          err instanceof Error ? err.message : 'Unable to load notification reporting.'
+        );
+      } finally {
+        setLoadingNotifReport(false);
+      }
+    },
+    [apiClient]
+  );
+
   useEffect(() => {
     if (!isOpen) return;
     void fetchAuthStatus();
@@ -287,6 +447,16 @@ export function AdminGovernanceModal({
     if (!isOpen || !adminToken || activeTab !== 'inspect') return;
     void fetchInspectedRule();
   }, [isOpen, adminToken, activeTab, fetchInspectedRule]);
+
+  useEffect(() => {
+    if (!isOpen || !adminToken || activeTab !== 'affiliates') return;
+    void fetchAffiliateWorkspace(adminToken);
+  }, [isOpen, adminToken, activeTab, fetchAffiliateWorkspace]);
+
+  useEffect(() => {
+    if (!isOpen || !adminToken || activeTab !== 'notifications') return;
+    void fetchNotificationReport(adminToken);
+  }, [isOpen, adminToken, activeTab, fetchNotificationReport]);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -669,6 +839,232 @@ export function AdminGovernanceModal({
     }
   };
 
+  const handleCreateAffiliatePartner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminToken) return;
+    setBusyActionId('aff-create-partner');
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const markets = newPartnerMarkets
+        .split(',')
+        .map((c) => c.trim().toUpperCase())
+        .filter(Boolean);
+      const attrDays = newPartnerAttributionDays.trim()
+        ? Number.parseInt(newPartnerAttributionDays.trim(), 10)
+        : null;
+      const res = await apiClient.createAdminAffiliatePartner(adminToken, {
+        partnerId: newPartnerId.trim(),
+        partnerName: newPartnerName.trim(),
+        productCategory: newPartnerCategory,
+        approvalStatus: newPartnerStatus,
+        affiliateNetwork: newPartnerNetwork.trim() || null,
+        affiliateUrlTemplate: newPartnerUrl.trim(),
+        disclosureText: newPartnerDisclosure.trim(),
+        geoAvailability: markets,
+        approvedDestinationMarkets: markets,
+        commissionModel: newPartnerCommissionModel.trim() || null,
+        attributionWindowDays: Number.isFinite(attrDays) ? attrDays : null,
+        isActive: newPartnerStatus === 'approved' || newPartnerStatus === 'active',
+        isTestPartner: newPartnerIsTest,
+      });
+      setActionNotice(`Affiliate partner "${res.partner.partnerName}" saved.`);
+      setNewPartnerId('');
+      setNewPartnerName('');
+      setNewPartnerUrl('');
+      setNewPartnerMarkets('');
+      setNewPartnerCommissionModel('');
+      setNewPartnerAttributionDays('');
+      setNewPartnerIsTest(false);
+      setShowAddPartnerForm(false);
+      await fetchAffiliateWorkspace(adminToken);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to save affiliate partner.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleUpdateAffiliatePartner = async (
+    partnerId: string,
+    updates: { approvalStatus?: AffiliatePartnerApprovalStatus; isActive?: boolean }
+  ) => {
+    if (!adminToken) return;
+    setBusyActionId(`aff-p-${partnerId}`);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const res = await apiClient.updateAdminAffiliatePartner(adminToken, partnerId, updates);
+      setActionNotice(
+        `Updated partner ${res.partner.partnerName} (${res.partner.approvalStatus}, ${res.partner.isActive ? 'active' : 'inactive'}).`
+      );
+      await fetchAffiliateWorkspace(adminToken);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update partner.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleSavePartnerCredentials = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminToken || !credPartnerId) return;
+    setBusyActionId(`aff-cred-${credPartnerId}`);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      await apiClient.saveAdminAffiliateCredentials(adminToken, credPartnerId, {
+        keyLabel: credKeyLabel.trim() || 'default',
+        webhookSecret: credWebhookSecret.trim() || undefined,
+        apiKey: credApiKey.trim() || undefined,
+      });
+      setActionNotice(
+        `Encrypted credentials updated for partner ${credPartnerId}. Plaintext secrets are write-only and never returned.`
+      );
+      setCredWebhookSecret('');
+      setCredApiKey('');
+      setCredPartnerId(null);
+      await fetchAffiliateWorkspace(adminToken);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to encrypt credentials.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleCreateAffiliateCampaign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminToken) return;
+    setBusyActionId('aff-create-campaign');
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const markets = newCampaignMarkets
+        .split(',')
+        .map((c) => c.trim().toUpperCase())
+        .filter(Boolean);
+      const res = await apiClient.createAdminAffiliateCampaign(adminToken, {
+        partnerId: newCampaignPartnerId,
+        campaignName: newCampaignName.trim(),
+        productCategory: newCampaignCategory,
+        destinationMarkets: markets,
+        status: newCampaignStatus,
+      });
+      setActionNotice(`Campaign "${res.campaign.campaignName}" created.`);
+      setNewCampaignName('');
+      setNewCampaignMarkets('');
+      setShowAddCampaignForm(false);
+      await fetchAffiliateWorkspace(adminToken);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to create campaign.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleToggleCampaignStatus = async (campaign: AffiliateCampaignRecord) => {
+    if (!adminToken) return;
+    setBusyActionId(`aff-c-${campaign.campaignId}`);
+    setActionError(null);
+    try {
+      const nextStatus: AffiliateCampaignStatus =
+        campaign.status === 'active' ? 'paused' : 'active';
+      await apiClient.updateAdminAffiliateCampaign(adminToken, campaign.campaignId, {
+        status: nextStatus,
+      });
+      await fetchAffiliateWorkspace(adminToken);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update campaign.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleCreateAffiliateLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminToken) return;
+    setBusyActionId('aff-create-link');
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const destCodes = newLinkDestinations
+        .split(',')
+        .map((c) => c.trim().toUpperCase())
+        .filter(Boolean);
+      const res = await apiClient.createAdminAffiliateLink(adminToken, {
+        partnerId: newLinkPartnerId,
+        campaignId: newLinkCampaignId || null,
+        linkLabel: newLinkLabel.trim(),
+        productCategory: newLinkCategory,
+        targetUrlTemplate: newLinkUrlTemplate.trim(),
+        destinationCodes: destCodes,
+        status: newLinkStatus,
+      });
+      setActionNotice(`Affiliate link "${res.link.linkLabel}" created.`);
+      setNewLinkLabel('');
+      setNewLinkUrlTemplate('');
+      setNewLinkDestinations('');
+      setShowAddLinkForm(false);
+      await fetchAffiliateWorkspace(adminToken);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to create affiliate link.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleToggleLinkStatus = async (link: AffiliateLinkRecord, nextStatus: AffiliateLinkStatus) => {
+    if (!adminToken) return;
+    setBusyActionId(`aff-l-${link.linkId}`);
+    setActionError(null);
+    try {
+      await apiClient.updateAdminAffiliateLink(adminToken, link.linkId, {
+        status: nextStatus,
+      });
+      await fetchAffiliateWorkspace(adminToken);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update affiliate link.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleRunNotificationJob = async () => {
+    if (!adminToken) return;
+    setBusyActionId('run-notif-job');
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const res = await apiClient.runAdminNotificationJob(adminToken);
+      setActionNotice(
+        `Notification cycle complete (${res.evaluationDate}): ${res.ruleNotificationsCreated} rule alert(s), ${res.tripRemindersCreated} trip reminder(s), ${res.expiryRemindersCreated} expiry reminder(s); ${res.deliveriesSent} email(s) sent, ${res.deliveriesDeferredQuietHours} deferred, ${res.deliveriesFailed} failed.`
+      );
+      await fetchNotificationReport(adminToken);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Notification cycle failed.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleRetryNotificationDelivery = async (deliveryId: string) => {
+    if (!adminToken) return;
+    setBusyActionId(`retry-del-${deliveryId}`);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const res = await apiClient.retryAdminNotificationDelivery(adminToken, deliveryId);
+      setActionNotice(
+        `Delivery ${res.delivery.deliveryId} updated to ${res.delivery.status} (attempt ${res.delivery.attemptCount}/${res.delivery.maxAttempts}).`
+      );
+      await fetchNotificationReport(adminToken);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Delivery retry failed.');
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
   const filteredSources = useMemo(() => {
     const all = governance?.sources ?? [];
     const q = sourceQuery.trim().toLowerCase();
@@ -870,6 +1266,8 @@ export function AdminGovernanceModal({
                     { id: 'pending', label: `Review Queue (${openUpdatesCount})` },
                     { id: 'sources', label: `Sources (${governance?.sources.length ?? 0})` },
                     { id: 'versions', label: `Versions, Diff & Audit (${governance?.manifest.snapshots.length ?? 0})` },
+                    { id: 'affiliates', label: `Affiliates & Revenue (${affiliatePartners.length})` },
+                    { id: 'notifications', label: 'Notifications & Delivery' },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -1858,6 +2256,982 @@ export function AdminGovernanceModal({
                       </div>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* TAB 6: Affiliate Partners, Campaigns, Links & Revenue Reporting */}
+              {activeTab === 'affiliates' && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-3">
+                    <div>
+                      <h3 className="text-xs font-semibold text-slate-900">
+                        Affiliate Program Operations &amp; Commission Ledger
+                      </h3>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Approved-partner gating, HTTPS domain enforcement, HMAC postbacks, and separated commission lifecycle states.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                        <span>From</span>
+                        <input
+                          type="date"
+                          aria-label="Affiliate report from date"
+                          value={affiliateDateFrom}
+                          onChange={(e) => setAffiliateDateFrom(e.target.value)}
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] text-slate-900"
+                        />
+                      </label>
+                      <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                        <span>To</span>
+                        <input
+                          type="date"
+                          aria-label="Affiliate report to date"
+                          value={affiliateDateTo}
+                          onChange={(e) => setAffiliateDateTo(e.target.value)}
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] text-slate-900"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={loadingAffiliates}
+                        onClick={() => adminToken && void fetchAffiliateWorkspace(adminToken)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${loadingAffiliates ? 'animate-spin' : ''}`}
+                          aria-hidden="true"
+                        />
+                        Refresh Report
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Commission Lifecycle KPI Strip */}
+                  {affiliateReport && (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <div className="rounded-lg border border-slate-200 p-3">
+                        <div className="text-[11px] text-slate-500">Approved Active Partners</div>
+                        <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
+                          {affiliateReport.totals.activeApprovedPartners} / {affiliateReport.totals.totalPartners}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500">
+                          {affiliateReport.totals.totalCampaigns} campaigns · {affiliateReport.totals.totalLinks} links
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-slate-200 p-3">
+                        <div className="text-[11px] text-slate-500">Tracked Clicks / Conversions</div>
+                        <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
+                          {affiliateReport.totals.totalClicks} / {affiliateReport.totals.totalConversions}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500">
+                          {affiliateReport.totals.totalReversals} reversals
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-slate-200 p-3">
+                        <div className="text-[11px] text-slate-500">Estimated &amp; Pending</div>
+                        <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-slate-900">
+                          Est: {formatUsdCents(affiliateReport.totals.estimatedCommissionCents, affiliateReport.currency)}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[11px] tabular-nums text-amber-700">
+                          Pending: {formatUsdCents(affiliateReport.totals.pendingCommissionCents, affiliateReport.currency)}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-slate-200 p-3">
+                        <div className="text-[11px] text-slate-500">Confirmed, Paid &amp; Reversed</div>
+                        <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-emerald-700">
+                          Conf: {formatUsdCents(affiliateReport.totals.confirmedCommissionCents, affiliateReport.currency)}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-600">
+                          Paid: {formatUsdCents(affiliateReport.totals.paidCommissionCents, affiliateReport.currency)} · Rev: {formatUsdCents(affiliateReport.totals.reversedCommissionCents, affiliateReport.currency)}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Breakdown Switcher & Tables */}
+                  {affiliateReport && (
+                    <div className="rounded-lg border border-slate-200">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
+                        <div className="flex items-center gap-1 rounded-md bg-slate-200/70 p-0.5 text-[11px]">
+                          {(
+                            [
+                              { id: 'partners', label: 'By Partner' },
+                              { id: 'categories', label: 'By Category' },
+                              { id: 'destinations', label: 'By Destination' },
+                              { id: 'conversions', label: `Recent Conversions (${affiliateReport.recentConversions.length})` },
+                            ] as const
+                          ).map((sub) => (
+                            <button
+                              key={sub.id}
+                              type="button"
+                              onClick={() => setAffiliateBreakdownTab(sub.id)}
+                              className={`whitespace-nowrap rounded px-2.5 py-1 font-medium transition-colors ${
+                                affiliateBreakdownTab === sub.id
+                                  ? 'bg-white text-slate-900 shadow-xs'
+                                  : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                            >
+                              {sub.label}
+                            </button>
+                          ))}
+                        </div>
+                        <span className="text-[11px] text-slate-500">
+                          Real tracked events only — zero fabricated projections
+                        </span>
+                      </div>
+
+                      {affiliateBreakdownTab !== 'conversions' ? (
+                        (() => {
+                          const rows =
+                            affiliateBreakdownTab === 'partners'
+                              ? affiliateReport.byPartner
+                              : affiliateBreakdownTab === 'categories'
+                                ? affiliateReport.byCategory
+                                : affiliateReport.byDestination;
+                          if (rows.length === 0) {
+                            return (
+                              <p className="px-4 py-4 text-xs text-slate-500">
+                                No affiliate clicks or conversion postbacks recorded in this reporting window.
+                              </p>
+                            );
+                          }
+                          return (
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left text-xs">
+                                <thead className="border-b border-slate-200 bg-slate-50/50 text-[11px] text-slate-500">
+                                  <tr>
+                                    <th className="px-3 py-2 font-medium">Segment</th>
+                                    <th className="px-3 py-2 text-right font-medium">Clicks</th>
+                                    <th className="px-3 py-2 text-right font-medium">Conv.</th>
+                                    <th className="px-3 py-2 text-right font-medium">Estimated</th>
+                                    <th className="px-3 py-2 text-right font-medium">Pending</th>
+                                    <th className="px-3 py-2 text-right font-medium">Confirmed</th>
+                                    <th className="px-3 py-2 text-right font-medium">Reversed</th>
+                                    <th className="px-3 py-2 text-right font-medium">Paid</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {rows.map((row) => (
+                                    <tr key={row.key} className="hover:bg-slate-50/60">
+                                      <td className="px-3 py-2 font-medium text-slate-900">
+                                        {row.label}
+                                      </td>
+                                      <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
+                                        {row.clickCount}
+                                      </td>
+                                      <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
+                                        {row.conversionCount}
+                                      </td>
+                                      <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
+                                        {formatUsdCents(row.estimatedCommissionCents)}
+                                      </td>
+                                      <td className="px-3 py-2 text-right font-mono tabular-nums text-amber-700">
+                                        {formatUsdCents(row.pendingCommissionCents)}
+                                      </td>
+                                      <td className="px-3 py-2 text-right font-mono tabular-nums text-emerald-700">
+                                        {formatUsdCents(row.confirmedCommissionCents)}
+                                      </td>
+                                      <td className="px-3 py-2 text-right font-mono tabular-nums text-red-700">
+                                        {formatUsdCents(row.reversedCommissionCents)}
+                                      </td>
+                                      <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-900">
+                                        {formatUsdCents(row.paidCommissionCents)}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          );
+                        })()
+                      ) : affiliateReport.recentConversions.length === 0 ? (
+                        <p className="px-4 py-4 text-xs text-slate-500">
+                          No conversion postbacks ingested yet.
+                        </p>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="border-b border-slate-200 bg-slate-50/50 text-[11px] text-slate-500">
+                              <tr>
+                                <th className="px-3 py-2 font-medium">Partner</th>
+                                <th className="px-3 py-2 font-medium">External Event</th>
+                                <th className="px-3 py-2 font-medium">Type / Status</th>
+                                <th className="px-3 py-2 font-medium">Dest</th>
+                                <th className="px-3 py-2 text-right font-medium">Commission</th>
+                                <th className="px-3 py-2 text-right font-medium">Occurred</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {affiliateReport.recentConversions.map((conv) => (
+                                <tr key={conv.conversionId}>
+                                  <td className="px-3 py-2 font-mono text-[11px] text-slate-900">
+                                    {conv.partnerId}
+                                  </td>
+                                  <td className="px-3 py-2 font-mono text-[11px] text-slate-600">
+                                    {conv.externalEventId}
+                                  </td>
+                                  <td className="px-3 py-2 text-slate-700">
+                                    {conv.eventType} · {conv.commissionStatus}
+                                  </td>
+                                  <td className="px-3 py-2 font-mono text-[11px] text-slate-700">
+                                    {conv.destinationCode ?? '—'}
+                                  </td>
+                                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-900">
+                                    {formatUsdCents(conv.commissionAmountCents, conv.currency)}
+                                  </td>
+                                  <td className="px-3 py-2 text-right font-mono text-[11px] tabular-nums text-slate-500">
+                                    {conv.occurredAt.slice(0, 10)}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Partner Registry & Lifecycle Manager */}
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-xs font-semibold text-slate-900">
+                        Affiliate Partner Registry ({affiliatePartners.length})
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() => setShowAddPartnerForm((v) => !v)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        Register Partner
+                      </button>
+                    </div>
+
+                    {showAddPartnerForm && (
+                      <form
+                        onSubmit={handleCreateAffiliatePartner}
+                        className="grid gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs sm:grid-cols-3"
+                      >
+                        <input
+                          type="text"
+                          value={newPartnerId}
+                          onChange={(e) => setNewPartnerId(e.target.value)}
+                          placeholder="Partner ID (e.g. partner_insure_demo)"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                          required
+                        />
+                        <input
+                          type="text"
+                          value={newPartnerName}
+                          onChange={(e) => setNewPartnerName(e.target.value)}
+                          placeholder="Partner Display Name"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                          required
+                        />
+                        <select
+                          aria-label="Partner category"
+                          value={newPartnerCategory}
+                          onChange={(e) =>
+                            setNewPartnerCategory(e.target.value as AffiliateProductCategory)
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                        >
+                          {AFFILIATE_CATEGORIES.map((c) => (
+                            <option key={c.value} value={c.value}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          value={newPartnerNetwork}
+                          onChange={(e) => setNewPartnerNetwork(e.target.value)}
+                          placeholder="Affiliate Network (e.g. Direct / Impact)"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                        />
+                        <select
+                          aria-label="Partner approval status"
+                          value={newPartnerStatus}
+                          onChange={(e) =>
+                            setNewPartnerStatus(e.target.value as AffiliatePartnerApprovalStatus)
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                        >
+                          {AFFILIATE_APPROVAL_STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              {s.replace(/_/g, ' ')}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          value={newPartnerMarkets}
+                          onChange={(e) => setNewPartnerMarkets(e.target.value)}
+                          placeholder="Destination ISO codes (e.g. JP, TH)"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                        />
+                        <input
+                          type="url"
+                          value={newPartnerUrl}
+                          onChange={(e) => setNewPartnerUrl(e.target.value)}
+                          placeholder="https://partner.example.com/offer?dest={destinationCode}"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 sm:col-span-2"
+                          required
+                        />
+                        <input
+                          type="text"
+                          value={newPartnerCommissionModel}
+                          onChange={(e) => setNewPartnerCommissionModel(e.target.value)}
+                          placeholder="Commission model (if verified)"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                        />
+                        <input
+                          type="text"
+                          value={newPartnerDisclosure}
+                          onChange={(e) => setNewPartnerDisclosure(e.target.value)}
+                          placeholder="Required referral disclosure text"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 sm:col-span-2"
+                          required
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          max={365}
+                          value={newPartnerAttributionDays}
+                          onChange={(e) => setNewPartnerAttributionDays(e.target.value)}
+                          placeholder="Attribution days (e.g. 30)"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono"
+                        />
+                        <div className="flex items-center justify-between gap-2 sm:col-span-3">
+                          <label className="inline-flex items-center gap-2 text-[11px] text-slate-600">
+                            <input
+                              type="checkbox"
+                              checked={newPartnerIsTest}
+                              onChange={(e) => setNewPartnerIsTest(e.target.checked)}
+                            />
+                            Sandbox / Test Partner (explicitly labeled in UI)
+                          </label>
+                          <button
+                            type="submit"
+                            disabled={busyActionId === 'aff-create-partner'}
+                            className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                          >
+                            Save Partner
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {affiliatePartners.length === 0 ? (
+                      <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+                        No affiliate partners registered yet. Register partners in draft or pending_approval until program agreements are finalized.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {affiliatePartners.map((partner) => {
+                          const cred = affiliateCredentials.find(
+                            (c) => c.partnerId === partner.partnerId
+                          );
+                          return (
+                            <div
+                              key={partner.partnerId}
+                              className="rounded-lg border border-slate-200 p-3 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-slate-900">
+                                    {partner.partnerName}{' '}
+                                    <span className="font-mono text-[11px] font-normal text-slate-500">
+                                      ({partner.partnerId})
+                                    </span>
+                                  </div>
+                                  <div className="mt-0.5 text-[11px] text-slate-500">
+                                    {partner.productCategory.replace(/_/g, ' ')}
+                                    {partner.affiliateNetwork ? ` · ${partner.affiliateNetwork}` : ''}
+                                    {partner.isTestPartner ? ' · Test Partner' : ''}
+                                    {cred
+                                      ? ` · Webhook secret: ${cred.hasWebhookSecret ? 'set' : 'unset'}`
+                                      : ' · Credentials unset'}
+                                  </div>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <select
+                                    aria-label={`Approval status for ${partner.partnerName}`}
+                                    value={partner.approvalStatus}
+                                    disabled={busyActionId === `aff-p-${partner.partnerId}`}
+                                    onChange={(e) =>
+                                      void handleUpdateAffiliatePartner(partner.partnerId, {
+                                        approvalStatus: e.target
+                                          .value as AffiliatePartnerApprovalStatus,
+                                      })
+                                    }
+                                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                                  >
+                                    {AFFILIATE_APPROVAL_STATUSES.map((s) => (
+                                      <option key={s} value={s}>
+                                        {s.replace(/_/g, ' ')}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    disabled={busyActionId === `aff-p-${partner.partnerId}`}
+                                    onClick={() =>
+                                      void handleUpdateAffiliatePartner(partner.partnerId, {
+                                        isActive: !partner.isActive,
+                                      })
+                                    }
+                                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                                  >
+                                    {partner.isActive ? 'Pause' : 'Enable'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCredPartnerId(
+                                        credPartnerId === partner.partnerId
+                                          ? null
+                                          : partner.partnerId
+                                      )
+                                    }
+                                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                                  >
+                                    Credentials
+                                  </button>
+                                </div>
+                              </div>
+
+                              {credPartnerId === partner.partnerId && (
+                                <form
+                                  onSubmit={handleSavePartnerCredentials}
+                                  className="mt-3 grid gap-2 border-t border-slate-200 pt-3 sm:grid-cols-4"
+                                >
+                                  <input
+                                    type="text"
+                                    value={credKeyLabel}
+                                    onChange={(e) => setCredKeyLabel(e.target.value)}
+                                    placeholder="Key label (default)"
+                                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                                  />
+                                  <input
+                                    type="password"
+                                    value={credWebhookSecret}
+                                    onChange={(e) => setCredWebhookSecret(e.target.value)}
+                                    placeholder="New HMAC webhook secret (write-only)"
+                                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                                  />
+                                  <input
+                                    type="password"
+                                    value={credApiKey}
+                                    onChange={(e) => setCredApiKey(e.target.value)}
+                                    placeholder="New API key (optional, write-only)"
+                                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                                  />
+                                  <button
+                                    type="submit"
+                                    disabled={busyActionId === `aff-cred-${partner.partnerId}`}
+                                    className="rounded-md bg-slate-900 px-3 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+                                  >
+                                    Save Encrypted Secret
+                                  </button>
+                                </form>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Campaigns & Links */}
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {/* Campaigns */}
+                    <div className="space-y-2.5 rounded-lg border border-slate-200 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-xs font-semibold text-slate-900">
+                          Campaigns ({affiliateCampaigns.length})
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => setShowAddCampaignForm((v) => !v)}
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          Add Campaign
+                        </button>
+                      </div>
+
+                      {showAddCampaignForm && (
+                        <form onSubmit={handleCreateAffiliateCampaign} className="space-y-2 border-b border-slate-200 pb-3 text-xs">
+                          <select
+                            aria-label="Campaign partner"
+                            value={newCampaignPartnerId}
+                            onChange={(e) => setNewCampaignPartnerId(e.target.value)}
+                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                            required
+                          >
+                            <option value="">Select partner...</option>
+                            {affiliatePartners.map((p) => (
+                              <option key={p.partnerId} value={p.partnerId}>
+                                {p.partnerName} ({p.partnerId})
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            value={newCampaignName}
+                            onChange={(e) => setNewCampaignName(e.target.value)}
+                            placeholder="Campaign name"
+                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                            required
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <select
+                              aria-label="Campaign category"
+                              value={newCampaignCategory}
+                              onChange={(e) =>
+                                setNewCampaignCategory(e.target.value as AffiliateProductCategory)
+                              }
+                              className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                            >
+                              {AFFILIATE_CATEGORIES.map((c) => (
+                                <option key={c.value} value={c.value}>
+                                  {c.label}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              aria-label="Campaign status"
+                              value={newCampaignStatus}
+                              onChange={(e) =>
+                                setNewCampaignStatus(e.target.value as AffiliateCampaignStatus)
+                              }
+                              className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                            >
+                              <option value="draft">draft</option>
+                              <option value="active">active</option>
+                              <option value="paused">paused</option>
+                              <option value="archived">archived</option>
+                            </select>
+                          </div>
+                          <input
+                            type="text"
+                            value={newCampaignMarkets}
+                            onChange={(e) => setNewCampaignMarkets(e.target.value)}
+                            placeholder="Target markets (e.g. JP, SG)"
+                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                          />
+                          <button
+                            type="submit"
+                            disabled={busyActionId === 'aff-create-campaign'}
+                            className="rounded-md bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-800"
+                          >
+                            Save Campaign
+                          </button>
+                        </form>
+                      )}
+
+                      {affiliateCampaigns.length === 0 ? (
+                        <p className="text-[11px] text-slate-500">No campaigns created yet.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {affiliateCampaigns.map((camp) => (
+                            <div
+                              key={camp.campaignId}
+                              className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-[11px]"
+                            >
+                              <div>
+                                <div className="font-semibold text-slate-900">
+                                  {camp.campaignName}
+                                </div>
+                                <div className="text-slate-500">
+                                  {camp.partnerId} · {camp.status}
+                                  {camp.destinationMarkets.length > 0
+                                    ? ` · ${camp.destinationMarkets.join(', ')}`
+                                    : ''}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={busyActionId === `aff-c-${camp.campaignId}`}
+                                onClick={() => void handleToggleCampaignStatus(camp)}
+                                className="rounded border border-slate-300 bg-white px-2 py-1 font-medium text-slate-700 hover:bg-slate-100"
+                              >
+                                {camp.status === 'active' ? 'Pause' : 'Activate'}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Links */}
+                    <div className="space-y-2.5 rounded-lg border border-slate-200 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-xs font-semibold text-slate-900">
+                          HTTPS Partner Links ({affiliateLinks.length})
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => setShowAddLinkForm((v) => !v)}
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          Add Link
+                        </button>
+                      </div>
+
+                      {showAddLinkForm && (
+                        <form onSubmit={handleCreateAffiliateLink} className="space-y-2 border-b border-slate-200 pb-3 text-xs">
+                          <select
+                            aria-label="Link partner"
+                            value={newLinkPartnerId}
+                            onChange={(e) => setNewLinkPartnerId(e.target.value)}
+                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                            required
+                          >
+                            <option value="">Select partner...</option>
+                            {affiliatePartners.map((p) => (
+                              <option key={p.partnerId} value={p.partnerId}>
+                                {p.partnerName} ({p.partnerId})
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            aria-label="Link campaign"
+                            value={newLinkCampaignId}
+                            onChange={(e) => setNewLinkCampaignId(e.target.value)}
+                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                          >
+                            <option value="">No specific campaign</option>
+                            {affiliateCampaigns
+                              .filter((c) => !newLinkPartnerId || c.partnerId === newLinkPartnerId)
+                              .map((c) => (
+                                <option key={c.campaignId} value={c.campaignId}>
+                                  {c.campaignName}
+                                </option>
+                              ))}
+                          </select>
+                          <input
+                            type="text"
+                            value={newLinkLabel}
+                            onChange={(e) => setNewLinkLabel(e.target.value)}
+                            placeholder="Link label (e.g. Japan Insurance Referral)"
+                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                            required
+                          />
+                          <input
+                            type="url"
+                            value={newLinkUrlTemplate}
+                            onChange={(e) => setNewLinkUrlTemplate(e.target.value)}
+                            placeholder="https://approved-partner.example.com/go?dest={destinationCode}"
+                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                            required
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <select
+                              aria-label="Link category"
+                              value={newLinkCategory}
+                              onChange={(e) =>
+                                setNewLinkCategory(e.target.value as AffiliateProductCategory)
+                              }
+                              className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                            >
+                              {AFFILIATE_CATEGORIES.map((c) => (
+                                <option key={c.value} value={c.value}>
+                                  {c.label}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              aria-label="Link status"
+                              value={newLinkStatus}
+                              onChange={(e) =>
+                                setNewLinkStatus(e.target.value as AffiliateLinkStatus)
+                              }
+                              className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                            >
+                              <option value="active">active</option>
+                              <option value="paused">paused</option>
+                              <option value="expired">expired</option>
+                              <option value="revoked">revoked</option>
+                            </select>
+                          </div>
+                          <input
+                            type="text"
+                            value={newLinkDestinations}
+                            onChange={(e) => setNewLinkDestinations(e.target.value)}
+                            placeholder="Destination ISO codes (optional, e.g. JP, TH)"
+                            className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                          />
+                          <button
+                            type="submit"
+                            disabled={busyActionId === 'aff-create-link'}
+                            className="rounded-md bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-800"
+                          >
+                            Save Link
+                          </button>
+                        </form>
+                      )}
+
+                      {affiliateLinks.length === 0 ? (
+                        <p className="text-[11px] text-slate-500">No affiliate links created yet.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {affiliateLinks.map((lnk) => (
+                            <div
+                              key={lnk.linkId}
+                              className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-[11px]"
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate font-semibold text-slate-900">
+                                  {lnk.linkLabel}
+                                </div>
+                                <div className="truncate text-slate-500">
+                                  {lnk.partnerId} · {lnk.status} · {lnk.targetUrlTemplate}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={busyActionId === `aff-l-${lnk.linkId}`}
+                                onClick={() =>
+                                  void handleToggleLinkStatus(
+                                    lnk,
+                                    lnk.status === 'active' ? 'paused' : 'active'
+                                  )
+                                }
+                                className="shrink-0 rounded border border-slate-300 bg-white px-2 py-1 font-medium text-slate-700 hover:bg-slate-100"
+                              >
+                                {lnk.status === 'active' ? 'Pause' : 'Activate'}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 7: Phase 5 Notification Reporting, Delivery Retries & Scheduler */}
+              {activeTab === 'notifications' && (
+                <div className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+                    <div className="flex items-start gap-2.5">
+                      <Bell className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" aria-hidden="true" />
+                      <div>
+                        <h3 className="text-xs font-semibold text-slate-900">
+                          Travel Intelligence &amp; Notification Delivery Operations
+                        </h3>
+                        <p className="mt-0.5 text-[11px] text-slate-600">
+                          {notifReport
+                            ? `Email gateway (${notifReport.emailProviderStatus.providerName}): ${notifReport.emailProviderStatus.detail}`
+                            : 'Verified visa-rule change notifications, upcoming trip reminders, and email delivery retries.'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={loadingNotifReport}
+                        onClick={() => adminToken && void fetchNotificationReport(adminToken)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${loadingNotifReport ? 'animate-spin' : ''}`}
+                          aria-hidden="true"
+                        />
+                        Refresh
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyActionId === 'run-notif-job'}
+                        onClick={() => void handleRunNotificationJob()}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                      >
+                        {busyActionId === 'run-notif-job' ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        Run Reminders &amp; Delivery Cycle
+                      </button>
+                    </div>
+                  </div>
+
+                  {loadingNotifReport && !notifReport ? (
+                    <div className="flex items-center gap-2 py-6 text-xs text-slate-500">
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Loading notification operations metrics...
+                    </div>
+                  ) : notifReport ? (
+                    <>
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div className="rounded-lg border border-slate-200 p-3">
+                          <div className="text-[11px] text-slate-500">Notifications Generated</div>
+                          <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
+                            {notifReport.totals.totalNotifications}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500">
+                            {notifReport.totals.unreadNotifications} unread · {notifReport.totals.inAppSent} in-app
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-slate-200 p-3">
+                          <div className="text-[11px] text-slate-500">Email Deliveries Sent</div>
+                          <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
+                            {notifReport.totals.emailSent}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500">
+                            {notifReport.totals.emailSkippedUnconfigured} unconfigured
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-slate-200 p-3">
+                          <div className="text-[11px] text-slate-500">Pending / Failed Emails</div>
+                          <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
+                            {notifReport.totals.emailPending + notifReport.totals.emailDeferredQuietHours} / {notifReport.totals.emailFailed}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500">
+                            {notifReport.totals.totalRetryAttempts} total attempts
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-slate-200 p-3">
+                          <div className="text-[11px] text-slate-500">Verified Rule Events</div>
+                          <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-900">
+                            {notifReport.totals.verifiedRuleEventsCount}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500">
+                            {notifReport.totals.activeExpiryRemindersCount} expiry reminders
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Category Breakdown */}
+                      <div className="rounded-lg border border-slate-200 p-4">
+                        <h4 className="text-xs font-semibold text-slate-900">
+                          Notification Volume by Category
+                        </h4>
+                        <div className="mt-2.5 grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                          {notifReport.byCategory.map((row) => (
+                            <div
+                              key={row.category}
+                              className="rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs"
+                            >
+                              <div className="truncate font-medium text-slate-800">
+                                {row.category.replace(/_/g, ' ')}
+                              </div>
+                              <div className="mt-1 font-mono text-xs tabular-nums text-slate-900">
+                                {row.total} total · {row.unread} unread
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Recent Verified Rule-Change Events */}
+                      <div className="rounded-lg border border-slate-200 p-4">
+                        <h4 className="text-xs font-semibold text-slate-900">
+                          Recent Verified Rule-Change Events ({notifReport.recentRuleEvents.length})
+                        </h4>
+                        {notifReport.recentRuleEvents.length === 0 ? (
+                          <p className="mt-2 text-xs text-slate-500">
+                            No published governance rule-change events recorded yet. Alerts are strictly created after admin publication.
+                          </p>
+                        ) : (
+                          <div className="mt-2.5 divide-y divide-slate-100">
+                            {notifReport.recentRuleEvents.map((ev) => (
+                              <div
+                                key={ev.eventId}
+                                className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                              >
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-slate-900">
+                                    [{ev.layer}] {ev.passportCode ?? ev.issuingJurisdiction ?? 'Global'} → {ev.destinationCode}:{' '}
+                                    <span className="font-mono">
+                                      {ev.previousCategory ?? 'none'} → {ev.newCategory}
+                                    </span>
+                                  </div>
+                                  <div className="text-[11px] text-slate-500">
+                                    {ev.sourceAuthority} · Dataset {ev.datasetVersionId} · Published{' '}
+                                    <span className="font-mono tabular-nums">
+                                      {ev.publishedAt.slice(0, 16).replace('T', ' ')}
+                                    </span>
+                                  </div>
+                                </div>
+                                {ev.sourceUrl.startsWith('https://') && (
+                                  <a
+                                    href={ev.sourceUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:underline"
+                                  >
+                                    Source
+                                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                  </a>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Recent Delivery Queue & Retries */}
+                      <div className="rounded-lg border border-slate-200 p-4">
+                        <h4 className="text-xs font-semibold text-slate-900">
+                          Delivery Queue &amp; Retry History ({notifReport.recentDeliveries.length})
+                        </h4>
+                        {notifReport.recentDeliveries.length === 0 ? (
+                          <p className="mt-2 text-xs text-slate-500">
+                            No delivery records logged yet.
+                          </p>
+                        ) : (
+                          <div className="mt-2.5 divide-y divide-slate-100">
+                            {notifReport.recentDeliveries.map((del) => (
+                              <div
+                                key={del.deliveryId}
+                                className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-xs"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-semibold text-slate-900">
+                                      {del.title}
+                                    </span>
+                                    <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-700">
+                                      {del.channel} · {del.status}
+                                    </span>
+                                    {del.destinationCode && (
+                                      <span className="font-mono text-[11px] text-slate-500">
+                                        {del.destinationCode}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500">
+                                    Attempts {del.attemptCount}/{del.maxAttempts}
+                                    {del.providerName ? ` · ${del.providerName}` : ''}
+                                    {del.lastError ? ` · Error: ${del.lastError}` : ''}
+                                  </div>
+                                </div>
+                                {del.channel === 'email' &&
+                                  (del.status === 'failed' ||
+                                    del.status === 'pending' ||
+                                    del.status === 'deferred_quiet_hours') && (
+                                    <button
+                                      type="button"
+                                      disabled={busyActionId === `retry-del-${del.deliveryId}`}
+                                      onClick={() =>
+                                        void handleRetryNotificationDelivery(del.deliveryId)
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                                    >
+                                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                                      Retry
+                                    </button>
+                                  )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  ) : null}
                 </div>
               )}
             </div>

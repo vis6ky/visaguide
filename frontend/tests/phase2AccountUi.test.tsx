@@ -77,17 +77,15 @@ describe('Commercial Phase 2 Frontend UI — Accounts, Family Profiles, Saved Tr
 
     render(<App initialGeoData={geoData} apiClient={mockApi} />);
 
-    // Guest sees full TravelProfilePanel + Legend + Sign in / Saved Trips toolbar entries without modal blocking
-    expect(screen.getByLabelText('Select passport citizenship')).toBeInTheDocument();
+    // Guest sees full TravelProfilePanel + Legend + single user avatar button without modal blocking
+    expect(screen.getByLabelText(/Citizenship \/ Passport/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Visa eligibility color legend')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Sign in or create account/i })).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /Open saved trips and travel profiles/i })
-    ).toBeInTheDocument();
+    const accountTrigger = screen.getByRole('button', { name: /Sign in, saved trips and account/i });
+    expect(accountTrigger).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    // Clicking Sign in opens optional account modal without storing anything in localStorage
-    fireEvent.click(screen.getByRole('button', { name: /Sign in or create account/i }));
+    // Clicking the profile icon opens optional account/saved-trips modal without storing anything in localStorage
+    fireEvent.click(accountTrigger);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
@@ -360,7 +358,7 @@ describe('Commercial Phase 2 Frontend UI — Accounts, Family Profiles, Saved Tr
     expect(onApplyToMap).toHaveBeenCalledWith(expect.objectContaining({ profileId: 'prof-self-1' }));
 
     // 4. Saved Trips & Live Recheck Diff + Unknown Preservation
-    fireEvent.click(screen.getByRole('button', { name: /Sign in|Account/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Saved Trips/i }));
     await waitFor(() => {
       expect(screen.getByText('Spring Tokyo & Western Sahara Check')).toBeInTheDocument();
     });

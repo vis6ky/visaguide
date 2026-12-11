@@ -134,6 +134,26 @@ function constantTimeMatchText(a: string, b: string): boolean {
   return crypto.timingSafeEqual(aBuf, bBuf);
 }
 
+export interface PublishedGovernanceRuleEvent {
+  sourceVersionRef: string;
+  ruleId: string;
+  layer: GovernanceLayer;
+  passportCode: string | null;
+  issuingJurisdiction: string | null;
+  destinationCode: string;
+  previousCategory: string | null;
+  newCategory: string;
+  previousMaxStayDays: number | null;
+  newMaxStayDays: number | null;
+  datasetVersionId: string;
+  verificationDate: string;
+  effectiveDate: string | null;
+  sourceAuthority: string;
+  sourceUrl: string;
+  changeSummary: string;
+  publishedAt: string;
+}
+
 export class VisaGovernanceStore {
   private readonly rootDir: string;
   private readonly dataDir: string;
@@ -155,6 +175,24 @@ export class VisaGovernanceStore {
   private baselineResidenceCache: ResidenceRuleBundle | null = null;
   private baselineDocumentCache: DocumentRuleBundle | null = null;
   private baselineCatalogCache: Array<{ countryCode: string; isSelectablePassport: boolean }> | null = null;
+  private readonly publishListeners = new Set<
+    (event: PublishedGovernanceRuleEvent) => void | Promise<void>
+  >();
+  private readonly pendingPublishPromises = new Set<Promise<void>>();
+
+  public onRulePublished(
+    listener: (event: PublishedGovernanceRuleEvent) => void | Promise<void>
+  ): () => void {
+    this.publishListeners.add(listener);
+    return () => {
+      this.publishListeners.delete(listener);
+    };
+  }
+
+  public async waitForPublishListeners(): Promise<void> {
+    if (this.pendingPublishPromises.size === 0) return;
+    await Promise.allSettled(Array.from(this.pendingPublishPromises));
+  }
 
   constructor(options: GovernanceStoreOptions = {}) {
     this.rootDir = options.rootDir ? path.resolve(options.rootDir) : resolveBackendRootDir();
@@ -2604,6 +2642,42 @@ export class VisaGovernanceStore {
       summary: `Published immutable ${layer} rule version ${newRuleVersionRef} under dataset ${newVersion}.`,
     });
     this.saveState(state);
+
+    if (this.publishListeners.size > 0) {
+      const eventPayload: PublishedGovernanceRuleEvent = {
+        sourceVersionRef: newRuleVersionRef,
+        ruleId,
+        layer,
+        passportCode: newImmutableVersion.passportCode ?? null,
+        issuingJurisdiction: newImmutableVersion.issuingJurisdiction ?? null,
+        destinationCode: pending.destinationCode,
+        previousCategory: pending.previousCategory ?? null,
+        newCategory: approvedRule.category,
+        previousMaxStayDays: (pending as any).previousMaxStayDays ?? null,
+        newMaxStayDays: approvedRule.maxStayDays ?? null,
+        datasetVersionId: newVersion,
+        verificationDate: today,
+        effectiveDate: approvedRule.effectiveFrom ?? today,
+        sourceAuthority: source.authorityName,
+        sourceUrl: source.url,
+        changeSummary: newImmutableVersion.changeDescription,
+        publishedAt: newImmutableVersion.createdAt,
+      };
+      for (const listener of this.publishListeners) {
+        try {
+          const p = Promise.resolve(listener(eventPayload))
+            .catch((err) => {
+              console.error('[GovernancePublishListener] Error:', err);
+            })
+            .finally(() => {
+              this.pendingPublishPromises.delete(p);
+            });
+          this.pendingPublishPromises.add(p);
+        } catch (err) {
+          console.error('[GovernancePublishListener] Sync error:', err);
+        }
+      }
+    }
 
     return {
       versionId: newVersion,

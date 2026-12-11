@@ -1,5 +1,13 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
+import type { AffiliateProductCategory } from '@visaguide/shared-types';
+import {
+  CommercialAccessError,
+  CommercialNotFoundError,
+  CommercialValidationError,
+  type NotificationIntelligenceService,
+  type PostgresCommercialRepository,
+} from '../commercial/index.ts';
 import { VisaGovernanceStore } from '../governance/governanceStore.ts';
 import { AdminAuthRateLimiter } from '../middleware/authRateLimiter.ts';
 
@@ -167,9 +175,123 @@ const ClaimBodySchema = z.object({
   bootstrapSecret: z.string().min(1).max(300).optional(),
 });
 
+const AffiliateCategoryInputSchema = z
+  .enum([
+    'evisa_service',
+    'travel_insurance',
+    'flights',
+    'hotels',
+    'esim',
+    'airport_transfer',
+    'airport_transfers',
+    'activities',
+  ])
+  .transform(
+    (val): AffiliateProductCategory =>
+      val === 'airport_transfers' ? 'airport_transfer' : val
+  );
+
+const AffiliateApprovalStatusSchema = z.enum([
+  'draft',
+  'pending_approval',
+  'approved',
+  'active',
+  'paused',
+  'suspended',
+  'rejected',
+  'terminated',
+]);
+
+const AffiliatePartnerCreateBodySchema = z.object({
+  partnerId: z.string().trim().min(2).max(64),
+  partnerName: z.string().trim().min(2).max(120),
+  productCategory: AffiliateCategoryInputSchema,
+  approvalStatus: AffiliateApprovalStatusSchema.optional(),
+  permittedProducts: z.array(z.string().trim().min(1).max(120)).max(25).default([]),
+  affiliateUrlTemplate: z.string().trim().url().max(600),
+  trackingParams: z.record(z.string(), z.string()).optional(),
+  disclosureText: z.string().trim().min(10).max(400),
+  geoAvailability: z.array(DestCodeParamSchema).max(250).optional(),
+  approvedDestinationMarkets: z.array(DestCodeParamSchema).max(250).optional(),
+  supportedCurrencies: z.array(z.string().trim().length(3)).max(30).optional(),
+  commissionRateInfo: z.string().trim().max(200).nullable().optional(),
+  commissionModel: z.string().trim().max(120).nullable().optional(),
+  attributionWindowDays: z.number().int().min(1).max(365).nullable().optional(),
+  trackingRequirements: z.string().trim().max(500).nullable().optional(),
+  affiliateNetwork: z.string().trim().max(80).nullable().optional(),
+  websiteUrl: z.string().trim().url().max(400).nullable().optional(),
+  affiliateProgramUrl: z.string().trim().url().max(400).nullable().optional(),
+  approvedDomains: z.array(z.string().trim().min(3).max(200)).max(20).optional(),
+  isActive: z.boolean().optional(),
+  isTestPartner: z.boolean().optional(),
+});
+
+const AffiliatePartnerUpdateBodySchema = AffiliatePartnerCreateBodySchema.omit({
+  partnerId: true,
+}).partial();
+
+const AffiliateCredentialsBodySchema = z.object({
+  keyLabel: z.string().trim().min(1).max(80).default('default'),
+  webhookSecret: z.string().trim().min(8).max(400).nullable().optional(),
+  apiKey: z.string().trim().min(4).max(400).nullable().optional(),
+});
+
+const AffiliateCampaignCreateBodySchema = z.object({
+  partnerId: z.string().trim().min(2).max(64),
+  campaignName: z.string().trim().min(2).max(120),
+  productCategory: AffiliateCategoryInputSchema.optional(),
+  destinationMarkets: z.array(DestCodeParamSchema).max(250).optional(),
+  status: z.enum(['draft', 'active', 'paused', 'archived']).optional(),
+  startsAt: z.string().datetime().nullable().optional(),
+  endsAt: z.string().datetime().nullable().optional(),
+  notes: z.string().trim().max(500).nullable().optional(),
+});
+
+const AffiliateCampaignUpdateBodySchema = AffiliateCampaignCreateBodySchema.omit({
+  partnerId: true,
+}).partial();
+
+const AffiliateLinkCreateBodySchema = z.object({
+  partnerId: z.string().trim().min(2).max(64),
+  campaignId: z.string().uuid().nullable().optional(),
+  linkLabel: z.string().trim().min(2).max(120),
+  productCategory: AffiliateCategoryInputSchema.optional(),
+  targetUrlTemplate: z.string().trim().url().max(600),
+  destinationCodes: z.array(DestCodeParamSchema).max(250).optional(),
+  trackingParams: z.record(z.string(), z.string()).optional(),
+  status: z.enum(['active', 'paused', 'expired', 'revoked']).optional(),
+  expiresAt: z.string().datetime().nullable().optional(),
+});
+
+const AffiliateLinkUpdateBodySchema = AffiliateLinkCreateBodySchema.omit({
+  partnerId: true,
+  campaignId: true,
+}).partial();
+
+function handleAffiliateAdminError(res: Response, err: unknown): void {
+  if (err instanceof CommercialValidationError || err instanceof z.ZodError) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Invalid affiliate administration payload.',
+    });
+    return;
+  }
+  if (err instanceof CommercialNotFoundError) {
+    res.status(404).json({ error: err.message });
+    return;
+  }
+  if (err instanceof CommercialAccessError) {
+    res.status(err.statusCode).json({ error: err.message });
+    return;
+  }
+  console.error('[AdminAffiliateRoutes] Unexpected error:', err);
+  res.status(500).json({ error: 'Affiliate administration operation failed.' });
+}
+
 export function createAdminRouter(
   store: VisaGovernanceStore,
-  authRateLimiter: AdminAuthRateLimiter = new AdminAuthRateLimiter()
+  authRateLimiter: AdminAuthRateLimiter = new AdminAuthRateLimiter(),
+  commercialRepo?: PostgresCommercialRepository,
+  notificationService?: NotificationIntelligenceService
 ): Router {
   const router = Router();
 
@@ -431,7 +553,7 @@ export function createAdminRouter(
     }
   });
 
-  router.post('/updates/:id/approve', requireAdmin, (req, res) => {
+  router.post('/updates/:id/approve', requireAdmin, async (req, res) => {
     const parsed = ReviewBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid review payload.' });
@@ -444,6 +566,7 @@ export function createAdminRouter(
         parsed.data.reviewNotes,
         { publishNow: parsed.data.publishNow ?? true }
       );
+      await store.waitForPublishListeners();
       res.json(result);
     } catch (err) {
       res.status(400).json({
@@ -452,7 +575,7 @@ export function createAdminRouter(
     }
   });
 
-  router.post('/updates/:id/publish', requireAdmin, (req, res) => {
+  router.post('/updates/:id/publish', requireAdmin, async (req, res) => {
     const parsed = ReviewBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid publish payload.' });
@@ -464,6 +587,7 @@ export function createAdminRouter(
         String(res.locals.adminActor),
         parsed.data.reviewNotes
       );
+      await store.waitForPublishListeners();
       res.json(result);
     } catch (err) {
       res.status(400).json({
@@ -574,6 +698,239 @@ export function createAdminRouter(
       });
     }
   });
+
+  // ---------------------------------------------------------------------------
+  // Commercial Phase 4: Admin-Only Affiliate Registry, Campaigns, Links & Revenue
+  // ---------------------------------------------------------------------------
+
+  const requireCommercialRepo = (res: Response): PostgresCommercialRepository | null => {
+    if (!commercialRepo) {
+      res.status(503).json({
+        error: 'Commercial PostgreSQL affiliate repository is not configured in this runtime.',
+      });
+      return null;
+    }
+    return commercialRepo;
+  };
+
+  router.get('/affiliate/partners', requireAdmin, async (_req, res) => {
+    const repo = requireCommercialRepo(res);
+    if (!repo) return;
+    try {
+      const [partners, credentialSummaries] = await Promise.all([
+        repo.listAffiliatePartners({ includeUnapproved: true }),
+        repo.listAffiliatePartnerCredentialSummaries(),
+      ]);
+      res.json({ partners, credentialSummaries });
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  router.post('/affiliate/partners', requireAdmin, async (req, res) => {
+    const repo = requireCommercialRepo(res);
+    if (!repo) return;
+    try {
+      const body = AffiliatePartnerCreateBodySchema.parse(req.body);
+      const partner = await repo.registerAffiliatePartner(body, String(res.locals.adminActor));
+      res.status(201).json({ partner });
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  router.patch('/affiliate/partners/:partnerId', requireAdmin, async (req, res) => {
+    const repo = requireCommercialRepo(res);
+    if (!repo) return;
+    try {
+      const body = AffiliatePartnerUpdateBodySchema.parse(req.body);
+      const partner = await repo.updateAffiliatePartner(
+        String(req.params.partnerId),
+        body,
+        String(res.locals.adminActor)
+      );
+      res.json({ partner });
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  router.post('/affiliate/partners/:partnerId/credentials', requireAdmin, async (req, res) => {
+    const repo = requireCommercialRepo(res);
+    if (!repo) return;
+    try {
+      const body = AffiliateCredentialsBodySchema.parse(req.body);
+      const credentialSummary = await repo.upsertAffiliatePartnerCredentials(
+        String(req.params.partnerId),
+        body,
+        String(res.locals.adminActor)
+      );
+      res.json({ credentialSummary });
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  router.get('/affiliate/campaigns', requireAdmin, async (req, res) => {
+    const repo = requireCommercialRepo(res);
+    if (!repo) return;
+    try {
+      const partnerId = typeof req.query.partnerId === 'string' ? req.query.partnerId : undefined;
+      const campaigns = await repo.listAffiliateCampaigns(partnerId);
+      res.json({ campaigns });
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  router.post('/affiliate/campaigns', requireAdmin, async (req, res) => {
+    const repo = requireCommercialRepo(res);
+    if (!repo) return;
+    try {
+      const body = AffiliateCampaignCreateBodySchema.parse(req.body);
+      const campaign = await repo.createAffiliateCampaign(body, String(res.locals.adminActor));
+      res.status(201).json({ campaign });
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  router.patch('/affiliate/campaigns/:campaignId', requireAdmin, async (req, res) => {
+    const repo = requireCommercialRepo(res);
+    if (!repo) return;
+    try {
+      const body = AffiliateCampaignUpdateBodySchema.parse(req.body);
+      const campaign = await repo.updateAffiliateCampaign(
+        String(req.params.campaignId),
+        body,
+        String(res.locals.adminActor)
+      );
+      res.json({ campaign });
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  router.get('/affiliate/links', requireAdmin, async (req, res) => {
+    const repo = requireCommercialRepo(res);
+    if (!repo) return;
+    try {
+      const partnerId = typeof req.query.partnerId === 'string' ? req.query.partnerId : undefined;
+      const links = await repo.listAffiliateLinks(partnerId);
+      res.json({ links });
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  router.post('/affiliate/links', requireAdmin, async (req, res) => {
+    const repo = requireCommercialRepo(res);
+    if (!repo) return;
+    try {
+      const body = AffiliateLinkCreateBodySchema.parse(req.body);
+      const link = await repo.createAffiliateLink(body, String(res.locals.adminActor));
+      res.status(201).json({ link });
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  router.patch('/affiliate/links/:linkId', requireAdmin, async (req, res) => {
+    const repo = requireCommercialRepo(res);
+    if (!repo) return;
+    try {
+      const body = AffiliateLinkUpdateBodySchema.parse(req.body);
+      const link = await repo.updateAffiliateLink(
+        String(req.params.linkId),
+        body,
+        String(res.locals.adminActor)
+      );
+      res.json({ link });
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  router.get('/affiliate/reports', requireAdmin, async (req, res) => {
+    const repo = requireCommercialRepo(res);
+    if (!repo) return;
+    try {
+      const dateFrom =
+        typeof req.query.dateFrom === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.dateFrom)
+          ? req.query.dateFrom
+          : null;
+      const dateTo =
+        typeof req.query.dateTo === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.dateTo)
+          ? req.query.dateTo
+          : null;
+      const report = await repo.getAffiliateReportingSummary({ dateFrom, dateTo });
+      res.json(report);
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Commercial Phase 5: Admin-Only Notification Reporting, Job Run & Retry
+  // ---------------------------------------------------------------------------
+
+  const requireNotificationService = (
+    res: Response
+  ): NotificationIntelligenceService | null => {
+    if (!notificationService) {
+      res.status(503).json({
+        error: 'Commercial Phase 5 notification service is not configured in this runtime.',
+      });
+      return null;
+    }
+    return notificationService;
+  };
+
+  router.get('/notifications/reports', requireAdmin, async (_req, res) => {
+    const svc = requireNotificationService(res);
+    if (!svc) return;
+    try {
+      const report = await svc.getAdminNotificationReport();
+      res.json(report);
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  router.post('/notifications/jobs/run', requireAdmin, async (req, res) => {
+    const svc = requireNotificationService(res);
+    if (!svc) return;
+    try {
+      const body = z
+        .object({
+          evaluationTimestamp: z.string().datetime().optional(),
+        })
+        .parse(req.body ?? {});
+      const now = body.evaluationTimestamp ? new Date(body.evaluationTimestamp) : undefined;
+      const result = await svc.runIntelligenceCycle({ now });
+      res.json(result);
+    } catch (err) {
+      handleAffiliateAdminError(res, err);
+    }
+  });
+
+  router.post(
+    '/notifications/deliveries/:deliveryId/retry',
+    requireAdmin,
+    async (req, res) => {
+      const svc = requireNotificationService(res);
+      if (!svc) return;
+      try {
+        const delivery = await svc.retryDeliveryById(
+          String(req.params.deliveryId),
+          String(res.locals.adminActor)
+        );
+        res.json({ delivery });
+      } catch (err) {
+        handleAffiliateAdminError(res, err);
+      }
+    }
+  );
 
   return router;
 }

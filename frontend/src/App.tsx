@@ -98,10 +98,28 @@ export default function App({
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountInitialTab, setAccountInitialTab] = useState<AccountWorkspaceTab>('account');
   const [accountSession, setAccountSession] = useState<AccountAuthSessionPayload | null>(null);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [isMobileProfileOpen, setIsMobileProfileOpen] = useState(false);
   const citizenshipRef = useRef<string | null>(profile.citizenshipIso2);
   citizenshipRef.current = profile.citizenshipIso2;
   const evalSeqRef = useRef(0);
+
+  const refreshUnreadNotificationCount = useCallback(async () => {
+    if (!accountSession?.token || typeof apiClient.getUnreadNotificationCount !== 'function') {
+      setUnreadNotificationCount(0);
+      return;
+    }
+    try {
+      const res = await apiClient.getUnreadNotificationCount(accountSession.token);
+      setUnreadNotificationCount(res.unreadCount ?? 0);
+    } catch {
+      // Non-blocking: ignore transient unread count polling failure
+    }
+  }, [accountSession?.token, apiClient]);
+
+  useEffect(() => {
+    void refreshUnreadNotificationCount();
+  }, [refreshUnreadNotificationCount]);
 
   const fetchBoundaries = useCallback(async () => {
     setIsLoading(true);
@@ -606,6 +624,20 @@ export default function App({
     setAccountOpen(true);
   }, []);
 
+  const handleSelectDestinationFromNotification = useCallback(
+    (destinationCode: string) => {
+      if (!geoData) return;
+      const normalized = destinationCode.trim().toUpperCase();
+      const target = geoData.catalogByCode.get(normalized);
+      if (target) {
+        setSelectedCountry(target);
+        mapHandleRef.current?.flyToCountry(target);
+      }
+      setAccountOpen(false);
+    },
+    [geoData]
+  );
+
   const handleResetProfile = useCallback(() => {
     setProfile({
       citizenshipIso2: null,
@@ -747,6 +779,7 @@ export default function App({
             accountUserLabel={
               accountSession?.user.displayName || accountSession?.user.email || null
             }
+            unreadNotificationCount={unreadNotificationCount}
             onChangeProjection={setProjection}
             onSelectSearchCountry={handleSelectSearchCountry}
             onSelectPassportFromSearch={handleChangeCitizenship}
@@ -859,6 +892,7 @@ export default function App({
         residencePermit={profile.residencePermit ?? null}
         additionalDocuments={profile.additionalDocuments ?? []}
         isRefreshingDestination={isRefreshingDest}
+        apiClient={apiClient}
         lastRefreshOutcome={
           selectedCountry && profile.citizenshipIso2
             ? (refreshOutcomeByPair[
@@ -904,6 +938,10 @@ export default function App({
           setAccountSession((prev) => (prev ? { ...prev, user: updatedUser } : prev))
         }
         onApplyTravellerToMap={handleApplyTravellerToMap}
+        onSelectDestinationFromNotification={handleSelectDestinationFromNotification}
+        onNotificationsChanged={() => {
+          void refreshUnreadNotificationCount();
+        }}
         onClose={() => setAccountOpen(false)}
       />
     </main>

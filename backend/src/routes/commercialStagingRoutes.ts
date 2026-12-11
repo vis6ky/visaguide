@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod';
 import {
   SUBSCRIPTION_PLAN_CATALOG,
+  type AffiliateProductCategory,
   type SavedTripCategoryChange,
   type SavedTripDestinationSnapshot,
   type SavedTripEligibilitySnapshot,
@@ -9,12 +10,15 @@ import {
   type SavedTripRecord,
   type SavedTripTravellerEvaluation,
   type TravellerProfileRecord,
+  type VisaCategory,
 } from '@visaguide/shared-types';
 import { adminAuth } from '../../../src/lib/firebase-admin.ts';
 import {
   CommercialAccessError,
   CommercialNotFoundError,
   CommercialValidationError,
+  normalizePostbackPayload,
+  type NotificationIntelligenceService,
   type PostgresCommercialRepository,
   type StagingSessionTokenService,
   type StripeTestModeBillingService,
@@ -96,12 +100,20 @@ export function createStripeWebhookRouter(
 export function createCommercialStagingRouter(deps: {
   repo: PostgresCommercialRepository;
   billingService: StripeTestModeBillingService;
+  notificationService?: NotificationIntelligenceService;
   sessionAuth: StagingSessionTokenService;
   governanceStore: VisaGovernanceStore;
   onAccountTokenIssued?: (notice: IssuedAccountTokenNotice) => void | Promise<void>;
 }): Router {
   const router = Router();
-  const { repo, billingService, sessionAuth, governanceStore, onAccountTokenIssued } = deps;
+  const {
+    repo,
+    billingService,
+    notificationService,
+    sessionAuth,
+    governanceStore,
+    onAccountTokenIssued,
+  } = deps;
   const eligibilityService = new ServerEligibilityService(governanceStore);
   const authRateLimiter = new IpRateLimiter({ maxRequests: 30, windowMs: 60_000 });
 
@@ -951,6 +963,19 @@ export function createCommercialStagingRouter(deps: {
     }
   );
 
+  router.get(
+    '/account/notifications',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      try {
+        const prefs = await repo.getNotificationPreferences(req.commercialAuth!.userId);
+        res.json(prefs);
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
   router.patch(
     '/account/notifications',
     requireCommercialUser,
@@ -961,6 +986,267 @@ export function createCommercialStagingRouter(deps: {
           req.body
         );
         res.json(prefs);
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  // ---------------------------------------------------------------------------
+  // Commercial Phase 5: Notification Centre, Preferences & Voluntary Expiry Reminders
+  // ---------------------------------------------------------------------------
+
+  const requireNotifService = (res: Response): NotificationIntelligenceService | null => {
+    if (!notificationService) {
+      res.status(503).json({
+        error: 'Notification service is unavailable in this configuration.',
+      });
+      return null;
+    }
+    return notificationService;
+  };
+
+  router.get(
+    '/notifications',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      const svc = requireNotifService(res);
+      if (!svc) return;
+      try {
+        const category =
+          typeof req.query.category === 'string' &&
+          [
+            'visa_rule_change',
+            'saved_destination_update',
+            'trip_reminder',
+            'passport_expiry',
+            'visa_expiry',
+          ].includes(req.query.category)
+            ? (req.query.category as
+                | 'visa_rule_change'
+                | 'saved_destination_update'
+                | 'trip_reminder'
+                | 'passport_expiry'
+                | 'visa_expiry')
+            : null;
+        const unreadOnly = req.query.unreadOnly === 'true';
+        const limit = req.query.limit ? Number(req.query.limit) : 25;
+        const offset = req.query.offset ? Number(req.query.offset) : 0;
+
+        const safeLimit = Number.isFinite(limit) ? limit : 25;
+        const safeOffset = Number.isFinite(offset) ? offset : 0;
+
+        const result = await svc.listUserNotifications(req.commercialAuth!.userId, {
+          category,
+          unreadOnly,
+          limit: safeLimit,
+          offset: safeOffset,
+        });
+        res.json({
+          ...result,
+          total: result.totalCount,
+          limit: safeLimit,
+          offset: safeOffset,
+        });
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  router.get(
+    '/notifications/unread-count',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      const svc = requireNotifService(res);
+      if (!svc) return;
+      try {
+        const unreadCount = await svc.getUnreadCount(req.commercialAuth!.userId);
+        res.json({ unreadCount });
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  router.post(
+    '/notifications/read-all',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      const svc = requireNotifService(res);
+      if (!svc) return;
+      try {
+        const result = await svc.markAllNotificationsRead(req.commercialAuth!.userId);
+        res.json(result);
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  router.get(
+    '/notifications/preferences',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      try {
+        const preferences = await repo.getNotificationPreferences(req.commercialAuth!.userId);
+        res.json({
+          preferences,
+          emailProviderStatus: notificationService?.getEmailProviderStatus() ?? {
+            configured: false,
+            providerName: 'unconfigured',
+            detail: 'Email relay unavailable.',
+          },
+        });
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  router.patch(
+    '/notifications/preferences',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      try {
+        const preferences = await repo.updateNotificationPreferences(
+          req.commercialAuth!.userId,
+          req.body
+        );
+        res.json({ preferences });
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  router.get(
+    '/notifications/expiry-reminders',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      try {
+        const reminders = await repo.listExpiryRemindersForUser(req.commercialAuth!.userId);
+        res.json({ reminders });
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  const handleSaveExpiryReminder = async (
+    req: CommercialAuthenticatedRequest,
+    res: Response,
+    overrideExpiryId?: string
+  ) => {
+    try {
+      const payload = { ...(req.body as Record<string, unknown>) };
+      if (overrideExpiryId) payload.expiryId = overrideExpiryId;
+      if (typeof payload.countryCode === 'string' && payload.countryCode.trim()) {
+        payload.countryCode = assertValidCatalogCode(payload.countryCode, 'countryCode');
+      }
+      const reminder = await repo.saveExpiryReminder(
+        req.commercialAuth!.userId,
+        payload as Parameters<PostgresCommercialRepository['saveExpiryReminder']>[1]
+      );
+      res.status(overrideExpiryId || payload.expiryId ? 200 : 201).json({ reminder });
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  };
+
+  router.post('/notifications/expiry-reminders', requireCommercialUser, (req, res) =>
+    handleSaveExpiryReminder(req, res)
+  );
+  router.patch('/notifications/expiry-reminders/:expiryId', requireCommercialUser, (req, res) =>
+    handleSaveExpiryReminder(req, res, String(req.params.expiryId))
+  );
+
+  router.delete(
+    '/notifications/expiry-reminders/:expiryId',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      try {
+        await repo.deleteExpiryReminderForUser(
+          req.commercialAuth!.userId,
+          String(req.params.expiryId)
+        );
+        res.status(204).send();
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  const handleUnsubscribe = async (req: Request, res: Response) => {
+    try {
+      const token =
+        typeof req.query.token === 'string'
+          ? req.query.token
+          : typeof (req.body as { token?: unknown } | undefined)?.token === 'string'
+            ? String((req.body as { token: string }).token)
+            : null;
+      if (token && notificationService) {
+        const preferences = await notificationService.unsubscribeViaToken(token);
+        res.json({ unsubscribed: true, preferences });
+        return;
+      }
+      // Also allow authenticated user self-unsubscribe without token
+      const authHeader = req.header('authorization');
+      if (authHeader?.startsWith('Bearer vg_usr_')) {
+        const claims = sessionAuth.verifyToken(authHeader.replace('Bearer ', '').trim());
+        if (claims) {
+          const preferences = await repo.updateNotificationPreferences(claims.sub, {
+            emailEnabled: false,
+            marketingOptIn: false,
+            unsubscribeAll: true,
+          });
+          res.json({ unsubscribed: true, preferences });
+          return;
+        }
+      }
+      res.status(400).json({ error: 'Valid unsubscribe token or authenticated session required.' });
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  };
+
+  router.get('/notifications/unsubscribe', handleUnsubscribe);
+  router.post('/notifications/unsubscribe', handleUnsubscribe);
+
+  router.patch(
+    '/notifications/:notificationId/read',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      const svc = requireNotifService(res);
+      if (!svc) return;
+      try {
+        const body = z
+          .object({ isRead: z.boolean().optional() })
+          .parse(req.body ?? {});
+        const notification = await svc.markNotificationRead(
+          req.commercialAuth!.userId,
+          String(req.params.notificationId),
+          body.isRead ?? true
+        );
+        res.json({ notification });
+      } catch (err) {
+        handleCommercialError(res, err);
+      }
+    }
+  );
+
+  router.delete(
+    '/notifications/:notificationId',
+    requireCommercialUser,
+    async (req: CommercialAuthenticatedRequest, res) => {
+      const svc = requireNotifService(res);
+      if (!svc) return;
+      try {
+        await svc.deleteUserNotification(
+          req.commercialAuth!.userId,
+          String(req.params.notificationId)
+        );
+        res.status(204).send();
       } catch (err) {
         handleCommercialError(res, err);
       }
@@ -1221,6 +1507,198 @@ export function createCommercialStagingRouter(deps: {
         datasetVersion: state.manifest.currentVersion,
         catalog,
       });
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // Commercial Phase 4: Affiliate Recommendations, Safe Redirects & Conversions
+  // ---------------------------------------------------------------------------
+
+  const normalizeOptionalAffiliateCategory = (
+    rawCategory: unknown
+  ): AffiliateProductCategory | undefined => {
+    if (typeof rawCategory !== 'string' || !rawCategory.trim()) return undefined;
+    const normalized = rawCategory.trim().toLowerCase();
+    const mapped = normalized === 'airport_transfers' ? 'airport_transfer' : normalized;
+    const parsed = z
+      .enum([
+        'evisa_service',
+        'travel_insurance',
+        'flights',
+        'hotels',
+        'esim',
+        'airport_transfer',
+        'activities',
+      ])
+      .parse(mapped);
+    return parsed;
+  };
+
+  const tryExtractOptionalCommercialUserId = (req: Request): string | null => {
+    const authHeader = req.header('authorization') ?? '';
+    if (!authHeader.startsWith('Bearer ')) return null;
+    const token = authHeader.slice('Bearer '.length).trim();
+    if (!token || token.startsWith('vg_live_')) return null;
+    const claims = sessionAuth.verifyToken(token);
+    return claims?.sub ?? null;
+  };
+
+  const AFFILIATE_DISCLOSURE_NOTICE =
+    'Optional third-party travel partner links. Visaguide may earn a commission on qualifying bookings or referrals. Partner listings never influence visa eligibility results or official government guidance.';
+
+  const handleAffiliateOffersRequest = async (req: Request, res: Response) => {
+    try {
+      const destinationCode =
+        typeof req.query.destinationCode === 'string' && req.query.destinationCode.trim()
+          ? assertValidCatalogCode(req.query.destinationCode, 'destinationCode')
+          : undefined;
+      const productCategory = normalizeOptionalAffiliateCategory(req.query.productCategory);
+      const offers = await repo.listApprovedAffiliateOffers({
+        destinationCode,
+        productCategory,
+      });
+      res.json({
+        offers,
+        recommendations: offers,
+        disclosureNotice: AFFILIATE_DISCLOSURE_NOTICE,
+      });
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  };
+
+  router.get('/affiliates/offers', handleAffiliateOffersRequest);
+  router.get('/affiliate/recommendations', handleAffiliateOffersRequest);
+
+  const AffiliateClickBodySchema = z
+    .object({
+      partnerId: z.string().trim().min(2).max(64),
+      linkId: z.string().uuid().nullable().optional(),
+      campaignId: z.string().uuid().nullable().optional(),
+      destinationCode: z.string().trim().min(2).max(10),
+      eligibilityCategorySnapshot: z.enum([
+        'visa_free',
+        'visa_on_arrival',
+        'evisa',
+        'eta',
+        'visa_required',
+        'no_admission',
+        'more_information_required',
+        'visa_held',
+        'unknown',
+      ]),
+      referrerSurface: z.enum([
+        'country_detail_panel',
+        'trip_planner',
+        'saved_trips',
+        'resources_drawer',
+      ]),
+      sessionAnonHash: z.string().trim().max(128).nullable().optional(),
+      consentGranted: z.boolean().optional(),
+    })
+    .strict();
+
+  const handleAffiliateClickRecord = async (req: Request, res: Response) => {
+    try {
+      const body = AffiliateClickBodySchema.parse(req.body);
+      const destinationCode = assertValidCatalogCode(body.destinationCode, 'destinationCode');
+      const userId = tryExtractOptionalCommercialUserId(req);
+      const record = await repo.recordAffiliateClick({
+        ...body,
+        destinationCode,
+        userId,
+      });
+      res.status(201).json(record);
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  };
+
+  router.post('/affiliates/click', handleAffiliateClickRecord);
+  router.post('/affiliate/click', handleAffiliateClickRecord);
+
+  router.get('/affiliate/redirect/:id', async (req: Request, res: Response) => {
+    try {
+      // Strictly reject any arbitrary open-redirect parameters
+      const forbiddenKeys = ['targetUrl', 'redirectUrl', 'redirect', 'url', 'next', 'to'];
+      for (const k of forbiddenKeys) {
+        if (req.query[k] !== undefined) {
+          res.status(400).json({
+            error: `Open-redirect query parameter "${k}" is strictly forbidden.`,
+          });
+          return;
+        }
+      }
+
+      const rawDest =
+        typeof req.query.destinationCode === 'string' && req.query.destinationCode.trim()
+          ? assertValidCatalogCode(req.query.destinationCode, 'destinationCode')
+          : 'US';
+      const categoryRaw =
+        typeof req.query.eligibilityCategorySnapshot === 'string'
+          ? (req.query.eligibilityCategorySnapshot as VisaCategory)
+          : 'unknown';
+      const surfaceRaw =
+        typeof req.query.referrerSurface === 'string' &&
+        ['country_detail_panel', 'trip_planner', 'saved_trips', 'resources_drawer'].includes(
+          req.query.referrerSurface
+        )
+          ? (req.query.referrerSurface as
+              | 'country_detail_panel'
+              | 'trip_planner'
+              | 'saved_trips'
+              | 'resources_drawer')
+          : 'country_detail_panel';
+      const consentGranted = req.query.consentGranted === 'true';
+      const sessionAnonHash =
+        consentGranted && typeof req.query.sessionAnonHash === 'string'
+          ? req.query.sessionAnonHash.slice(0, 128)
+          : null;
+
+      const click = await repo.resolveRedirectByTargetId({
+        targetId: String(req.params.id),
+        destinationCode: rawDest,
+        eligibilityCategorySnapshot: categoryRaw,
+        referrerSurface: surfaceRaw,
+        userId: tryExtractOptionalCommercialUserId(req),
+        sessionAnonHash,
+        consentGranted,
+      });
+
+      res.redirect(302, click.resolvedRedirectUrl);
+    } catch (err) {
+      handleCommercialError(res, err);
+    }
+  });
+
+  router.post('/affiliate/conversions/webhook/:partnerId', async (req: Request, res: Response) => {
+    try {
+      const partnerId = String(req.params.partnerId);
+      const rawBody =
+        (req as Request & { rawBody?: Buffer }).rawBody ??
+        (Buffer.isBuffer(req.body) ? req.body : JSON.stringify(req.body ?? {}));
+      const signatureHeader =
+        req.header('x-affiliate-signature') ?? req.header('x-signature-256') ?? undefined;
+      const bodyObj =
+        Buffer.isBuffer(req.body)
+          ? (JSON.parse(req.body.toString('utf8')) as Record<string, unknown>)
+          : ((req.body ?? {}) as Record<string, unknown>);
+      const payload = normalizePostbackPayload(bodyObj);
+
+      const result = await repo.ingestAffiliateConversion({
+        partnerId,
+        rawBody,
+        signatureHeader,
+        payload,
+      });
+
+      if (!result.accepted && !result.signatureVerified) {
+        res.status(401).json(result);
+        return;
+      }
+      res.status(200).json(result);
     } catch (err) {
       handleCommercialError(res, err);
     }

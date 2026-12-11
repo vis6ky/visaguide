@@ -22,10 +22,11 @@ interface MapToolbarProps {
   eligibilityResults?: ReadonlyMap<string, EligibilityResult> | null;
   sources?: readonly SourceRegistryRecord[];
   accountUserLabel?: string | null;
+  unreadNotificationCount?: number;
   onChangeProjection: (projection: ProjectionMode) => void;
   onSelectSearchCountry: (country: NormalizedCountryProperties) => void;
   onSelectPassportFromSearch?: (iso2: string) => void;
-  onOpenAccount?: (tab?: 'account' | 'travellers' | 'trips' | 'privacy') => void;
+  onOpenAccount?: (tab?: 'account' | 'travellers' | 'trips' | 'notifications' | 'privacy') => void;
   onOpenGovernance?: () => void;
 }
 
@@ -35,6 +36,7 @@ export function MapToolbar({
   eligibilityResults = null,
   sources = [],
   accountUserLabel = null,
+  unreadNotificationCount = 0,
   onChangeProjection,
   onSelectSearchCountry,
   onSelectPassportFromSearch,
@@ -82,9 +84,23 @@ export function MapToolbar({
         <div className="flex items-center">
           <button
             type="button"
-            onClick={() => onOpenAccount('account')}
-            aria-label={accountUserLabel ? `Account & Trips: ${accountUserLabel}` : 'Sign in, saved trips and account'}
-            title={accountUserLabel ? `Signed in as ${accountUserLabel}` : 'Sign in / Saved Trips'}
+            onClick={() =>
+              onOpenAccount(unreadNotificationCount > 0 ? 'notifications' : 'account')
+            }
+            aria-label={
+              accountUserLabel
+                ? unreadNotificationCount > 0
+                  ? `Account & Notifications (${unreadNotificationCount} unread): ${accountUserLabel}`
+                  : `Account & Trips: ${accountUserLabel}`
+                : 'Sign in, saved trips and account'
+            }
+            title={
+              accountUserLabel
+                ? unreadNotificationCount > 0
+                  ? `Signed in as ${accountUserLabel} (${unreadNotificationCount} unread notifications)`
+                  : `Signed in as ${accountUserLabel}`
+                : 'Sign in / Saved Trips'
+            }
             className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200/90 bg-white/95 text-slate-700 shadow-md shadow-slate-950/15 backdrop-blur-md transition-transform hover:scale-105 hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-600"
           >
             {accountUserLabel ? (
@@ -94,12 +110,19 @@ export function MapToolbar({
             ) : (
               <User className="h-4 w-4 text-slate-600" aria-hidden="true" />
             )}
-            {accountUserLabel && (
+            {accountUserLabel && unreadNotificationCount > 0 ? (
+              <span
+                aria-label={`${unreadNotificationCount} unread notifications`}
+                className="absolute -top-1 -right-1 flex min-w-[18px] h-[18px] items-center justify-center rounded-full border-2 border-white bg-blue-600 px-1 font-mono text-[10px] font-semibold leading-none tabular-nums text-white"
+              >
+                {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+              </span>
+            ) : accountUserLabel ? (
               <span
                 className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500"
                 aria-hidden="true"
               />
-            )}
+            ) : null}
           </button>
         </div>
       )}

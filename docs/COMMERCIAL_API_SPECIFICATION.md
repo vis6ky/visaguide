@@ -41,12 +41,14 @@
 
 ---
 
-## 4. Affiliate Discovery & Click Tracking Contracts
+## 4. Affiliate Discovery, Safe Redirects & Conversion Webhooks (Phase 4)
 
 | Method & Path | Auth | Request Summary | Response / Status Codes |
 | :--- | :--- | :--- | :--- |
-| `GET /api/affiliates/offers` | Public | Query: `?destinationCode=JP&productCategory=esim` | `200 OK` `{ offers: AffiliateOfferView[] }` (strictly returns `approved && isActive` partners with `disclosureText`) |
-| `POST /api/affiliates/click` | Optional `Bearer <user_session>` | `{ partnerId, destinationCode, eligibilityCategorySnapshot, referrerSurface }` (never accepts client `targetUrl`) | `201 Created` `{ clickToken, resolvedRedirectUrl, disclosureText }` / `403` unapproved partner |
+| `GET /api/affiliate/recommendations` (`GET /api/affiliates/offers` alias) | Public | Query: `?destinationCode=JP&productCategory=esim` (accepts `flights`, `hotels`, `travel_insurance`, `esim`, `airport_transfer`, `activities`, `evisa_service`) | `200 OK` `{ offers, recommendations, disclosureNotice }` (strictly returns `isActive && approvalStatus IN ('approved', 'active')` partners) |
+| `POST /api/affiliate/click` (`POST /api/affiliates/click` alias) | Optional `Bearer <user_session>` | `.strict()` body `{ partnerId, linkId?, campaignId?, destinationCode, eligibilityCategorySnapshot, referrerSurface, sessionAnonHash?, consentGranted? }` (rejects client `targetUrl`) | `201 Created` `{ clickId, clickToken, resolvedRedirectUrl, disclosureText }` / `400` invalid / `403` unapproved, paused, or expired |
+| `GET /api/affiliate/redirect/:id` | Optional `Bearer <user_session>` | Target `:id` is an approved `partnerId` or active `linkId` UUID; query `?destinationCode=JP&eligibilityCategorySnapshot=...&referrerSurface=...&consentGranted=false` (rejects `targetUrl`/`redirectUrl`/`redirect`/`url`/`next`/`to`) | `302 Found` (`Location: https://...&vg_click=vgclk_...&vg_dest=JP`) / `400` forbidden redirect param / `403` paused or expired / `404` missing |
+| `POST /api/affiliate/conversions/webhook/:partnerId` | Raw-body HMAC-SHA256 (`X-Affiliate-Signature` or `X-Signature-256`) | `{ externalEventId, eventType, clickToken?, commissionStatus?, grossAmountCents?, commissionAmountCents, currency?, destinationCode?, occurredAt? }` | `200 OK` `{ accepted, duplicate, signatureVerified, conversion, reason }` / `401` invalid or missing HMAC signature |
 
 ---
 
@@ -62,3 +64,44 @@
 | `GET /api/b2b/clients/:clientId/usage` | `Bearer <user_session>` (Owner) | — | `200 OK` `B2BUsageSummary` |
 | `POST /api/v1/eligibility/evaluate` | `X-API-Key: vg_live_...` (`eligibility:read`) | `EvaluateEligibilityRequest` | `200 OK` `EvaluateEligibilityResponse` + rate-limit headers (`X-RateLimit-Remaining`, `X-Quota-Remaining`) or `401`/`403`/`429` |
 | `GET /api/v1/destinations` | `X-API-Key: vg_live_...` (`destinations:read`) | — | `200 OK` `DestinationsResponse` |
+
+---
+
+## 6. Admin Affiliate Management & Revenue Reporting (Governance Admin Only)
+
+All `/api/admin/affiliate/*` endpoints require a valid `VisaGovernanceStore` administrator token (`Bearer <admin_token>`) and explicitly reject user sessions (`vg_usr_*`) and B2B API keys (`vg_live_*` / `X-API-Key`) with HTTP `403`.
+
+| Method & Path | Request Summary | Response / Status Codes |
+| :--- | :--- | :--- |
+| `GET /api/admin/affiliate/partners` | Lists all partners (including unapproved/draft/paused) and write-only credential summaries | `200 OK` `{ partners, credentialSummaries }` (never exposes plaintext secrets) |
+| `POST /api/admin/affiliate/partners` | Registers a partner (`partnerId`, `partnerName`, `productCategory`, HTTPS `affiliateUrlTemplate`, `disclosureText`, etc.) | `201 Created` `{ partner }` / `400` non-HTTPS or private/SSRF host |
+| `PATCH /api/admin/affiliate/partners/:partnerId` | Updates partner metadata, 8-state `approvalStatus`, `isActive`, `approvedDomains`, or markets | `200 OK` `{ partner }` / `404` |
+| `POST /api/admin/affiliate/partners/:partnerId/credentials` | Encrypts partner `webhookSecret` / `apiKey` via AES-256-GCM at rest (`write-only`) | `200 OK` `{ credentialSummary }` |
+| `GET /api/admin/affiliate/campaigns` | Optional `?partnerId=` filter | `200 OK` `{ campaigns }` |
+| `POST /api/admin/affiliate/campaigns` | Creates campaign (`partnerId`, `campaignName`, `status`, `destinationMarkets`) | `201 Created` `{ campaign }` |
+| `PATCH /api/admin/affiliate/campaigns/:campaignId` | Updates campaign status/markets/dates | `200 OK` `{ campaign }` |
+| `GET /api/admin/affiliate/links` | Optional `?partnerId=` filter | `200 OK` `{ links }` |
+| `POST /api/admin/affiliate/links` | Creates HTTPS link validated against partner `approvedDomains` | `201 Created` `{ link }` / `400` domain mismatch |
+| `PATCH /api/admin/affiliate/links/:linkId` | Pauses, activates, expires, or updates destination link template | `200 OK` `{ link }` |
+| `GET /api/admin/affiliate/reports` | Optional `?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` | `200 OK` `AffiliateReportingSummary` (KPI totals + `byPartner`, `byCategory`, `byDestination`, `recentConversions`) |
+
+---
+
+## 7. Notifications, Travel Intelligence & Expiry Reminders (Phase 5)
+
+| Method & Path | Auth | Request Summary | Response / Status Codes |
+| :--- | :--- | :--- | :--- |
+| `GET /api/notifications` | `Bearer <user_session>` | Query: `?category=visa_rule_change&unreadOnly=true&limit=50&offset=0` | `200 OK` `{ notifications, totalCount, unreadCount, limit, offset }` |
+| `PATCH /api/notifications/:notificationId/read` | `Bearer <user_session>` | `{ isRead: boolean }` | `200 OK` `{ notification }` / `403` / `404` |
+| `PATCH /api/notifications/read-all` | `Bearer <user_session>` | — | `200 OK` `{ updatedCount }` |
+| `DELETE /api/notifications/:notificationId` | `Bearer <user_session>` | — | `204 No Content` / `403` / `404` |
+| `GET /api/notifications/unread-count` | `Bearer <user_session>` | — | `200 OK` `{ unreadCount }` |
+| `GET /api/account/preferences` | `Bearer <user_session>` | — | `200 OK` `{ preferences: NotificationPreferenceRecord }` |
+| `PUT /api/account/preferences` | `Bearer <user_session>` | `{ ruleChangeAlertsEnabled?, savedTripAlertsEnabled?, tripRemindersEnabled?, passportExpiryAlertsEnabled?, visaExpiryAlertsEnabled?, emailEnabled?, inAppEnabled?, preferredDaysBeforeTrip?, passportDaysBeforeExpiry?, visaDaysBeforeExpiry?, timezone?, quietHoursStart?, quietHoursEnd?, unsubscribeAll? }` | `200 OK` `{ preferences }` |
+| `GET /api/account/expiry-reminders` | `Bearer <user_session>` | — | `200 OK` `{ reminders: ExpiryReminderRecord[] }` |
+| `POST /api/account/expiry-reminders` | `Bearer <user_session>` | `{ reminderType: 'passport' \| 'visa', label, expiryDate, profileId? }` (rejects passport numbers/PII) | `201 Created` `{ reminder }` |
+| `DELETE /api/account/expiry-reminders/:reminderId` | `Bearer <user_session>` | — | `204 No Content` / `403` / `404` |
+| `GET /api/account/unsubscribe` | Public (Signed HMAC) | Query: `?email=...&token=...&sig=...` | `200 OK` `{ success: true, email }` (one-click unsubscribe) |
+| `GET /api/admin/notifications/report` | `Bearer <admin_token>` | — | `200 OK` `NotificationReportPayload` (gateway status, totals, byCategory, recentRuleEvents, recentDeliveries) |
+| `POST /api/admin/notifications/run-job` | `Bearer <admin_token>` | — | `200 OK` `AdminJobRunResult` (runs reminder & delivery retry cycle) |
+| `POST /api/admin/notifications/deliveries/:deliveryId/retry` | `Bearer <admin_token>` | — | `200 OK` `{ delivery }` (forces manual delivery retry) |

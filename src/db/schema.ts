@@ -144,6 +144,7 @@ export const savedTrips = pgTable(
     departureWindowStart: text('departure_window_start'),
     departureDate: text('departure_date'),
     returnDate: text('return_date'),
+    tripStatus: text('trip_status').notNull().default('active'),
     notes: text('notes'),
     lastEvaluatedAt: timestamp('last_evaluated_at', { withTimezone: true }),
     lastDatasetVersion: text('last_dataset_version'),
@@ -159,6 +160,10 @@ export const savedTrips = pgTable(
     check(
       'chk_saved_trips_date_order',
       sql`${table.departureDate} IS NULL OR ${table.returnDate} IS NULL OR ${table.returnDate} >= ${table.departureDate}`
+    ),
+    check(
+      'chk_saved_trips_status',
+      sql`${table.tripStatus} IN ('active', 'cancelled')`
     ),
     index('idx_commercial_saved_trips_user_created').on(table.userId, table.createdAt),
     index('idx_commercial_saved_trips_user_departure').on(table.userId, table.departureDate),
@@ -205,14 +210,201 @@ export const notificationPreferences = pgTable('commercial_notification_preferen
   userId: uuid('user_id')
     .primaryKey()
     .references(() => commercialUsers.userId, { onDelete: 'cascade' }),
-  ruleChangeAlertsEnabled: boolean('rule_change_alerts_enabled').notNull().default(false),
-  savedTripAlertsEnabled: boolean('saved_trip_alerts_enabled').notNull().default(false),
+  inAppEnabled: boolean('in_app_enabled').notNull().default(true),
+  emailEnabled: boolean('email_enabled').notNull().default(false),
+  ruleChangeAlertsEnabled: boolean('rule_change_alerts_enabled').notNull().default(true),
+  savedTripAlertsEnabled: boolean('saved_trip_alerts_enabled').notNull().default(true),
+  tripRemindersEnabled: boolean('trip_reminders_enabled').notNull().default(true),
+  passportExpiryRemindersEnabled: boolean('passport_expiry_reminders_enabled')
+    .notNull()
+    .default(true),
+  visaExpiryRemindersEnabled: boolean('visa_expiry_reminders_enabled').notNull().default(true),
+  tripReminderDays: jsonb('trip_reminder_days')
+    .$type<number[]>()
+    .notNull()
+    .default([30, 14, 7, 3, 1]),
+  expiryReminderDays: jsonb('expiry_reminder_days')
+    .$type<number[]>()
+    .notNull()
+    .default([180, 90, 60, 30]),
+  timezone: text('timezone').notNull().default('UTC'),
+  quietHoursEnabled: boolean('quiet_hours_enabled').notNull().default(false),
+  quietHoursStart: text('quiet_hours_start'),
+  quietHoursEnd: text('quiet_hours_end'),
   marketingOptIn: boolean('marketing_opt_in').notNull().default(false),
   emailVerifiedForAlerts: boolean('email_verified_for_alerts').notNull().default(false),
   consentRecordedAt: timestamp('consent_recorded_at', { withTimezone: true }),
   unsubscribedAt: timestamp('unsubscribed_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const expiryReminders = pgTable(
+  'commercial_expiry_reminders',
+  {
+    expiryId: uuid('expiry_id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => commercialUsers.userId, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id').references(() => travellerProfiles.profileId, {
+      onDelete: 'set null',
+    }),
+    documentKind: text('document_kind').notNull(),
+    label: text('label').notNull(),
+    countryCode: text('country_code'),
+    expiryDate: text('expiry_date').notNull(),
+    reminderDays: jsonb('reminder_days')
+      .$type<number[]>()
+      .notNull()
+      .default([180, 90, 60, 30]),
+    notes: text('notes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'chk_expiry_reminders_kind',
+      sql`${table.documentKind} IN ('passport', 'visa')`
+    ),
+    check(
+      'chk_expiry_reminders_date_iso',
+      sql`${table.expiryDate} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`
+    ),
+    check(
+      'chk_expiry_reminders_no_sensitive_pii',
+      sql`NOT (
+        COALESCE(${table.label}, '') ~* '(passport_?number|visa_?number|passport_?scan|national_?id|date_?of_?birth|dob|ssn|cvv)'
+        OR COALESCE(${table.notes}, '') ~* '(passport_?number|visa_?number|passport_?scan|national_?id|date_?of_?birth|dob|ssn|cvv)'
+      )`
+    ),
+    index('idx_commercial_expiry_reminders_user').on(table.userId, table.expiryDate),
+  ]
+);
+
+export const verifiedRuleChangeEvents = pgTable(
+  'commercial_verified_rule_change_events',
+  {
+    eventId: uuid('event_id').primaryKey(),
+    sourceVersionRef: text('source_version_ref').notNull().unique(),
+    ruleId: text('rule_id').notNull(),
+    layer: text('layer').notNull(),
+    passportCode: text('passport_code'),
+    issuingJurisdiction: text('issuing_jurisdiction'),
+    destinationCode: text('destination_code').notNull(),
+    previousCategory: text('previous_category'),
+    newCategory: text('new_category').notNull(),
+    previousMaxStayDays: integer('previous_max_stay_days'),
+    newMaxStayDays: integer('new_max_stay_days'),
+    datasetVersionId: text('dataset_version_id').notNull(),
+    verificationDate: text('verification_date').notNull(),
+    effectiveDate: text('effective_date'),
+    sourceAuthority: text('source_authority').notNull(),
+    sourceUrl: text('source_url').notNull(),
+    changeSummary: text('change_summary').notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'chk_verified_rule_event_layer',
+      sql`${table.layer} IN ('passport', 'residence', 'third_country_visa')`
+    ),
+    index('idx_commercial_verified_rule_events_dest').on(
+      table.destinationCode,
+      table.publishedAt
+    ),
+  ]
+);
+
+export const userNotifications = pgTable(
+  'commercial_notifications',
+  {
+    notificationId: uuid('notification_id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => commercialUsers.userId, { onDelete: 'cascade' }),
+    category: text('category').notNull(),
+    dedupeKey: text('dedupe_key').notNull(),
+    title: text('title').notNull(),
+    message: text('message').notNull(),
+    destinationCode: text('destination_code'),
+    tripId: uuid('trip_id').references(() => savedTrips.tripId, { onDelete: 'set null' }),
+    profileId: uuid('profile_id').references(() => travellerProfiles.profileId, {
+      onDelete: 'set null',
+    }),
+    expiryReminderId: uuid('expiry_reminder_id').references(() => expiryReminders.expiryId, {
+      onDelete: 'set null',
+    }),
+    ruleEventId: uuid('rule_event_id').references(() => verifiedRuleChangeEvents.eventId, {
+      onDelete: 'set null',
+    }),
+    sourceUrl: text('source_url'),
+    sourceAuthority: text('source_authority'),
+    isRead: boolean('is_read').notNull().default(false),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    metadataJson: jsonb('metadata_json')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_commercial_notifications_user_dedupe').on(table.userId, table.dedupeKey),
+    check(
+      'chk_commercial_notifications_category',
+      sql`${table.category} IN ('visa_rule_change', 'saved_destination_update', 'trip_reminder', 'passport_expiry', 'visa_expiry')`
+    ),
+    index('idx_commercial_notifications_user_created').on(
+      table.userId,
+      table.isRead,
+      table.createdAt
+    ),
+  ]
+);
+
+export const notificationDeliveries = pgTable(
+  'commercial_notification_deliveries',
+  {
+    deliveryId: uuid('delivery_id').primaryKey(),
+    notificationId: uuid('notification_id')
+      .notNull()
+      .references(() => userNotifications.notificationId, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => commercialUsers.userId, { onDelete: 'cascade' }),
+    channel: text('channel').notNull(),
+    status: text('status').notNull(),
+    attemptCount: integer('attempt_count').notNull().default(0),
+    maxAttempts: integer('max_attempts').notNull().default(3),
+    nextRetryAt: timestamp('next_retry_at', { withTimezone: true }),
+    lastAttemptAt: timestamp('last_attempt_at', { withTimezone: true }),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    providerName: text('provider_name'),
+    providerMessageId: text('provider_message_id'),
+    lastError: text('last_error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_commercial_notification_deliveries_channel').on(
+      table.notificationId,
+      table.channel
+    ),
+    check(
+      'chk_notification_delivery_channel',
+      sql`${table.channel} IN ('in_app', 'email')`
+    ),
+    check(
+      'chk_notification_delivery_status',
+      sql`${table.status} IN ('pending', 'deferred_quiet_hours', 'sent', 'failed', 'skipped_unconfigured', 'skipped_unsubscribed', 'skipped_disabled')`
+    ),
+    index('idx_commercial_notification_deliveries_retry').on(
+      table.channel,
+      table.status,
+      table.nextRetryAt
+    ),
+    index('idx_commercial_notification_deliveries_user').on(table.userId, table.createdAt),
+  ]
+);
 
 export const subscriptionPlans = pgTable(
   'commercial_subscription_plans',
@@ -325,18 +517,104 @@ export const affiliatePartners = pgTable(
     geoAvailability: jsonb('geo_availability').$type<string[]>().notNull().default([]),
     commissionRateInfo: text('commission_rate_info'),
     isActive: boolean('is_active').notNull().default(false),
+    affiliateNetwork: text('affiliate_network'),
+    websiteUrl: text('website_url'),
+    affiliateProgramUrl: text('affiliate_program_url'),
+    approvedDestinationMarkets: jsonb('approved_destination_markets')
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    supportedCurrencies: jsonb('supported_currencies')
+      .$type<string[]>()
+      .notNull()
+      .default(['USD']),
+    commissionModel: text('commission_model'),
+    attributionWindowDays: integer('attribution_window_days'),
+    trackingRequirements: text('tracking_requirements'),
+    approvedDomains: jsonb('approved_domains').$type<string[]>().notNull().default([]),
+    isTestPartner: boolean('is_test_partner').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     check(
-      'chk_affiliate_approval_status',
-      sql`${table.approvalStatus} IN ('pending_approval', 'approved', 'suspended', 'rejected')`
+      'chk_affiliate_partner_approval_status',
+      sql`${table.approvalStatus} IN ('draft', 'pending_approval', 'approved', 'active', 'paused', 'suspended', 'rejected', 'terminated')`
     ),
     check(
       'chk_affiliate_https_url',
       sql`${table.affiliateUrlTemplate} ~ '^https://'`
     ),
+    check(
+      'chk_affiliate_website_https',
+      sql`${table.websiteUrl} IS NULL OR ${table.websiteUrl} ~ '^https://'`
+    ),
+    check(
+      'chk_affiliate_program_https',
+      sql`${table.affiliateProgramUrl} IS NULL OR ${table.affiliateProgramUrl} ~ '^https://'`
+    ),
+  ]
+);
+
+export const affiliateCampaigns = pgTable(
+  'commercial_affiliate_campaigns',
+  {
+    campaignId: uuid('campaign_id').primaryKey(),
+    partnerId: text('partner_id')
+      .notNull()
+      .references(() => affiliatePartners.partnerId, { onDelete: 'cascade' }),
+    campaignName: text('campaign_name').notNull(),
+    productCategory: text('product_category').notNull(),
+    destinationMarkets: jsonb('destination_markets').$type<string[]>().notNull().default([]),
+    status: text('status').notNull().default('draft'),
+    startsAt: timestamp('starts_at', { withTimezone: true }),
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    notes: text('notes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'chk_affiliate_campaign_status',
+      sql`${table.status} IN ('draft', 'active', 'paused', 'archived')`
+    ),
+    index('idx_commercial_affiliate_campaigns_partner').on(table.partnerId, table.status),
+  ]
+);
+
+export const affiliateLinks = pgTable(
+  'commercial_affiliate_links',
+  {
+    linkId: uuid('link_id').primaryKey(),
+    partnerId: text('partner_id')
+      .notNull()
+      .references(() => affiliatePartners.partnerId, { onDelete: 'cascade' }),
+    campaignId: uuid('campaign_id').references(() => affiliateCampaigns.campaignId, {
+      onDelete: 'set null',
+    }),
+    linkLabel: text('link_label').notNull(),
+    productCategory: text('product_category').notNull(),
+    targetUrlTemplate: text('target_url_template').notNull(),
+    destinationCodes: jsonb('destination_codes').$type<string[]>().notNull().default([]),
+    trackingParams: jsonb('tracking_params')
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
+    status: text('status').notNull().default('active'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'chk_affiliate_link_status',
+      sql`${table.status} IN ('active', 'paused', 'expired', 'revoked')`
+    ),
+    check(
+      'chk_affiliate_link_https',
+      sql`${table.targetUrlTemplate} ~ '^https://'`
+    ),
+    index('idx_commercial_affiliate_links_partner').on(table.partnerId, table.status),
   ]
 );
 
@@ -347,10 +625,17 @@ export const affiliateClicks = pgTable(
     partnerId: text('partner_id')
       .notNull()
       .references(() => affiliatePartners.partnerId, { onDelete: 'cascade' }),
+    linkId: uuid('link_id').references(() => affiliateLinks.linkId, {
+      onDelete: 'set null',
+    }),
+    campaignId: uuid('campaign_id').references(() => affiliateCampaigns.campaignId, {
+      onDelete: 'set null',
+    }),
     userId: uuid('user_id').references(() => commercialUsers.userId, {
       onDelete: 'set null',
     }),
     sessionAnonHash: text('session_anon_hash'),
+    consentGranted: boolean('consent_granted').notNull().default(false),
     destinationCode: text('destination_code').notNull(),
     eligibilityCategorySnapshot: text('eligibility_category_snapshot').notNull(),
     clickToken: text('click_token').notNull().unique(),
@@ -368,6 +653,70 @@ export const affiliateClicks = pgTable(
       table.createdAt
     ),
   ]
+);
+
+export const affiliateConversions = pgTable(
+  'commercial_affiliate_conversions',
+  {
+    conversionId: uuid('conversion_id').primaryKey(),
+    partnerId: text('partner_id')
+      .notNull()
+      .references(() => affiliatePartners.partnerId, { onDelete: 'cascade' }),
+    clickId: uuid('click_id').references(() => affiliateClicks.clickId, {
+      onDelete: 'set null',
+    }),
+    clickToken: text('click_token'),
+    externalEventId: text('external_event_id').notNull(),
+    eventType: text('event_type').notNull(),
+    commissionStatus: text('commission_status').notNull(),
+    grossAmountCents: integer('gross_amount_cents'),
+    commissionAmountCents: integer('commission_amount_cents').notNull().default(0),
+    currency: text('currency').notNull().default('USD'),
+    destinationCode: text('destination_code'),
+    productCategory: text('product_category').notNull(),
+    signatureVerified: boolean('signature_verified').notNull().default(false),
+    payloadSha256: text('payload_sha256').notNull(),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_affiliate_conversions_partner_event').on(
+      table.partnerId,
+      table.externalEventId
+    ),
+    check(
+      'chk_affiliate_conversion_event_type',
+      sql`${table.eventType} IN ('click', 'referral', 'conversion', 'reversal', 'commission_adjustment')`
+    ),
+    check(
+      'chk_affiliate_commission_status',
+      sql`${table.commissionStatus} IN ('estimated', 'pending', 'confirmed', 'reversed', 'paid')`
+    ),
+    index('idx_commercial_affiliate_conversions_partner_occurred').on(
+      table.partnerId,
+      table.occurredAt
+    ),
+  ]
+);
+
+export const affiliatePartnerCredentials = pgTable(
+  'commercial_affiliate_partner_credentials',
+  {
+    credentialId: uuid('credential_id').primaryKey(),
+    partnerId: text('partner_id')
+      .notNull()
+      .unique()
+      .references(() => affiliatePartners.partnerId, { onDelete: 'cascade' }),
+    keyLabel: text('key_label').notNull(),
+    encryptedPayload: text('encrypted_payload').notNull(),
+    encryptionIv: text('encryption_iv').notNull(),
+    encryptionTag: text('encryption_tag').notNull(),
+    encryptionKeyVersion: text('encryption_key_version').notNull().default('v1'),
+    hasWebhookSecret: boolean('has_webhook_secret').notNull().default(false),
+    hasApiKey: boolean('has_api_key').notNull().default(false),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  }
 );
 
 export const b2bClients = pgTable(

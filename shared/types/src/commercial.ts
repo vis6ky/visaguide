@@ -20,10 +20,14 @@ export type SubscriptionStatus =
 export type PaymentProviderName = 'stripe' | 'paddle';
 
 export type AffiliatePartnerApprovalStatus =
+  | 'draft'
   | 'pending_approval'
   | 'approved'
+  | 'active'
+  | 'paused'
   | 'suspended'
-  | 'rejected';
+  | 'rejected'
+  | 'terminated';
 
 export type AffiliateProductCategory =
   | 'evisa_service'
@@ -31,7 +35,8 @@ export type AffiliateProductCategory =
   | 'flights'
   | 'hotels'
   | 'esim'
-  | 'airport_transfer';
+  | 'airport_transfer'
+  | 'activities';
 
 export type B2BPlanTier = 'b2b_starter' | 'b2b_growth' | 'b2b_enterprise';
 
@@ -62,6 +67,11 @@ export type CommercialAuditAction =
   | 'trip.rechecked'
   | 'trip.deleted'
   | 'notifications.updated'
+  | 'notifications.unsubscribed'
+  | 'notifications.expiry_saved'
+  | 'notifications.expiry_deleted'
+  | 'notifications.generated'
+  | 'notifications.delivery_retried'
   | 'subscription.updated'
   | 'subscription.payment_failed'
   | 'subscription.canceled'
@@ -70,7 +80,15 @@ export type CommercialAuditAction =
   | 'webhook.signature_rejected'
   | 'webhook.duplicate_ignored'
   | 'affiliate.partner_registered'
+  | 'affiliate.partner_updated'
+  | 'affiliate.partner_credentials_updated'
+  | 'affiliate.campaign_saved'
+  | 'affiliate.link_saved'
   | 'affiliate.click_recorded'
+  | 'affiliate.redirect_issued'
+  | 'affiliate.conversion_recorded'
+  | 'affiliate.conversion_duplicate_ignored'
+  | 'affiliate.conversion_signature_rejected'
   | 'b2b.client_created'
   | 'b2b.key_issued'
   | 'b2b.key_rotated'
@@ -79,6 +97,28 @@ export type CommercialAuditAction =
   | 'b2b.unauthorized_scope_blocked';
 
 export type TravellerRelationship = 'self' | 'spouse' | 'child' | 'other';
+
+export type SavedTripStatus = 'active' | 'cancelled';
+
+export type NotificationCategory =
+  | 'visa_rule_change'
+  | 'saved_destination_update'
+  | 'trip_reminder'
+  | 'passport_expiry'
+  | 'visa_expiry';
+
+export type NotificationDeliveryChannel = 'in_app' | 'email';
+
+export type NotificationDeliveryStatus =
+  | 'pending'
+  | 'deferred_quiet_hours'
+  | 'sent'
+  | 'failed'
+  | 'skipped_unconfigured'
+  | 'skipped_unsubscribed'
+  | 'skipped_disabled';
+
+export type ExpiryDocumentKind = 'passport' | 'visa';
 
 export interface TravellerDefaultPreferences {
   notes?: string | null;
@@ -242,6 +282,7 @@ export interface SavedTripRecord {
   departureWindowStart: string | null;
   departureDate: string | null;
   returnDate: string | null;
+  tripStatus?: SavedTripStatus;
   notes: string | null;
   lastEvaluatedAt: string | null;
   lastDatasetVersion: string | null;
@@ -259,13 +300,169 @@ export interface SavedTripRecheckResponse {
 
 export interface NotificationPreferenceRecord {
   userId: string;
+  inAppEnabled: boolean;
+  emailEnabled: boolean;
   ruleChangeAlertsEnabled: boolean;
   savedTripAlertsEnabled: boolean;
+  tripRemindersEnabled: boolean;
+  passportExpiryRemindersEnabled: boolean;
+  visaExpiryRemindersEnabled: boolean;
+  tripReminderDays: number[];
+  expiryReminderDays: number[];
+  timezone: string;
+  quietHoursEnabled: boolean;
+  quietHoursStart: string | null;
+  quietHoursEnd: string | null;
   marketingOptIn: boolean;
   emailVerifiedForAlerts: boolean;
   consentRecordedAt: string | null;
   unsubscribedAt: string | null;
   updatedAt: string;
+}
+
+export interface NotificationMetadata {
+  layer?: 'passport' | 'residence' | 'third_country_visa';
+  passportCode?: string | null;
+  issuingJurisdiction?: string | null;
+  previousCategory?: string | null;
+  newCategory?: string | null;
+  previousMaxStayDays?: number | null;
+  newMaxStayDays?: number | null;
+  verificationDate?: string | null;
+  effectiveDate?: string | null;
+  sourceAuthority?: string | null;
+  sourceUrl?: string | null;
+  ruleVersionId?: string | null;
+  datasetVersionId?: string | null;
+  departureDate?: string | null;
+  expiryDate?: string | null;
+  daysUntil?: number | null;
+  travellerProfileId?: string | null;
+  travellerLabel?: string | null;
+  disclaimer?: string | null;
+  emailSubject?: string | null;
+}
+
+export interface UserNotificationRecord {
+  notificationId: string;
+  userId: string;
+  category: NotificationCategory;
+  title: string;
+  message: string;
+  destinationCode: string | null;
+  tripId: string | null;
+  profileId: string | null;
+  expiryReminderId: string | null;
+  ruleEventId: string | null;
+  sourceUrl: string | null;
+  sourceAuthority: string | null;
+  isRead: boolean;
+  readAt: string | null;
+  metadata: NotificationMetadata;
+  createdAt: string;
+}
+
+export interface NotificationDeliveryRecord {
+  deliveryId: string;
+  notificationId: string;
+  userId: string;
+  channel: NotificationDeliveryChannel;
+  status: NotificationDeliveryStatus;
+  attemptCount: number;
+  maxAttempts: number;
+  nextRetryAt: string | null;
+  lastAttemptAt: string | null;
+  sentAt: string | null;
+  providerName: string | null;
+  providerMessageId: string | null;
+  lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExpiryReminderRecord {
+  expiryId: string;
+  userId: string;
+  profileId: string | null;
+  documentKind: ExpiryDocumentKind;
+  label: string;
+  countryCode: string | null;
+  expiryDate: string;
+  reminderDays: number[];
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VerifiedRuleChangeEventRecord {
+  eventId: string;
+  sourceVersionRef: string;
+  ruleId: string;
+  layer: 'passport' | 'residence' | 'third_country_visa';
+  passportCode: string | null;
+  issuingJurisdiction: string | null;
+  destinationCode: string;
+  previousCategory: string | null;
+  newCategory: string;
+  previousMaxStayDays: number | null;
+  newMaxStayDays: number | null;
+  datasetVersionId: string;
+  verificationDate: string;
+  effectiveDate: string | null;
+  sourceAuthority: string;
+  sourceUrl: string;
+  changeSummary: string;
+  publishedAt: string;
+  createdAt: string;
+}
+
+export interface NotificationJobRunResult {
+  ranAt: string;
+  evaluationDate: string;
+  ruleEventsProcessed: number;
+  ruleNotificationsCreated: number;
+  tripRemindersCreated: number;
+  expiryRemindersCreated: number;
+  deliveriesProcessed: number;
+  deliveriesSent: number;
+  deliveriesDeferredQuietHours: number;
+  deliveriesFailed: number;
+  deliveriesSkippedUnconfigured: number;
+}
+
+export interface AdminNotificationReportSummary {
+  generatedAt: string;
+  emailProviderStatus: {
+    configured: boolean;
+    providerName: string;
+    detail: string;
+  };
+  totals: {
+    totalNotifications: number;
+    unreadNotifications: number;
+    inAppSent: number;
+    emailSent: number;
+    emailPending: number;
+    emailDeferredQuietHours: number;
+    emailFailed: number;
+    emailSkippedUnconfigured: number;
+    totalRetryAttempts: number;
+    verifiedRuleEventsCount: number;
+    activeExpiryRemindersCount: number;
+  };
+  byCategory: Array<{
+    category: NotificationCategory;
+    total: number;
+    unread: number;
+  }>;
+  recentRuleEvents: VerifiedRuleChangeEventRecord[];
+  recentDeliveries: Array<
+    NotificationDeliveryRecord & {
+      category: NotificationCategory;
+      title: string;
+      destinationCode: string | null;
+    }
+  >;
 }
 
 export interface SubscriptionRecord {
@@ -334,6 +531,16 @@ export interface AffiliatePartnerRecord {
   geoAvailability: string[];
   commissionRateInfo: string | null;
   isActive: boolean;
+  affiliateNetwork?: string | null;
+  websiteUrl?: string | null;
+  affiliateProgramUrl?: string | null;
+  approvedDestinationMarkets?: string[];
+  supportedCurrencies?: string[];
+  commissionModel?: string | null;
+  attributionWindowDays?: number | null;
+  trackingRequirements?: string | null;
+  approvedDomains?: string[];
+  isTestPartner?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -346,22 +553,66 @@ export interface AffiliateOfferView {
   permittedProducts: string[];
   commissionRateInfo: string | null;
   clickPath: string;
+  linkId?: string | null;
+  campaignId?: string | null;
+  redirectPath?: string;
+  affiliateNetwork?: string | null;
+  isTestPartner?: boolean;
+}
+
+export type AffiliateCampaignStatus = 'draft' | 'active' | 'paused' | 'archived';
+
+export interface AffiliateCampaignRecord {
+  campaignId: string;
+  partnerId: string;
+  campaignName: string;
+  productCategory: AffiliateProductCategory;
+  destinationMarkets: string[];
+  status: AffiliateCampaignStatus;
+  startsAt: string | null;
+  endsAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AffiliateLinkStatus = 'active' | 'paused' | 'expired' | 'revoked';
+
+export interface AffiliateLinkRecord {
+  linkId: string;
+  partnerId: string;
+  campaignId: string | null;
+  linkLabel: string;
+  productCategory: AffiliateProductCategory;
+  targetUrlTemplate: string;
+  destinationCodes: string[];
+  trackingParams: Record<string, string>;
+  status: AffiliateLinkStatus;
+  expiresAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AffiliateClickRequest {
   partnerId: string;
+  linkId?: string | null;
+  campaignId?: string | null;
   destinationCode: string;
   eligibilityCategorySnapshot: VisaCategory;
-  referrerSurface: 'country_detail_panel' | 'trip_planner' | 'resources_drawer';
+  referrerSurface: 'country_detail_panel' | 'trip_planner' | 'saved_trips' | 'resources_drawer';
   userId?: string | null;
   sessionAnonHash?: string | null;
+  consentGranted?: boolean;
 }
 
 export interface AffiliateClickRecord {
   clickId: string;
   partnerId: string;
+  linkId?: string | null;
+  campaignId?: string | null;
   userId: string | null;
   sessionAnonHash: string | null;
+  consentGranted?: boolean;
   destinationCode: string;
   eligibilityCategorySnapshot: VisaCategory;
   clickToken: string;
@@ -369,6 +620,99 @@ export interface AffiliateClickRecord {
   disclosureText: string;
   referrerSurface: string;
   createdAt: string;
+}
+
+export type AffiliateConversionEventType =
+  | 'click'
+  | 'referral'
+  | 'conversion'
+  | 'reversal'
+  | 'commission_adjustment';
+
+export type AffiliateCommissionStatus =
+  | 'estimated'
+  | 'pending'
+  | 'confirmed'
+  | 'reversed'
+  | 'paid';
+
+export interface AffiliateConversionRecord {
+  conversionId: string;
+  partnerId: string;
+  clickId: string | null;
+  clickToken: string | null;
+  externalEventId: string;
+  eventType: AffiliateConversionEventType;
+  commissionStatus: AffiliateCommissionStatus;
+  grossAmountCents: number | null;
+  commissionAmountCents: number;
+  currency: string;
+  destinationCode: string | null;
+  productCategory: AffiliateProductCategory;
+  signatureVerified: boolean;
+  occurredAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AffiliateConversionPostbackPayload {
+  externalEventId: string;
+  eventType: AffiliateConversionEventType;
+  clickToken?: string | null;
+  commissionStatus?: AffiliateCommissionStatus;
+  grossAmountCents?: number | null;
+  commissionAmountCents: number;
+  currency?: string;
+  destinationCode?: string | null;
+  occurredAt?: string;
+}
+
+export interface AffiliatePartnerCredentialSummary {
+  credentialId: string;
+  partnerId: string;
+  keyLabel: string;
+  hasWebhookSecret: boolean;
+  hasApiKey: boolean;
+  encryptionKeyVersion: string;
+  updatedAt: string;
+}
+
+export interface AffiliateRevenueBreakdownRow {
+  key: string;
+  label: string;
+  clickCount: number;
+  conversionCount: number;
+  reversalCount: number;
+  estimatedCommissionCents: number;
+  pendingCommissionCents: number;
+  confirmedCommissionCents: number;
+  reversedCommissionCents: number;
+  paidCommissionCents: number;
+}
+
+export interface AffiliateReportingSummary {
+  generatedAt: string;
+  dateFrom: string | null;
+  dateTo: string | null;
+  currency: string;
+  totals: {
+    totalPartners: number;
+    activeApprovedPartners: number;
+    totalCampaigns: number;
+    totalLinks: number;
+    totalClicks: number;
+    totalConversions: number;
+    totalReversals: number;
+    estimatedCommissionCents: number;
+    pendingCommissionCents: number;
+    confirmedCommissionCents: number;
+    reversedCommissionCents: number;
+    paidCommissionCents: number;
+  };
+  byPartner: AffiliateRevenueBreakdownRow[];
+  byCategory: AffiliateRevenueBreakdownRow[];
+  byDestination: AffiliateRevenueBreakdownRow[];
+  recentConversions: AffiliateConversionRecord[];
 }
 
 export interface B2BClientRecord {
@@ -444,6 +788,8 @@ export interface AccountExportPayload {
   travellerProfiles: TravellerProfileRecord[];
   savedTrips: SavedTripRecord[];
   notificationPreferences: NotificationPreferenceRecord | null;
+  expiryReminders?: ExpiryReminderRecord[];
+  notifications?: UserNotificationRecord[];
   subscriptions: SubscriptionRecord[];
   effectiveEntitlements: ResolvedUserEntitlements;
 }

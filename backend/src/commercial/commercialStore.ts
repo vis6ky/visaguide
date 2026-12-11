@@ -38,9 +38,14 @@ import type {
   ResidencePermitProfile,
   TravelPurposeScope,
 } from '@visaguide/shared-types';
+import {
+  assertSafeHttpsAffiliateUrl,
+  deriveApprovedDomainsFromPartnerUrls,
+  resolveAffiliateRedirectUrl,
+} from './affiliateAdapter.ts';
 
 const FORBIDDEN_PII_KEY_PATTERN =
-  /^(passport_?number|passport_?scan|passport_?photo|passport_?image|document_?upload|document_?scan|file_?data|national_?id|id_?number|date_?of_?birth|birth_?date|dob|card_?number|credit_?card|pan|cvv|cvc|ssn|tax_?id)$/i;
+  /^(passport_?number|visa_?number|passport_?scan|visa_?scan|passport_?photo|visa_?photo|passport_?image|visa_?image|document_?upload|document_?scan|file_?data|national_?id|id_?number|date_?of_?birth|birth_?date|dob|card_?number|credit_?card|pan|cvv|cvc|ssn|tax_?id)$/i;
 
 const FORBIDDEN_UPLOAD_DATA_URI_PATTERN = /^data:(image|application\/pdf|application\/octet-stream)/i;
 
@@ -278,8 +283,19 @@ export class CommercialFoundationStore {
 
     this.notificationPrefs.set(userId, {
       userId,
-      ruleChangeAlertsEnabled: false,
-      savedTripAlertsEnabled: false,
+      inAppEnabled: true,
+      emailEnabled: false,
+      ruleChangeAlertsEnabled: true,
+      savedTripAlertsEnabled: true,
+      tripRemindersEnabled: true,
+      passportExpiryRemindersEnabled: true,
+      visaExpiryRemindersEnabled: true,
+      tripReminderDays: [30, 14, 7, 3, 1],
+      expiryReminderDays: [180, 90, 60, 30],
+      timezone: 'UTC',
+      quietHoursEnabled: false,
+      quietHoursStart: null,
+      quietHoursEnd: null,
       marketingOptIn: false,
       emailVerifiedForAlerts: false,
       consentRecordedAt: null,
@@ -544,8 +560,19 @@ export class CommercialFoundationStore {
   updateNotificationPreferences(
     actingUserId: string,
     patch: {
+      inAppEnabled?: boolean;
+      emailEnabled?: boolean;
       ruleChangeAlertsEnabled?: boolean;
       savedTripAlertsEnabled?: boolean;
+      tripRemindersEnabled?: boolean;
+      passportExpiryRemindersEnabled?: boolean;
+      visaExpiryRemindersEnabled?: boolean;
+      tripReminderDays?: number[];
+      expiryReminderDays?: number[];
+      timezone?: string;
+      quietHoursEnabled?: boolean;
+      quietHoursStart?: string | null;
+      quietHoursEnd?: string | null;
       marketingOptIn?: boolean;
       unsubscribeAll?: boolean;
     }
@@ -554,31 +581,40 @@ export class CommercialFoundationStore {
     const current = this.notificationPrefs.get(actingUserId);
     const now = this.nowIso();
 
-    if (patch.ruleChangeAlertsEnabled || patch.savedTripAlertsEnabled) {
-      const ent = this.resolveUserEntitlements(actingUserId).entitlements;
-      if (!ent.ruleChangeAlertsEnabled) {
-        throw new CommercialAccessError(
-          'Automated rule-change email alerts require Plus or Pro Traveller plan.',
-          403
-        );
-      }
-    }
-
     const updated: NotificationPreferenceRecord = {
       userId: actingUserId,
+      inAppEnabled: patch.inAppEnabled ?? current?.inAppEnabled ?? true,
+      emailEnabled: patch.unsubscribeAll
+        ? false
+        : (patch.emailEnabled ?? current?.emailEnabled ?? false),
       ruleChangeAlertsEnabled: patch.unsubscribeAll
         ? false
-        : (patch.ruleChangeAlertsEnabled ?? current?.ruleChangeAlertsEnabled ?? false),
+        : (patch.ruleChangeAlertsEnabled ?? current?.ruleChangeAlertsEnabled ?? true),
       savedTripAlertsEnabled: patch.unsubscribeAll
         ? false
-        : (patch.savedTripAlertsEnabled ?? current?.savedTripAlertsEnabled ?? false),
+        : (patch.savedTripAlertsEnabled ?? current?.savedTripAlertsEnabled ?? true),
+      tripRemindersEnabled: patch.unsubscribeAll
+        ? false
+        : (patch.tripRemindersEnabled ?? current?.tripRemindersEnabled ?? true),
+      passportExpiryRemindersEnabled: patch.unsubscribeAll
+        ? false
+        : (patch.passportExpiryRemindersEnabled ?? current?.passportExpiryRemindersEnabled ?? true),
+      visaExpiryRemindersEnabled: patch.unsubscribeAll
+        ? false
+        : (patch.visaExpiryRemindersEnabled ?? current?.visaExpiryRemindersEnabled ?? true),
+      tripReminderDays: patch.tripReminderDays ?? current?.tripReminderDays ?? [30, 14, 7, 3, 1],
+      expiryReminderDays: patch.expiryReminderDays ?? current?.expiryReminderDays ?? [180, 90, 60, 30],
+      timezone: patch.timezone ?? current?.timezone ?? 'UTC',
+      quietHoursEnabled: patch.quietHoursEnabled ?? current?.quietHoursEnabled ?? false,
+      quietHoursStart: patch.quietHoursStart !== undefined ? patch.quietHoursStart : (current?.quietHoursStart ?? null),
+      quietHoursEnd: patch.quietHoursEnd !== undefined ? patch.quietHoursEnd : (current?.quietHoursEnd ?? null),
       marketingOptIn: patch.unsubscribeAll
         ? false
         : (patch.marketingOptIn ?? current?.marketingOptIn ?? false),
       emailVerifiedForAlerts: current?.emailVerifiedForAlerts ?? false,
       consentRecordedAt:
         !patch.unsubscribeAll &&
-        (patch.ruleChangeAlertsEnabled || patch.savedTripAlertsEnabled || patch.marketingOptIn)
+        (patch.emailEnabled || patch.ruleChangeAlertsEnabled || patch.savedTripAlertsEnabled || patch.marketingOptIn)
           ? now
           : (current?.consentRecordedAt ?? null),
       unsubscribedAt: patch.unsubscribeAll ? now : (current?.unsubscribedAt ?? null),
@@ -596,6 +632,7 @@ export class CommercialFoundationStore {
       metadata: {
         ruleChangeAlertsEnabled: updated.ruleChangeAlertsEnabled,
         savedTripAlertsEnabled: updated.savedTripAlertsEnabled,
+        emailEnabled: updated.emailEnabled,
         unsubscribed: Boolean(patch.unsubscribeAll),
       },
     });
@@ -956,10 +993,31 @@ export class CommercialFoundationStore {
     geoAvailability?: string[];
     commissionRateInfo?: string | null;
     isActive?: boolean;
+    affiliateNetwork?: string | null;
+    websiteUrl?: string | null;
+    affiliateProgramUrl?: string | null;
+    approvedDestinationMarkets?: string[];
+    supportedCurrencies?: string[];
+    commissionModel?: string | null;
+    attributionWindowDays?: number | null;
+    trackingRequirements?: string | null;
+    approvedDomains?: string[];
+    isTestPartner?: boolean;
   }): AffiliatePartnerRecord {
     const templateUrl = z.string().url().parse(input.affiliateUrlTemplate);
     if (!templateUrl.startsWith('https://')) {
       throw new CommercialValidationError('Affiliate URL template must use HTTPS.');
+    }
+    const approvedDomains = deriveApprovedDomainsFromPartnerUrls(
+      [templateUrl, input.websiteUrl, input.affiliateProgramUrl],
+      input.approvedDomains ?? []
+    );
+    assertSafeHttpsAffiliateUrl(templateUrl.replace(/\{destinationCode\}/g, 'US'), approvedDomains);
+    if (input.websiteUrl) {
+      assertSafeHttpsAffiliateUrl(input.websiteUrl);
+    }
+    if (input.affiliateProgramUrl) {
+      assertSafeHttpsAffiliateUrl(input.affiliateProgramUrl);
     }
     const disclosureText = z.string().trim().min(10).max(300).parse(input.disclosureText);
 
@@ -973,9 +1031,19 @@ export class CommercialFoundationStore {
       affiliateUrlTemplate: templateUrl,
       trackingParams: input.trackingParams ?? {},
       disclosureText,
-      geoAvailability: input.geoAvailability ?? [],
+      geoAvailability: input.geoAvailability ?? input.approvedDestinationMarkets ?? [],
       commissionRateInfo: input.commissionRateInfo ?? null,
       isActive: input.isActive ?? false,
+      affiliateNetwork: input.affiliateNetwork ?? 'direct',
+      websiteUrl: input.websiteUrl ?? null,
+      affiliateProgramUrl: input.affiliateProgramUrl ?? null,
+      approvedDestinationMarkets: input.approvedDestinationMarkets ?? input.geoAvailability ?? [],
+      supportedCurrencies: input.supportedCurrencies ?? ['USD'],
+      commissionModel: input.commissionModel ?? null,
+      attributionWindowDays: input.attributionWindowDays ?? null,
+      trackingRequirements: input.trackingRequirements ?? null,
+      approvedDomains,
+      isTestPartner: input.isTestPartner ?? false,
       createdAt: now,
       updatedAt: now,
     };
@@ -1003,15 +1071,17 @@ export class CommercialFoundationStore {
     const dest = filter?.destinationCode?.trim().toUpperCase();
     return Array.from(this.affiliatePartners.values())
       .filter((partner) => {
-        if (partner.approvalStatus !== 'approved' || !partner.isActive) return false;
+        const isPubliclyApproved =
+          partner.approvalStatus === 'approved' || partner.approvalStatus === 'active';
+        if (!isPubliclyApproved || !partner.isActive) return false;
         if (filter?.productCategory && partner.productCategory !== filter.productCategory) {
           return false;
         }
-        if (
-          dest &&
-          partner.geoAvailability.length > 0 &&
-          !partner.geoAvailability.includes(dest)
-        ) {
+        const markets =
+          partner.approvedDestinationMarkets && partner.approvedDestinationMarkets.length > 0
+            ? partner.approvedDestinationMarkets
+            : partner.geoAvailability;
+        if (dest && markets.length > 0 && !markets.includes(dest)) {
           return false;
         }
         return true;
@@ -1024,6 +1094,9 @@ export class CommercialFoundationStore {
         permittedProducts: partner.permittedProducts,
         commissionRateInfo: partner.commissionRateInfo,
         clickPath: `/api/affiliates/click`,
+        redirectPath: `/api/affiliate/redirect/${encodeURIComponent(partner.partnerId)}`,
+        affiliateNetwork: partner.affiliateNetwork ?? null,
+        isTestPartner: Boolean(partner.isTestPartner),
       }));
   }
 
@@ -1032,7 +1105,9 @@ export class CommercialFoundationStore {
     if (!partner) {
       throw new CommercialNotFoundError('Affiliate partner not found.');
     }
-    if (partner.approvalStatus !== 'approved' || !partner.isActive) {
+    const isPubliclyApproved =
+      partner.approvalStatus === 'approved' || partner.approvalStatus === 'active';
+    if (!isPubliclyApproved || !partner.isActive) {
       throw new CommercialAccessError(
         'Affiliate partner is not approved or active for click redirection.',
         403
@@ -1041,28 +1116,26 @@ export class CommercialFoundationStore {
 
     const destinationCode = IsoCountryCodeSchema.parse(req.destinationCode);
     const clickToken = `vgclk_${crypto.randomBytes(12).toString('hex')}`;
-
-    const resolvedUrl = new URL(
-      partner.affiliateUrlTemplate.replace(/\{destinationCode\}/g, encodeURIComponent(destinationCode))
-    );
-    if (resolvedUrl.protocol !== 'https:') {
-      throw new CommercialValidationError('Affiliate redirect destination must be HTTPS.');
-    }
-    for (const [k, v] of Object.entries(partner.trackingParams)) {
-      resolvedUrl.searchParams.set(k, v);
-    }
-    resolvedUrl.searchParams.set('vg_click', clickToken);
-    resolvedUrl.searchParams.set('vg_dest', destinationCode);
+    const resolvedRedirectUrl = resolveAffiliateRedirectUrl({
+      urlTemplate: partner.affiliateUrlTemplate,
+      destinationCode,
+      clickToken,
+      trackingParams: partner.trackingParams,
+      approvedDomains: partner.approvedDomains,
+    });
 
     const record: AffiliateClickRecord = {
       clickId: crypto.randomUUID(),
       partnerId: partner.partnerId,
+      linkId: req.linkId ?? null,
+      campaignId: req.campaignId ?? null,
       userId: req.userId ?? null,
-      sessionAnonHash: req.sessionAnonHash ?? null,
+      sessionAnonHash: req.consentGranted === false ? null : (req.sessionAnonHash ?? null),
+      consentGranted: req.consentGranted ?? false,
       destinationCode,
       eligibilityCategorySnapshot: req.eligibilityCategorySnapshot,
       clickToken,
-      resolvedRedirectUrl: resolvedUrl.toString(),
+      resolvedRedirectUrl,
       disclosureText: partner.disclosureText,
       referrerSurface: req.referrerSurface,
       createdAt: this.nowIso(),
@@ -1071,7 +1144,7 @@ export class CommercialFoundationStore {
 
     this.recordAudit({
       actorType: req.userId ? 'user' : 'system',
-      actorId: req.userId ?? req.sessionAnonHash ?? 'anonymous',
+      actorId: req.userId ?? record.sessionAnonHash ?? 'anonymous',
       action: 'affiliate.click_recorded',
       targetType: 'affiliate_partner',
       targetId: partner.partnerId,

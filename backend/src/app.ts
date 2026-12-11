@@ -1,6 +1,7 @@
 import express from 'express';
 import { hasDatabaseConfig } from '../../src/db/index.ts';
 import {
+  NotificationIntelligenceService,
   PostgresCommercialRepository,
   StagingSessionTokenService,
   StripeTestModeBillingService,
@@ -28,6 +29,7 @@ export interface GovernanceAppOptions {
   commercial?: {
     repository: PostgresCommercialRepository;
     billingService: StripeTestModeBillingService;
+    notificationService?: NotificationIntelligenceService;
     sessionAuth?: StagingSessionTokenService;
     onAccountTokenIssued?: (notice: IssuedAccountTokenNotice) => void | Promise<void>;
   };
@@ -57,20 +59,34 @@ export function createGovernanceApp(
     process.env.COMMERCIAL_STAGING_ENABLED !== 'false' &&
     (process.env.COMMERCIAL_STAGING_ENABLED === 'true' || hasDatabaseConfig(process.env));
 
-  const commercialConfig =
-    options.commercial ??
-    (shouldEnableCommercial
+  const commercialConfig = options.commercial
+    ? {
+        ...options.commercial,
+        notificationService:
+          options.commercial.notificationService ??
+          new NotificationIntelligenceService({ repository: options.commercial.repository }),
+      }
+    : shouldEnableCommercial
       ? (() => {
           const repository = new PostgresCommercialRepository();
           const billingService = new StripeTestModeBillingService({ repository });
+          const notificationService = new NotificationIntelligenceService({ repository });
           return {
             repository,
             billingService,
+            notificationService,
             sessionAuth: new StagingSessionTokenService(),
             onAccountTokenIssued: undefined,
           };
         })()
-      : null);
+      : null;
+
+  if (commercialConfig) {
+    app.locals.notificationService = commercialConfig.notificationService;
+    store.onRulePublished(async (event) => {
+      await commercialConfig.notificationService.recordPublishedRuleChange(event);
+    });
+  }
 
   // CRITICAL: Mount raw-body Stripe webhook route BEFORE express.json() strictly on /api/billing/webhooks.
   if (commercialConfig) {
@@ -81,7 +97,14 @@ export function createGovernanceApp(
     );
   }
 
-  app.use(express.json({ limit: '256kb' }));
+  app.use(
+    express.json({
+      limit: '256kb',
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    })
+  );
 
   const authRateLimiter = options.authRateLimiter ?? new AdminAuthRateLimiter();
 
@@ -106,7 +129,15 @@ export function createGovernanceApp(
   app.use('/api', createDestinationRouter(store));
   app.use('/api', createEligibilityRouter(store));
   app.use('/api', createVisaRouter(store));
-  app.use('/api/admin', createAdminRouter(store, authRateLimiter));
+  app.use(
+    '/api/admin',
+    createAdminRouter(
+      store,
+      authRateLimiter,
+      commercialConfig?.repository,
+      commercialConfig?.notificationService
+    )
+  );
 
   if (commercialConfig) {
     app.use(
@@ -114,6 +145,7 @@ export function createGovernanceApp(
       createCommercialStagingRouter({
         repo: commercialConfig.repository,
         billingService: commercialConfig.billingService,
+        notificationService: commercialConfig.notificationService,
         sessionAuth: commercialConfig.sessionAuth ?? new StagingSessionTokenService(),
         governanceStore: store,
         onAccountTokenIssued: commercialConfig.onAccountTokenIssued,

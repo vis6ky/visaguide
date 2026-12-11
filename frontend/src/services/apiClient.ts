@@ -2,7 +2,20 @@ import type {
   AccountExportPayload,
   AdditionalTravelDocument,
   AdminAuthStatusResponse,
+  AdminNotificationReportSummary,
   AdminSessionResponse,
+  AffiliateCampaignRecord,
+  AffiliateCampaignStatus,
+  AffiliateClickRecord,
+  AffiliateClickRequest,
+  AffiliateLinkRecord,
+  AffiliateLinkStatus,
+  AffiliateOfferView,
+  AffiliatePartnerApprovalStatus,
+  AffiliatePartnerCredentialSummary,
+  AffiliatePartnerRecord,
+  AffiliateProductCategory,
+  AffiliateReportingSummary,
   ApiErrorResponse,
   CommercialUserRecord,
   DestinationsResponse,
@@ -10,12 +23,18 @@ import type {
   EligibilityResult,
   EvaluateEligibilityRequest,
   EvaluateEligibilityResponse,
+  ExpiryDocumentKind,
+  ExpiryReminderRecord,
   GlobalDatasetSnapshot,
   GovernanceDashboardResponse,
   GovernanceLayer,
   HealthResponse,
   ImpactPreviewRequest,
   MonitorRunRequest,
+  NotificationCategory,
+  NotificationDeliveryRecord,
+  NotificationJobRunResult,
+  NotificationPreferenceRecord,
   PassportValidityProfile,
   PendingRuleUpdate,
   RefreshResult,
@@ -28,6 +47,7 @@ import type {
   RuleVersionSnapshot,
   SavedTripRecheckResponse,
   SavedTripRecord,
+  SavedTripStatus,
   ScheduledMonitoringJobReport,
   SerializedEligibilityEvaluationSummary,
   SourceRegistryBundle,
@@ -40,6 +60,7 @@ import type {
   TravellerProfileRecord,
   TravellerRelationship,
   UpdateImpactAnalysis,
+  UserNotificationRecord,
 } from '@visaguide/shared-types';
 
 export interface AccountAuthSessionPayload {
@@ -96,8 +117,115 @@ export interface UpdateSavedTripPayload {
   departureWindowStart?: string | null;
   departureDate?: string | null;
   returnDate?: string | null;
+  tripStatus?: SavedTripStatus;
   notes?: string | null;
 }
+
+export interface UpdateNotificationPreferencesPayload {
+  inAppEnabled?: boolean;
+  emailEnabled?: boolean;
+  ruleChangeAlertsEnabled?: boolean;
+  savedTripAlertsEnabled?: boolean;
+  tripRemindersEnabled?: boolean;
+  passportExpiryRemindersEnabled?: boolean;
+  visaExpiryRemindersEnabled?: boolean;
+  tripReminderDays?: number[];
+  expiryReminderDays?: number[];
+  timezone?: string;
+  quietHoursEnabled?: boolean;
+  quietHoursStart?: string | null;
+  quietHoursEnd?: string | null;
+  marketingOptIn?: boolean;
+  unsubscribeAll?: boolean;
+}
+
+export interface SaveExpiryReminderPayload {
+  expiryId?: string;
+  profileId?: string | null;
+  documentKind: ExpiryDocumentKind;
+  label: string;
+  countryCode?: string | null;
+  expiryDate: string;
+  reminderDays?: number[];
+  notes?: string | null;
+}
+
+export interface NotificationEmailProviderStatusView {
+  configured: boolean;
+  providerName: string;
+  detail: string;
+}
+
+export interface AffiliateRecommendationsResponse {
+  offers: AffiliateOfferView[];
+  recommendations: AffiliateOfferView[];
+  disclosureNotice: string;
+}
+
+export interface CreateAffiliatePartnerPayload {
+  partnerId: string;
+  partnerName: string;
+  productCategory: AffiliateProductCategory;
+  approvalStatus?: AffiliatePartnerApprovalStatus;
+  permittedProducts?: string[];
+  affiliateUrlTemplate: string;
+  trackingParams?: Record<string, string>;
+  disclosureText: string;
+  geoAvailability?: string[];
+  approvedDestinationMarkets?: string[];
+  supportedCurrencies?: string[];
+  commissionRateInfo?: string | null;
+  commissionModel?: string | null;
+  attributionWindowDays?: number | null;
+  trackingRequirements?: string | null;
+  affiliateNetwork?: string | null;
+  websiteUrl?: string | null;
+  affiliateProgramUrl?: string | null;
+  approvedDomains?: string[];
+  isActive?: boolean;
+  isTestPartner?: boolean;
+}
+
+export type UpdateAffiliatePartnerPayload = Partial<
+  Omit<CreateAffiliatePartnerPayload, 'partnerId'>
+>;
+
+export interface SaveAffiliateCredentialsPayload {
+  keyLabel?: string;
+  webhookSecret?: string | null;
+  apiKey?: string | null;
+}
+
+export interface CreateAffiliateCampaignPayload {
+  partnerId: string;
+  campaignName: string;
+  productCategory?: AffiliateProductCategory;
+  destinationMarkets?: string[];
+  status?: AffiliateCampaignStatus;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  notes?: string | null;
+}
+
+export type UpdateAffiliateCampaignPayload = Partial<
+  Omit<CreateAffiliateCampaignPayload, 'partnerId'>
+>;
+
+export interface CreateAffiliateLinkPayload {
+  partnerId: string;
+  campaignId?: string | null;
+  linkLabel: string;
+  productCategory?: AffiliateProductCategory;
+  targetUrlTemplate: string;
+  destinationCodes?: string[];
+  trackingParams?: Record<string, string>;
+  status?: AffiliateLinkStatus;
+  expiresAt?: string | null;
+}
+
+export type UpdateAffiliateLinkPayload = Partial<
+  Omit<CreateAffiliateLinkPayload, 'partnerId' | 'campaignId'>
+>;
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -739,6 +867,314 @@ export class VisaguideApiClient {
       {
         method: 'POST',
         token,
+      }
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Commercial Phase 4: Affiliate Recommendations, Clicks & Admin Reporting
+  // ---------------------------------------------------------------------------
+
+  public getAffiliateRecommendations(options?: {
+    destinationCode?: string | null;
+    productCategory?: AffiliateProductCategory;
+  }): Promise<AffiliateRecommendationsResponse> {
+    const query = new URLSearchParams();
+    if (options?.destinationCode) {
+      query.set('destinationCode', options.destinationCode.trim().toUpperCase());
+    }
+    if (options?.productCategory) {
+      query.set('productCategory', options.productCategory);
+    }
+    const qs = query.toString();
+    return this.request<AffiliateRecommendationsResponse>(
+      `/api/affiliate/recommendations${qs ? `?${qs}` : ''}`
+    );
+  }
+
+  public recordAffiliateClick(
+    payload: AffiliateClickRequest,
+    token?: string | null
+  ): Promise<AffiliateClickRecord> {
+    return this.request<AffiliateClickRecord>('/api/affiliate/click', {
+      method: 'POST',
+      token: token ?? undefined,
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public listAdminAffiliatePartners(token: string): Promise<{
+    partners: AffiliatePartnerRecord[];
+    credentialSummaries: AffiliatePartnerCredentialSummary[];
+  }> {
+    return this.request('/api/admin/affiliate/partners', { token });
+  }
+
+  public createAdminAffiliatePartner(
+    token: string,
+    payload: CreateAffiliatePartnerPayload
+  ): Promise<{ partner: AffiliatePartnerRecord }> {
+    return this.request('/api/admin/affiliate/partners', {
+      method: 'POST',
+      token,
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public updateAdminAffiliatePartner(
+    token: string,
+    partnerId: string,
+    payload: UpdateAffiliatePartnerPayload
+  ): Promise<{ partner: AffiliatePartnerRecord }> {
+    return this.request(
+      `/api/admin/affiliate/partners/${encodeURIComponent(partnerId)}`,
+      {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  public saveAdminAffiliateCredentials(
+    token: string,
+    partnerId: string,
+    payload: SaveAffiliateCredentialsPayload
+  ): Promise<{ credentialSummary: AffiliatePartnerCredentialSummary }> {
+    return this.request(
+      `/api/admin/affiliate/partners/${encodeURIComponent(partnerId)}/credentials`,
+      {
+        method: 'POST',
+        token,
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  public listAdminAffiliateCampaigns(
+    token: string,
+    partnerId?: string
+  ): Promise<{ campaigns: AffiliateCampaignRecord[] }> {
+    const qs = partnerId ? `?partnerId=${encodeURIComponent(partnerId)}` : '';
+    return this.request(`/api/admin/affiliate/campaigns${qs}`, { token });
+  }
+
+  public createAdminAffiliateCampaign(
+    token: string,
+    payload: CreateAffiliateCampaignPayload
+  ): Promise<{ campaign: AffiliateCampaignRecord }> {
+    return this.request('/api/admin/affiliate/campaigns', {
+      method: 'POST',
+      token,
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public updateAdminAffiliateCampaign(
+    token: string,
+    campaignId: string,
+    payload: UpdateAffiliateCampaignPayload
+  ): Promise<{ campaign: AffiliateCampaignRecord }> {
+    return this.request(
+      `/api/admin/affiliate/campaigns/${encodeURIComponent(campaignId)}`,
+      {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  public listAdminAffiliateLinks(
+    token: string,
+    partnerId?: string
+  ): Promise<{ links: AffiliateLinkRecord[] }> {
+    const qs = partnerId ? `?partnerId=${encodeURIComponent(partnerId)}` : '';
+    return this.request(`/api/admin/affiliate/links${qs}`, { token });
+  }
+
+  public createAdminAffiliateLink(
+    token: string,
+    payload: CreateAffiliateLinkPayload
+  ): Promise<{ link: AffiliateLinkRecord }> {
+    return this.request('/api/admin/affiliate/links', {
+      method: 'POST',
+      token,
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public updateAdminAffiliateLink(
+    token: string,
+    linkId: string,
+    payload: UpdateAffiliateLinkPayload
+  ): Promise<{ link: AffiliateLinkRecord }> {
+    return this.request(
+      `/api/admin/affiliate/links/${encodeURIComponent(linkId)}`,
+      {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  public getAdminAffiliateReports(
+    token: string,
+    options?: { dateFrom?: string | null; dateTo?: string | null }
+  ): Promise<AffiliateReportingSummary> {
+    const query = new URLSearchParams();
+    if (options?.dateFrom) query.set('dateFrom', options.dateFrom);
+    if (options?.dateTo) query.set('dateTo', options.dateTo);
+    const qs = query.toString();
+    return this.request<AffiliateReportingSummary>(
+      `/api/admin/affiliate/reports${qs ? `?${qs}` : ''}`,
+      { token }
+    );
+  }
+
+  public listNotifications(
+    token: string,
+    options?: {
+      category?: NotificationCategory | null;
+      unreadOnly?: boolean;
+      limit?: number;
+      offset?: number;
+    }
+  ): Promise<{
+    notifications: UserNotificationRecord[];
+    total: number;
+    unreadCount: number;
+    limit: number;
+    offset: number;
+  }> {
+    const query = new URLSearchParams();
+    if (options?.category) query.set('category', options.category);
+    if (options?.unreadOnly) query.set('unreadOnly', 'true');
+    if (options?.limit !== undefined) query.set('limit', String(options.limit));
+    if (options?.offset !== undefined) query.set('offset', String(options.offset));
+    const qs = query.toString();
+    return this.request(`/api/notifications${qs ? `?${qs}` : ''}`, { token });
+  }
+
+  public getUnreadNotificationCount(token: string): Promise<{ unreadCount: number }> {
+    return this.request('/api/notifications/unread-count', { token });
+  }
+
+  public markNotificationRead(
+    token: string,
+    notificationId: string,
+    isRead = true
+  ): Promise<{ notification: UserNotificationRecord }> {
+    return this.request(
+      `/api/notifications/${encodeURIComponent(notificationId)}/read`,
+      {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify({ isRead }),
+      }
+    );
+  }
+
+  public markAllNotificationsRead(token: string): Promise<{ updatedCount: number }> {
+    return this.request('/api/notifications/read-all', {
+      method: 'POST',
+      token,
+      body: JSON.stringify({}),
+    });
+  }
+
+  public deleteNotification(token: string, notificationId: string): Promise<void> {
+    return this.request(`/api/notifications/${encodeURIComponent(notificationId)}`, {
+      method: 'DELETE',
+      token,
+    });
+  }
+
+  public getNotificationPreferences(token: string): Promise<{
+    preferences: NotificationPreferenceRecord;
+    emailProviderStatus: NotificationEmailProviderStatusView;
+  }> {
+    return this.request('/api/notifications/preferences', { token });
+  }
+
+  public updateNotificationPreferences(
+    token: string,
+    payload: UpdateNotificationPreferencesPayload
+  ): Promise<{ preferences: NotificationPreferenceRecord }> {
+    return this.request('/api/notifications/preferences', {
+      method: 'PATCH',
+      token,
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public listExpiryReminders(token: string): Promise<{ reminders: ExpiryReminderRecord[] }> {
+    return this.request('/api/notifications/expiry-reminders', { token });
+  }
+
+  public saveExpiryReminder(
+    token: string,
+    payload: SaveExpiryReminderPayload
+  ): Promise<{ reminder: ExpiryReminderRecord }> {
+    const isEdit = Boolean(payload.expiryId);
+    const path = isEdit
+      ? `/api/notifications/expiry-reminders/${encodeURIComponent(payload.expiryId!)}`
+      : '/api/notifications/expiry-reminders';
+    return this.request(path, {
+      method: isEdit ? 'PATCH' : 'POST',
+      token,
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public deleteExpiryReminder(token: string, expiryId: string): Promise<void> {
+    return this.request(`/api/notifications/expiry-reminders/${encodeURIComponent(expiryId)}`, {
+      method: 'DELETE',
+      token,
+    });
+  }
+
+  public unsubscribeEmailNotifications(options: {
+    token?: string | null;
+    unsubscribeToken?: string;
+  }): Promise<{ unsubscribed: boolean; preferences: NotificationPreferenceRecord }> {
+    return this.request('/api/notifications/unsubscribe', {
+      method: 'POST',
+      token: options.token ?? undefined,
+      body: JSON.stringify(
+        options.unsubscribeToken ? { token: options.unsubscribeToken } : {}
+      ),
+    });
+  }
+
+  public getAdminNotificationReports(token: string): Promise<AdminNotificationReportSummary> {
+    return this.request<AdminNotificationReportSummary>('/api/admin/notifications/reports', {
+      token,
+    });
+  }
+
+  public runAdminNotificationJob(
+    token: string,
+    evaluationTimestamp?: string
+  ): Promise<NotificationJobRunResult> {
+    return this.request<NotificationJobRunResult>('/api/admin/notifications/jobs/run', {
+      method: 'POST',
+      token,
+      body: JSON.stringify(evaluationTimestamp ? { evaluationTimestamp } : {}),
+    });
+  }
+
+  public retryAdminNotificationDelivery(
+    token: string,
+    deliveryId: string
+  ): Promise<{ delivery: NotificationDeliveryRecord }> {
+    return this.request(
+      `/api/admin/notifications/deliveries/${encodeURIComponent(deliveryId)}/retry`,
+      {
+        method: 'POST',
+        token,
+        body: JSON.stringify({}),
       }
     );
   }
